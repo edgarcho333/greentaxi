@@ -9,6 +9,7 @@ import Passengers from './admin/Passengers';
 import TripCapacity from './admin/TripCapacity';
 import WebsiteBookings from './admin/WebsiteBookings';
 import WebsiteBookingSound, { useWebsiteBookingSound } from './admin/WebsiteBookingSound';
+import WebsiteBookingNotifications, { useWebsiteBookingNotifications } from './admin/WebsiteBookingNotifications';
 import CallPhoneStatus from './admin/CallPhoneStatus';
 import usePassengerProfile, { canonicalPassengerPhone } from './admin/usePassengerProfile';
 import SavedAddressPicker, { savedGoriAddresses } from './admin/SavedAddressPicker';
@@ -75,6 +76,10 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
   const latestWebsiteId = useRef<number | null | undefined>(undefined);
   const websiteSound = useWebsiteBookingSound();
   const observeWebsiteSound = websiteSound.observe;
+  const openWebsiteBookings = useCallback(() => { setWebsiteNotice(''); setWebsiteOpen(true); }, []);
+  const websiteNotifications = useWebsiteBookingNotifications(openWebsiteBookings);
+  const observeWebsiteNotifications = websiteNotifications.observe;
+  const backgroundWebsiteAlerts = websiteNotifications.enabled || (websiteSound.enabled && websiteSound.ready);
   const [config, setConfig] = useState<PublicConfig>({ stops: [], didubeName: 'დიდუბე', didubeAddress: '' });
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -101,6 +106,19 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
     return () => { window.removeEventListener('popstate', update); window.removeEventListener('hashchange', update); };
   }, []);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('websiteBookings') === '1') {
+      openWebsiteBookings(); url.searchParams.delete('websiteBookings');
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+    const serviceWorkers = navigator.serviceWorker;
+    if (!serviceWorkers) return;
+    const open = (event: MessageEvent) => { if (event.data?.type === 'GREENTAXI_OPEN_WEBSITE_BOOKINGS') openWebsiteBookings(); };
+    serviceWorkers.addEventListener('message', open);
+    return () => serviceWorkers.removeEventListener('message', open);
+  }, [openWebsiteBookings]);
+
   useEffect(() => { const timer = window.setTimeout(() => setSearchQuery(search.trim()), 250); return () => window.clearTimeout(timer); }, [search]);
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 4500); return () => window.clearTimeout(timer); }, [toast]);
   useEffect(() => { setPage(1); setMenuId(null); }, [view, date, time, direction, searchQuery, pageSize]);
@@ -109,12 +127,13 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
     let inFlight = false;
     let controller: AbortController | null = null;
     const load = () => {
-      if (document.visibilityState === 'hidden' || inFlight) return;
+      if ((document.visibilityState === 'hidden' && !backgroundWebsiteAlerts) || inFlight) return;
       inFlight = true; controller = new AbortController();
       const signal = controller.signal;
       return request<{ calls: number; bookings: number; total: number; website?: number; lastWebsiteId?: number | null; lastCreatedWebsiteId?: number | null }>('/admin/incoming-counts', { signal }).then(result => {
         if (!active || signal.aborted) return;
         observeWebsiteSound(result);
+        observeWebsiteNotifications(result);
         const website = result.website ?? 0;
         setIncomingCount(Math.max(0, result.total - website)); setWebsiteCount(website);
         if (website === 0) setWebsiteNotice('');
@@ -125,11 +144,11 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
       }).catch(() => { /* Keep the last count while a refresh is unavailable. */ }).finally(() => { inFlight = false; });
     };
     void load();
-    const refreshVisible = () => { if (document.visibilityState !== 'hidden') void load(); };
+    const refreshVisible = () => { void load(); };
     const timer = window.setInterval(refreshVisible, 5_000);
     window.addEventListener('focus', refreshVisible); document.addEventListener('visibilitychange', refreshVisible);
     return () => { active = false; controller?.abort(); window.clearInterval(timer); window.removeEventListener('focus', refreshVisible); document.removeEventListener('visibilitychange', refreshVisible); };
-  }, [refresh, observeWebsiteSound]);
+  }, [refresh, observeWebsiteSound, observeWebsiteNotifications, backgroundWebsiteAlerts]);
   useEffect(() => {
     const controller = new AbortController();
     void request<PublicConfig>('/public/config', { signal: controller.signal }).then(result => {
@@ -181,7 +200,7 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
       <div className="admin-sidebar-visual"><img src={sidebarNight} alt="" /><div className="admin-sidebar-caption"><p>კომფორტული მგზავრობა<br />ყოველი მიმართულებით.</p><div className="admin-sidebar-progress"><span /><span /></div><div className="admin-sidebar-signature"><strong>Green Taxi</strong><small>მე შენი საიმედო მეგზური.</small></div><div className="admin-user admin-sidebar-user"><span className="admin-avatar">{user.name.slice(0, 1)}</span><div><strong>{user.name}</strong><small>ადმინისტრატორი</small></div></div></div></div>
     </aside>
     <main className="admin-main">
-      <div className="admin-website-toolbar"><button type="button" className={`admin-website-trigger${websiteCount > 0 ? ' has-requests' : ''}`} data-website-bookings-trigger aria-label={`საიტის ჯავშნები: ${websiteCount}`} aria-haspopup="dialog" aria-expanded={websiteOpen} onClick={() => { setWebsiteNotice(''); setWebsiteOpen(true); }}><Globe size={23} /><span>საიტის ჯავშნები</span><b data-website-bookings-count>{websiteCount}</b></button><WebsiteBookingSound sound={websiteSound} /><span className="admin-website-announcement" role="status" aria-live="polite">{websiteNotice}</span></div>
+      <div className="admin-website-toolbar"><button type="button" className={`admin-website-trigger${websiteCount > 0 ? ' has-requests' : ''}`} data-website-bookings-trigger aria-label={`საიტის ჯავშნები: ${websiteCount}`} aria-haspopup="dialog" aria-expanded={websiteOpen} onClick={openWebsiteBookings}><Globe size={23} /><span>საიტის ჯავშნები</span><b data-website-bookings-count>{websiteCount}</b></button><WebsiteBookingSound sound={websiteSound} /><WebsiteBookingNotifications notifications={websiteNotifications} /><span className="admin-website-announcement" role="status" aria-live="polite">{websiteNotice}</span></div>
       {referenceView ? <h1 className="admin-sr-only">{titles[view]}</h1> : <header className="admin-page-header"><div className="admin-heading"><button className="admin-mobile-menu admin-icon-button" onClick={() => setMobileNav(true)} aria-label="მენიუს გახსნა"><Menu size={23} /></button><div><p className="admin-eyebrow">GREEN TAXI / მართვის პანელი</p><h1>{titles[view]}</h1></div></div><div className="admin-header-actions"><span className="admin-current-date"><CalendarDays size={16} /> {dateLabel(today(), { day: 'numeric', month: 'long' })}</span><button className="admin-primary" onClick={() => setModal({ kind: 'create' })}><Plus size={18} /><span>ახალი ჯავშანი</span></button></div></header>}
       {(view === 'scheduled' || view === 'incoming' || view === 'history') && <>
         <section className="admin-filters" aria-label="ჯავშნების ფილტრები">

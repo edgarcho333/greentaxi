@@ -5,7 +5,7 @@ import { operatorSessionPath } from './helpers/operator-session';
 const employee = { login: 'browser_test', name: 'სატესტო თანამშრომელი', password: 'test-only-local-password-123' };
 type Counts = { calls: number; bookings: number; total: number; website: number; lastWebsiteId: number | null; lastCreatedWebsiteId: number | null };
 type Metrics = { contexts: number; resumes: number; closes: number; beeps: number; activated: boolean[] };
-type AudioWindow = Window & { __websiteAudio?: Metrics };
+type AudioWindow = Window & { __websiteAudio?: Metrics; __finishWebsiteSound?: () => void };
 let admin: APIRequestContext;
 
 test.beforeAll(async ({ playwright, baseURL }, info) => {
@@ -30,7 +30,11 @@ async function soundFixture(page: Page, initial: Counts) {
       constructor() { metrics.contexts++; }
       resume() { metrics.resumes++; metrics.activated.push(navigator.userActivation.isActive); this.state = 'running'; this.onstatechange?.(); return Promise.resolve(); }
       close() { metrics.closes++; this.state = 'closed'; this.onstatechange?.(); return Promise.resolve(); }
-      createOscillator() { return { frequency: { setValueAtTime() {} }, connect() {}, disconnect() {}, start() { metrics.beeps++; }, stop() {}, onended: null }; }
+      createOscillator() {
+        const oscillator = { frequency: { setValueAtTime() {} }, connect() {}, disconnect() {}, start() { metrics.beeps++; }, stop() {}, onended: null as (() => void) | null };
+        (window as AudioWindow).__finishWebsiteSound = () => oscillator.onended?.();
+        return oscillator;
+      }
       createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, disconnect() {} }; }
     }
     Object.defineProperty(window, 'AudioContext', { configurable: true, value: FakeAudioContext });
@@ -54,6 +58,7 @@ async function soundFixture(page: Page, initial: Counts) {
       await expect(page.locator('[data-website-bookings-count]')).toHaveText(String(next.website));
     },
     metrics: () => page.evaluate(() => (window as AudioWindow).__websiteAudio!),
+    finish: () => page.evaluate(() => (window as AudioWindow).__finishWebsiteSound?.()),
   };
 }
 const snapshot = (website: number, pending: number | null, created: number | null): Counts => ({ calls: 0, bookings: website, total: website, website, lastWebsiteId: pending, lastCreatedWebsiteId: created });
@@ -72,6 +77,9 @@ test('sound starts only after activation and follows new website IDs, not backlo
   expect((await fixture.metrics()).beeps).toBe(0);
   await fixture.poll(snapshot(3, 21, 21)); // Same count, one handled + one new.
   await expect.poll(async () => (await fixture.metrics()).beeps).toBe(1);
+  await fixture.poll(snapshot(4, 22, 22)); // A second request during the loud alert.
+  expect((await fixture.metrics()).beeps).toBe(1); // Do not stack sounds and distort them.
+  await fixture.finish();
   await fixture.poll(snapshot(2, 20, 21));
   await fixture.poll(snapshot(0, null, 22)); // A new request was already cancelled.
   await fixture.poll(snapshot(1, 22, 22)); // Restoring it must stay silent.

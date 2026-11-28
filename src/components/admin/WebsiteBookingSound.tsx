@@ -8,25 +8,25 @@ const positiveId = (value: unknown) => typeof value === 'number' && Number.isSaf
 function preference() { try { return localStorage.getItem(preferenceKey) === 'on'; } catch { return false; } }
 function savePreference(enabled: boolean) { try { localStorage.setItem(preferenceKey, enabled ? 'on' : 'off'); } catch { /* Sound still works without storage. */ } }
 
-function play(context: AudioContext) {
+function play(context: AudioContext, finished: () => void) {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   const start = context.currentTime;
   oscillator.type = 'triangle';
   oscillator.connect(gain); gain.connect(context.destination);
-  // Three sustained two-note pulses are easier to hear in a busy office.
+  // Five sustained two-note pulses are easier to hear in a busy office.
   // Keep headroom below full scale and short fades to avoid clicks.
-  for (let pulse = 0; pulse < 3; pulse++) {
-    const at = start + pulse * .9;
+  for (let pulse = 0; pulse < 5; pulse++) {
+    const at = start + pulse;
     oscillator.frequency.setValueAtTime(740, at);
     oscillator.frequency.setValueAtTime(988, at + .28);
     gain.gain.setValueAtTime(.001, at);
-    gain.gain.exponentialRampToValueAtTime(.6, at + .025);
-    gain.gain.setValueAtTime(.6, at + .52);
-    gain.gain.exponentialRampToValueAtTime(.001, at + .68);
+    gain.gain.exponentialRampToValueAtTime(.9, at + .025);
+    gain.gain.setValueAtTime(.9, at + .64);
+    gain.gain.exponentialRampToValueAtTime(.001, at + .8);
   }
-  oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
-  oscillator.start(start); oscillator.stop(start + 2.5);
+  oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); finished(); };
+  oscillator.start(start); oscillator.stop(start + 4.82);
 }
 
 export function useWebsiteBookingSound() {
@@ -36,12 +36,14 @@ export function useWebsiteBookingSound() {
   const [error, setError] = useState('');
   const enabledRef = useRef(enabled);
   const audio = useRef<AudioContext | null>(null);
+  const ringing = useRef<AudioContext | null>(null);
   const baseline = useRef<number | undefined>(undefined);
   const mounted = useRef(false);
   const activating = useRef(false);
 
   const closeAudio = useCallback(() => {
     const context = audio.current; audio.current = null;
+    ringing.current = null;
     if (mounted.current) setReady(false);
     if (context) { context.onstatechange = null; void context.close().catch(() => {}); }
   }, []);
@@ -92,7 +94,12 @@ export function useWebsiteBookingSound() {
     try {
       // Best-effort deduplication for another tab of the same browser.
       try { if (Number(localStorage.getItem(playedKey)) >= pending) return; } catch { /* Private mode may deny storage. */ }
-      play(context);
+      // Coalesce requests received during an alert so loud signals never stack.
+      if (ringing.current !== context) {
+        ringing.current = context;
+        try { play(context, () => { if (ringing.current === context) ringing.current = null; }); }
+        catch (cause) { ringing.current = null; throw cause; }
+      }
       try { localStorage.setItem(playedKey, String(pending)); } catch { /* This tab's baseline still prevents repeats. */ }
     } catch { /* The visible counter remains available when the device cannot play audio. */ }
   }, []);

@@ -44,6 +44,16 @@
 .admin-website-sound-toggle:focus-visible { outline: 3px solid #d9aa21; outline-offset: 3px; }
 .admin-website-sound-toggle:disabled { cursor: wait; opacity: .65; }
 .admin-website-sound-error { color: #9e3434; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.admin-website-notifications { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; max-width: 100%; }
+.admin-website-notifications-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; max-width: 100%; padding: 10px 13px; border: 1.5px solid #a7c5b4; border-radius: 9px; color: #315a40; background: #fff; font-size: 16px; font-weight: 600; line-height: 1.5; cursor: pointer; overflow-wrap: anywhere; }
+.admin-website-notifications-toggle svg { flex-shrink: 0; }
+.admin-website-notifications-toggle.is-on { color: #075e35; border-color: #4b9b6d; background: #e9f6ed; }
+.admin-website-notifications-toggle:hover:not(:disabled) { background: #e4f2e9; }
+.admin-website-notifications-toggle:focus-visible { outline: 3px solid #d9aa21; outline-offset: 3px; }
+.admin-website-notifications-toggle:disabled { cursor: default; opacity: .65; }
+.admin-website-notifications-error, .admin-website-notifications-note { max-width: 430px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.admin-website-notifications-error { color: #9e3434; }
+.admin-website-notifications-note { color: #45634f; }
 @media (max-width: 600px) {
   .admin-website-trigger { font-size: 16px; gap: 9px; max-width: 100%; padding-inline: 12px; }
   .admin-website-announcement { font-size: 14px; }
