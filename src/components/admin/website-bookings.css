@@ -109,3 +109,9 @@
   .website-directions { grid-template-columns: minmax(0, 1fr); }
   .website-booking-actions .website-button { font-size: 14px; gap: 5px; padding-inline: 6px; }
 }
+
+.operator-booking-review { display: flex; align-items: flex-start; justify-content: center; min-height: 100dvh; background: #f4f8f5; }
+.operator-booking-review .website-bookings-dialog { width: min(800px, 100%); max-height: none; border-radius: 0 0 14px 14px; box-shadow: none; }
+.operator-booking-review .website-bookings-dialog.is-editing .website-bookings-workspace { grid-template-columns: minmax(0, 1fr); }
+.operator-booking-review .website-bookings-dialog.is-editing .website-bookings-list { display: none; }
+.operator-booking-review .website-booking-editor { border: 0; }

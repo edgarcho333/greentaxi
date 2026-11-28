@@ -5,6 +5,7 @@ import BookingPage from './components/BookingPage';
 import AdminDashboard from './components/AdminDashboard';
 import DriverPortal from './components/DriverPortal';
 import PublicBookingManagement from './components/PublicBookingManagement';
+import OperatorBookingReview from './components/admin/OperatorBookingReview';
 
 type Session = { user: User | null; needsSetup: boolean; requiresSetupToken?: boolean };
 
@@ -29,12 +30,25 @@ export default function App() {
   if (!isAdmin) return <BookingPage />;
   if (loading) return <div className="app-loading" role="status"><Leaf size={36} /><span>იტვირთება…</span></div>;
   if (!session) return <div className="app-loading"><p role="alert">{error}</p><button onClick={loadSession}>ხელახლა ცდა</button></div>;
-  if (session.user) return <AdminDashboard user={session.user} onLogout={async () => {
-    try {
-      await request('/auth/logout', { method: 'POST', body: '{}' });
-      setSession({ user: null, needsSetup: false });
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'გამოსვლა ვერ მოხერხდა.'); }
-  }} />;
+  function showLogin(reason = '') {
+    setError(reason);
+    setSession({ user: null, needsSetup: false });
+  }
+  async function logout() {
+    await request('/auth/logout', { method: 'POST', body: '{}' });
+    showLogin();
+  }
+  if (session.user) {
+    if (/^\/admin\/operator(?:\/|$)/.test(window.location.pathname)) {
+      const match = /^\/admin\/operator\/website-bookings\/([1-9]\d{0,9})\/?$/.exec(window.location.pathname);
+      if (!match || Number(match[1]) > 2147483647) return <main className="app-loading" role="alert">ჯავშნის ბმული არასწორია.</main>;
+      return <OperatorBookingReview bookingId={Number(match[1])} onLogout={logout} onSessionExpired={() => showLogin('სესია დასრულდა. გასაგრძელებლად შედით ხელახლა.')} />;
+    }
+    return <AdminDashboard user={session.user} onLogout={async () => {
+      try { await logout(); }
+      catch (cause) { setError(cause instanceof Error ? cause.message : 'გამოსვლა ვერ მოხერხდა.'); }
+    }} />;
+  }
   return <Login session={session} error={error} onLogin={user => setSession({ user, needsSetup: false })} />;
 }
 

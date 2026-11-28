@@ -339,3 +339,92 @@ test('a lost save reply retries the exact same mutation without losing or duplic
   expect(attempts[1]).toEqual(attempts[0]);
   expect((await stored(booking.id)).status).toBe('waiting');
 });
+
+const operatorReviewUrl = (id: number) => `/admin/operator/website-bookings/${id}`;
+
+test('operator app login returns to the selected request and confirmation processes only that booking', async ({ page }) => {
+  const other = await seed();
+  const selected = await seed();
+  const paths: string[] = [];
+  const writes: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    paths.push(path);
+    if (path.startsWith('/api/admin/') && request.method() !== 'GET') writes.push(path);
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(operatorReviewUrl(selected.id));
+  const login = page.locator('form.auth-card');
+  await expect(login).toBeVisible();
+  await expect(page.locator('[data-website-booking-id]')).toHaveCount(0);
+  expect(paths).not.toContain(`/api/admin/website-bookings/${selected.id}`);
+  await login.getByLabel('მომხმარებლის სახელი', { exact: true }).fill(EMPLOYEE.login);
+  await login.getByLabel('პაროლი', { exact: true }).fill(EMPLOYEE.password);
+  await login.getByRole('button', { name: 'შესვლა', exact: true }).click();
+
+  const booking = page.locator(`[data-website-booking-id="${selected.id}"]`);
+  await expect(booking).toBeVisible();
+  await expect(page.locator('[data-website-booking-id]')).toHaveCount(1);
+  expect(new URL(page.url()).pathname).toBe(operatorReviewUrl(selected.id));
+  expect(paths).not.toContain('/api/admin/website-bookings');
+  expect(paths).not.toContain('/api/admin/incoming-counts');
+  expect(writes).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  const confirmation = page.waitForResponse(response => mutation(response, selected.id, 'confirm'));
+  await booking.locator('[data-website-booking-confirm]').click();
+  expect((await confirmation).status()).toBe(200);
+  await expect(booking).toHaveCount(0);
+  expect((await stored(selected.id)).status).toBe('confirmed');
+  expect((await stored(other.id)).status).toBe('waiting');
+  expect(writes).toEqual([`/api/admin/website-bookings/${selected.id}/confirm`]);
+  await page.getByRole('button', { name: 'გასვლა', exact: true }).click();
+  await expect(login).toBeVisible();
+});
+
+test('operator app requires a driver for a whole car and a second tap to reject it', async ({ page }) => {
+  const other = await seed();
+  const selected = await seed();
+  const update = await api.patch(`/api/admin/website-bookings/${selected.id}`, {
+    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    data: { expectedUpdatedAt: selected.updatedAt, bookingType: 'whole_car' },
+  });
+  expect(update.status()).toBe(200);
+  await page.context().addCookies((await api.storageState()).cookies);
+  await page.goto(operatorReviewUrl(selected.id));
+  const booking = page.locator(`[data-website-booking-id="${selected.id}"]`);
+  await expect(booking.locator('[data-website-booking-confirm]')).toBeDisabled();
+  await expect(booking.locator('[data-website-booking-edit]')).toBeEnabled();
+  await booking.locator('[data-website-booking-reject]').click();
+  await booking.getByRole('button', { name: 'გაუქმება', exact: true }).click();
+  await expect(booking.locator('[data-website-booking-reject-confirm]')).toHaveCount(0);
+  expect((await stored(selected.id)).deletedAt).toBeNull();
+
+  await booking.locator('[data-website-booking-reject]').click();
+  const rejection = page.waitForResponse(response => mutation(response, selected.id, 'reject'));
+  await booking.locator('[data-website-booking-reject-confirm]').click();
+  expect((await rejection).status()).toBe(200);
+  await expect(booking).toHaveCount(0);
+  expect((await stored(selected.id, true)).deletedAt).not.toBeNull();
+  expect((await stored(other.id)).status).toBe('waiting');
+});
+
+test('operator app cannot reject a booking concurrently confirmed by another operator', async ({ page }) => {
+  const selected = await seed();
+  await page.context().addCookies((await api.storageState()).cookies);
+  await page.goto(operatorReviewUrl(selected.id));
+  const booking = page.locator(`[data-website-booking-id="${selected.id}"]`);
+  await booking.locator('[data-website-booking-reject]').click();
+  await page.route(`**/api/admin/website-bookings/${selected.id}/reject`, async route => {
+    const firstDecision = await api.post(`/api/admin/website-bookings/${selected.id}/confirm`, {
+      headers: { 'Idempotency-Key': crypto.randomUUID() }, data: { expectedUpdatedAt: selected.updatedAt },
+    });
+    expect(firstDecision.status()).toBe(200);
+    await route.continue();
+  });
+  const rejection = page.waitForResponse(response => mutation(response, selected.id, 'reject'));
+  await booking.locator('[data-website-booking-reject-confirm]').click();
+  expect((await rejection).status()).toBe(409);
+  await expect(booking).toHaveCount(0);
+  expect(await stored(selected.id)).toMatchObject({ status: 'confirmed', deletedAt: null });
+});

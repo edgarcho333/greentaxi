@@ -49,6 +49,10 @@ final class AppSettings {
     String server() { return preferences.getString("server", ""); }
     boolean hasToken() { return preferences.contains("encrypted_token"); }
     boolean enabled() { return preferences.getBoolean("enabled", false); }
+    boolean websiteBookingSoundEnabled() { return preferences.getBoolean("website_booking_sound_enabled", false); }
+    void setWebsiteBookingSoundEnabled(boolean enabled) {
+        preferences.edit().putBoolean("website_booking_sound_enabled", enabled).apply();
+    }
     boolean authPaused() { return preferences.getBoolean("auth_paused", false); }
     Binding binding() {
         Map<String, ?> values = preferences.getAll();

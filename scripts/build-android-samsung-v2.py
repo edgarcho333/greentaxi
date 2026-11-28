@@ -15,8 +15,8 @@ TOOLS = Path(os.environ.get('GREENTAXI_TOOL_ROOT', '/workspace/.greentaxi-tools'
 APPLICATION_ID = 'ge.greentaxi.calls.samsung.v2'
 LABEL = 'Green Taxi Samsung 2'
 ALIAS = 'greentaxi-samsung-v2'
-VERSION_NAME = '0.4.1'
-VERSION_CODE = 11
+VERSION_NAME = '0.5.0'
+VERSION_CODE = 12
 DOWNLOADS = REPO / 'public/downloads'
 PUBLIC_METADATA = DOWNLOADS / 'samsung-v2-release.json'
 EXPECTED_PERMISSIONS = {
@@ -141,8 +141,9 @@ def main():
     if requested != EXPECTED_PERMISSIONS:
         raise BuildError('Unexpected Samsung 2 APK permissions.')
     manifest = captured([str(tools / 'aapt'), 'dump', 'xmltree', str(apk), 'AndroidManifest.xml'], environ).decode()
-    if 'ge.greentaxi.calls.WebsiteBookingsActivity' not in manifest:
-        raise BuildError('Samsung 2 APK is missing its website booking screen.')
+    for screen in ('WebsiteBookingsActivity', 'WebsiteBookingReviewActivity'):
+        if f'ge.greentaxi.calls.{screen}' not in manifest:
+            raise BuildError(f'Samsung 2 APK is missing {screen}.')
     resources = captured([str(tools / 'aapt'), 'dump', 'resources', str(apk)], environ).decode()
     if APPLICATION_ID + ':raw/website_booking_alert:' in resources:
         raise BuildError('The old bundled booking sound is still packaged.')
@@ -165,7 +166,7 @@ def main():
         'certificateSha256': fingerprint,
     }
     metadata.update({'releaseChannel': 'stable', 'defaultPhoneRoleSupported': False, 'defaultPhoneRoleRequiresUserSelection': False,
-                     'updatesApplicationId': APPLICATION_ID, 'supersedesVersionCodes': [5, 6, 7, 8, 9, 10],
+                     'updatesApplicationId': APPLICATION_ID, 'supersedesVersionCodes': [5, 6, 7, 8, 9, 10, 11],
                      'incomingCallStages': ['ringing', 'answered', 'completed', 'missed', 'rejected'],
                      'outgoingCallsIncluded': False, 'websiteBookingAlerts': True, 'requiredServerSchema': 21})
     PUBLIC_METADATA.write_text(json.dumps(metadata, indent=2) + '\n')

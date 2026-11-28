@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, CalendarDays, CarFront, Check, Clock3, Edit3, Globe2, LoaderCircle, MapPin, Phone, RefreshCw, Save, Users, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CarFront, Check, Clock3, Edit3, Globe2, LoaderCircle, LogOut, MapPin, Phone, RefreshCw, Save, Users, X } from 'lucide-react';
 import { ApiError, directions, request, today, type Booking, type Direction, type PublicConfig, type Schedule, type WholeCarOptions } from '../../api';
 import { formatPhone, normalizePhone, phoneDialNumber } from '../../../shared/phone';
 import { BookingOptions, BookingOptionsSummary, type BookingOptionsValue } from './BookingOptions';
@@ -20,13 +20,20 @@ const futureTime = (date: string, time: string, now = Date.now()) => /^\d{2}:\d{
 const message = (error: unknown) => error instanceof Error ? error.message : 'მოთხოვნა ვერ შესრულდა. სცადეთ ხელახლა.';
 const needsWholeCarDriver = (booking: Booking) => booking.bookingType === 'whole_car' && !booking.assignedVehicleKey;
 
-export default function WebsiteBookings({ config, onClose, onChange }: {
-  config: PublicConfig; onClose: () => void; onChange: () => void;
-}) {
+type WebsiteBookingsProps = { config: PublicConfig } & (
+  | { focusedId?: undefined; onClose: () => void; onChange: () => void }
+  | { focusedId: number; onLogout: () => Promise<void>; onSessionExpired: () => void }
+);
+
+export default function WebsiteBookings(props: WebsiteBookingsProps) {
+  const { config, focusedId } = props;
+  const [finished, setFinished] = useState(false);
   const id = useId();
   const dialog = useRef<HTMLElement>(null);
-  const closeRef = useRef(onClose); closeRef.current = onClose;
-  const changeRef = useRef(onChange); changeRef.current = onChange;
+  const closeRef = useRef<() => void>(undefined);
+  const sessionExpiredRef = useRef<() => void>(undefined);
+  closeRef.current = props.focusedId === undefined ? props.onClose : undefined;
+  sessionExpiredRef.current = props.focusedId === undefined ? undefined : props.onSessionExpired;
   const mounted = useRef(false);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<PageResult | null>(null);
@@ -47,9 +54,11 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
   const sequence = useRef(0);
   const lastEdited = useRef<number | null>(null);
   const locked = busy || attempt !== null;
+  const reviewLoading = focusedId !== undefined && (loading || Boolean(listError));
 
   useEffect(() => {
     mounted.current = true;
+    if (focusedId !== undefined) return () => { mounted.current = false; };
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -58,7 +67,7 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
       if (event.defaultPrevented || document.querySelector('[data-whole-car-dialog]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (!busyRef.current && !attemptRef.current) closeRef.current();
+        if (!busyRef.current && !attemptRef.current) closeRef.current?.();
       } else if (event.key === 'Tab') {
         const elements = Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]') ?? []).filter(element => element.getClientRects().length > 0);
         const first = elements[0], last = elements[elements.length - 1];
@@ -75,9 +84,48 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
       document.body.style.overflow = previous;
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
-  }, []);
+  }, [focusedId]);
+
+  // A staff member reviews the exact version shown on this phone. A competing
+  // edit/decision is detected by the same mutation endpoint as the desktop inbox.
+  useEffect(() => {
+    if (focusedId === undefined || finished) return;
+    const controller = new AbortController();
+    const epoch = ++sequence.current;
+    const isCurrent = () => !controller.signal.aborted && sequence.current === epoch;
+    setLoading(true);
+    setRejectId(null);
+    request<Booking>(`/admin/website-bookings/${focusedId}`, { signal: controller.signal })
+      .then(booking => {
+        if (!isCurrent()) return;
+        if (booking.id !== focusedId) throw new Error('განაცხადი ვერ გადამოწმდა.');
+        setResult({ bookings: [booking], total: 1, page: 1, pageSize: 1 });
+        setConflictId(null);
+        setListError('');
+      })
+      .catch(cause => {
+        if (!isCurrent()) return;
+        if (cause instanceof ApiError && cause.status === 401) {
+          sessionExpiredRef.current?.();
+          return;
+        }
+        if (cause instanceof ApiError && (cause.status === 404 || cause.code === 'BOOKING_CHANGED')) {
+          setResult(null);
+          setEditing(null);
+          setError('');
+          setListError('');
+          setFeedback('განაცხადი აღარ არის დასამუშავებელი.');
+          setFinished(true);
+          return;
+        }
+        setListError(message(cause));
+      })
+      .finally(() => { if (isCurrent()) setLoading(false); });
+    return () => controller.abort();
+  }, [focusedId, revision, finished]);
 
   useEffect(() => {
+    if (focusedId !== undefined) return;
     let active = true, inFlight = false;
     let controller: AbortController | null = null;
     const currentSequence = ++sequence.current;
@@ -106,7 +154,7 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
       active = false; controller?.abort(); window.clearInterval(timer);
       window.removeEventListener('focus', visible); document.removeEventListener('visibilitychange', visible);
     };
-  }, [page, revision]);
+  }, [page, revision, focusedId]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -116,7 +164,15 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
     return () => window.cancelAnimationFrame(frame);
   }, [editing?.id, editorVersion]);
 
-  function close() { if (!busyRef.current && !attemptRef.current) onClose(); }
+  function close() { if (!busyRef.current && !attemptRef.current) closeRef.current?.(); }
+  async function logout() {
+    if (props.focusedId === undefined || busyRef.current || attemptRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try { await props.onLogout(); }
+    catch (cause) { if (mounted.current) setError(message(cause)); }
+    finally { busyRef.current = false; if (mounted.current) setBusy(false); }
+  }
   function openEditor(booking: Booking) {
     if (busyRef.current || attemptRef.current || editing) return;
     lastEdited.current = booking.id; setEditing(booking); setRejectId(null); setError(''); setFeedback(''); setConflictId(null);
@@ -145,9 +201,15 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
       } else selectedRevisions.current.delete(next.id);
       attemptRef.current = null; setAttempt(null); setRejectId(null); setConflictId(null);
       setFeedback(next.kind === 'save' ? 'ცვლილებები შენახულია. განაცხადი დადასტურებას ელოდება.' : next.kind === 'confirm' ? 'ჯავშანი დადასტურებულია.' : 'განაცხადი უარყოფილია.');
-      setRevision(value => value + 1); changeRef.current();
+      if (focusedId !== undefined && next.kind !== 'save') setFinished(true);
+      else setRevision(value => value + 1);
+      if (props.focusedId === undefined) props.onChange();
     } catch (cause) {
       if (!mounted.current) return;
+      if (focusedId !== undefined && cause instanceof ApiError && cause.status === 401) {
+        sessionExpiredRef.current?.();
+        return;
+      }
       const definite = cause instanceof ApiError && cause.status >= 400 && cause.status < 500;
       const needsLogin = cause instanceof ApiError && (cause.status === 401 || cause.status === 403);
       if (definite && !(next.ambiguous && needsLogin)) {
@@ -187,7 +249,9 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
       if (requiresChoice && (!selected || selected.updatedAt !== booking.updatedAt || selected.revision !== car.revision)) throw new Error('მძღოლის არჩევა დასადასტურებელია. გახსენით რედაქტირება და ხელახლა აირჩიეთ მძღოლი.');
       vehicleRevision = selected?.updatedAt === booking.updatedAt ? selected.revision : car.revision;
     } catch (cause) {
-      if (mounted.current) setError(message(cause));
+      if (!mounted.current) return;
+      if (focusedId !== undefined && cause instanceof ApiError && cause.status === 401) sessionExpiredRef.current?.();
+      else setError(message(cause));
       return;
     } finally {
       busyRef.current = false;
@@ -207,7 +271,8 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
       setEditing(fresh); setEditorVersion(value => value + 1); setConflictId(null); setRevision(value => value + 1);
     } catch (cause) {
       if (!mounted.current) return;
-      if (cause instanceof ApiError && (cause.code === 'BOOKING_CHANGED' || cause.code === 'NOT_FOUND')) { setEditing(null); setConflictId(null); setFeedback('ეს განაცხადი უკვე დამუშავებულია.'); setRevision(value => value + 1); }
+      if (focusedId !== undefined && cause instanceof ApiError && cause.status === 401) sessionExpiredRef.current?.();
+      else if (cause instanceof ApiError && (cause.code === 'BOOKING_CHANGED' || cause.code === 'NOT_FOUND')) { setEditing(null); setConflictId(null); setFeedback('ეს განაცხადი უკვე დამუშავებულია.'); setRevision(value => value + 1); }
       else setError(message(cause));
     } finally { busyRef.current = false; if (mounted.current) setBusy(false); }
   }
@@ -218,37 +283,39 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
   // Absence from a paginated response does not establish that a request was
   // processed: other administrators may simply have shifted its page.
   const stale = !!editing && (conflictId === editing.id || !!visibleEdited && visibleEdited.updatedAt !== editing.updatedAt);
-  return createPortal(<div className="website-bookings-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
-    <section ref={dialog} className={`website-bookings-dialog${editing ? ' is-editing' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-busy={busy} tabIndex={-1} data-website-bookings-dialog>
-      <header className="website-bookings-heading"><div><Globe2 size={27} /><h2 id={`${id}-title`}>საიტის ჯავშნები</h2><span className="website-bookings-count" aria-label={`${total} დასამუშავებელი განაცხადი`}>{total}</span></div><button type="button" className="website-icon-button" data-website-close disabled={locked} onClick={close} aria-label="საიტის ჯავშნების დახურვა"><X size={25} /></button></header>
+  return createPortal(<div className={focusedId === undefined ? 'website-bookings-backdrop' : 'operator-booking-review'} onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
+    <section ref={dialog} className={`website-bookings-dialog${editing ? ' is-editing' : ''}`} role={focusedId === undefined ? "dialog" : "main"} aria-modal={focusedId === undefined ? true : undefined} aria-labelledby={`${id}-title`} aria-busy={busy} tabIndex={-1} data-website-bookings-dialog>
+      <header className="website-bookings-heading"><div><Globe2 size={27} /><h2 id={`${id}-title`}>{focusedId === undefined ? 'საიტის ჯავშნები' : `ჯავშანი №${focusedId}`}</h2>{focusedId === undefined && <span className="website-bookings-count" aria-label={`${total} დასამუშავებელი განაცხადი`}>{total}</span>}</div>{focusedId !== undefined
+        ? <button type="button" className="website-button" disabled={locked} onClick={() => void logout()}><LogOut size={18} />გასვლა</button>
+        : <button type="button" className="website-icon-button" data-website-close disabled={locked} onClick={close} aria-label="საიტის ჯავშნების დახურვა"><X size={25} /></button>}</header>
       <div className="website-bookings-feedback" aria-live="polite">
         {feedback && <p className="website-feedback success" role="status"><Check size={20} />{feedback}</p>}
         {error && <p className="website-feedback error" role="alert">{error}</p>}
         {busy && <p className="website-form-hint" role="status"><LoaderCircle size={18} className="admin-spin" /> მოთხოვნა იგზავნება…</p>}
         {attempt && !busy && <div className="website-pending" role="status"><span>მოთხოვნის შედეგი გადასამოწმებელია. ცვლილებები დაბლოკილია.</span><button type="button" className="website-button primary" data-website-booking-retry onClick={() => void send(attempt)}>განმეორებით გაგზავნა</button></div>}
       </div>
-      <div className="website-bookings-workspace">
+      {!finished && <div className="website-bookings-workspace">
         <section className="website-bookings-list" aria-label="საიტის განაცხადების სია">
-          <div className="website-bookings-list-heading"><h3>ახალი მოთხოვნები</h3><button type="button" className="website-icon-button" disabled={locked || loading} onClick={() => setRevision(value => value + 1)} aria-label="საიტის განაცხადების განახლება"><RefreshCw size={21} /></button></div>
+          <div className="website-bookings-list-heading"><h3>{focusedId === undefined ? 'ახალი მოთხოვნები' : 'დასადასტურებელი განაცხადი'}</h3><button type="button" className="website-icon-button" disabled={locked || loading} onClick={() => setRevision(value => value + 1)} aria-label="საიტის განაცხადების განახლება"><RefreshCw size={21} /></button></div>
           {listError && <div className="website-feedback error" role="alert"><span>{listError}</span><button type="button" className="website-button" disabled={locked} onClick={() => setRevision(value => value + 1)}>ხელახლა ცდა</button></div>}
           {loading && !result && <p className="website-empty" role="status"><LoaderCircle size={24} className="admin-spin" />განაცხადები იტვირთება…</p>}
           {result?.bookings.map(booking => <article key={booking.id} data-website-booking-id={booking.id} className={`website-booking-card${editing?.id === booking.id ? ' selected' : ''}`}>
-            <div className="website-booking-card-top"><span className="website-booking-new">ახალი</span><span>#{booking.id}</span><button type="button" className="website-button website-edit" data-website-booking-edit disabled={locked || editing !== null} onClick={() => openEditor(booking)}><Edit3 size={19} />რედაქტირება</button></div>
+            <div className="website-booking-card-top"><span className="website-booking-new">ახალი</span><span>#{booking.id}</span><button type="button" className="website-button website-edit" data-website-booking-edit disabled={locked || reviewLoading || editing !== null} onClick={() => openEditor(booking)}><Edit3 size={19} />რედაქტირება</button></div>
             <h3>{directions[booking.direction]}</h3>
             <div className="website-booking-trip"><span><CalendarDays size={19} />{dateLabel(booking.requestedDate)}</span><strong><Clock3 size={19} />{booking.requestedTime}</strong><span><Users size={19} />{needsWholeCarDriver(booking) ? 'მთლიანი მანქანა' : booking.bookingType && booking.bookingType !== 'passenger' ? <BookingTypeSummary {...booking} /> : `${booking.seats} ადგილი`}</span></div>
             <p className="website-booking-address"><MapPin size={20} /><span>{booking.direction === 'gori-tbilisi' ? booking.goriAddress : `${booking.pickupStopName || 'თბილისი'} → ${booking.goriAddress}`}</span></p>
             <div className="website-booking-contact"><a href={`tel:${phoneDialNumber(booking.phone) || booking.phone}`}><Phone size={20} />{formatPhone(booking.phone)}</a>{booking.callerPhone && normalizePhone(booking.callerPhone) !== normalizePhone(booking.phone) && <small>ზარის ნომერი: {formatPhone(booking.callerPhone)}</small>}</div>
             <BookingOptionsSummary luggage={booking.luggage} dog={booking.dog} seatPreference={booking.seatPreference} />
             {needsWholeCarDriver(booking) && <p className="website-wholecar-pending" id={`${id}-car-${booking.id}`} data-website-wholecar-pending><CarFront size={21} /><span><strong>მძღოლი ჯერ არ არის არჩეული.</strong> დადასტურებამდე გახსენით „რედაქტირება“ და აირჩიეთ მძღოლი.</span></p>}
-            <div className="website-booking-actions"><button type="button" className="website-button primary" data-website-booking-confirm disabled={locked || editing !== null || conflictId === booking.id || needsWholeCarDriver(booking)} aria-describedby={needsWholeCarDriver(booking) ? `${id}-car-${booking.id}` : undefined} onClick={() => void confirm(booking)}><Check size={22} />დადასტურება</button><button type="button" className="website-button danger" data-website-booking-reject disabled={locked || editing !== null} aria-expanded={rejectId === booking.id} onClick={() => { setRejectId(rejectId === booking.id ? null : booking.id); setError(''); }}><X size={22} />უარი</button></div>
-            {rejectId === booking.id && <div className="website-reject-confirm" role="group" aria-label="განაცხადის უარყოფა"><p>ნამდვილად გსურთ განაცხადის უარყოფა?</p><button type="button" className="website-button danger" data-website-booking-reject-confirm disabled={locked} onClick={() => mutate('reject', booking)}>უარის დადასტურება</button><button type="button" className="website-button" disabled={locked} onClick={() => setRejectId(null)}>გაუქმება</button></div>}
+            <div className="website-booking-actions"><button type="button" className="website-button primary" data-website-booking-confirm disabled={locked || reviewLoading || editing !== null || conflictId === booking.id || needsWholeCarDriver(booking)} aria-describedby={needsWholeCarDriver(booking) ? `${id}-car-${booking.id}` : undefined} onClick={() => void confirm(booking)}><Check size={22} />დადასტურება</button><button type="button" className="website-button danger" data-website-booking-reject disabled={locked || reviewLoading || editing !== null} aria-expanded={rejectId === booking.id} onClick={() => { setRejectId(rejectId === booking.id ? null : booking.id); setError(''); }}><X size={22} />უარი</button></div>
+            {rejectId === booking.id && <div className="website-reject-confirm" role="group" aria-label="განაცხადის უარყოფა"><p>ნამდვილად გსურთ განაცხადის უარყოფა?</p><button type="button" className="website-button danger" data-website-booking-reject-confirm disabled={locked || reviewLoading} onClick={() => mutate('reject', booking)}>უარის დადასტურება</button><button type="button" className="website-button" disabled={locked} onClick={() => setRejectId(null)}>გაუქმება</button></div>}
           </article>)}
           {!loading && !listError && total === 0 && <div className="website-empty"><Check size={30} /><h3>ყველა განაცხადი დამუშავებულია</h3><p>ახალი ჯავშნები აქ გამოჩნდება.</p></div>}
           {pages > 1 && <nav className="website-pagination" aria-label="საიტის განაცხადების გვერდები"><button type="button" className="website-button" disabled={page === 1 || locked || editing !== null} onClick={() => setPage(value => value - 1)}>წინა</button><span>{page} / {pages}</span><button type="button" className="website-button" disabled={page >= pages || locked || editing !== null} onClick={() => setPage(value => value + 1)}>შემდეგი</button></nav>}
         </section>
         {editing && <WebsiteBookingEditor key={`${editing.id}:${editorVersion}`} booking={editing} config={config} locked={locked} stale={stale} onClose={closeEditor} onReload={() => void reloadBooking()} onSubmit={fields => mutate('save', editing, fields)} />}
-      </div>
-      <footer className="website-bookings-footer">დასამუშავებელია: <strong>{total}</strong></footer>
+      </div>}
+      {focusedId === undefined && <footer className="website-bookings-footer">დასამუშავებელია: <strong>{total}</strong></footer>}
     </section>
   </div>, document.body);
 }

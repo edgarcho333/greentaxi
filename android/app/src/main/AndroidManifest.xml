@@ -26,6 +26,8 @@
         </activity>
         <activity android:name=".WebsiteBookingsActivity" android:exported="false"
             android:launchMode="singleTop" android:label="საიტის ჯავშნები" />
+        <activity android:name=".WebsiteBookingReviewActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" android:label="განაცხადის მართვა" />
         <service android:name=".CallMonitorService"
             android:exported="false" android:foregroundServiceType="specialUse">
             <property

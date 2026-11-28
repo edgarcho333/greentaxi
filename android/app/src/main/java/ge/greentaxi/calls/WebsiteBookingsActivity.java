@@ -19,6 +19,7 @@ import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -40,6 +41,7 @@ public final class WebsiteBookingsActivity extends Activity {
     private ScrollView scroll;
     private LinearLayout cards;
     private TextView status, monitoringHint;
+    private Switch bookingSound;
     private Button refresh, previous, next, browser, soundSettings, newOrders;
     private Long nextCursor;
     private boolean visible, loading, newOrdersPending;
@@ -75,9 +77,23 @@ public final class WebsiteBookingsActivity extends Activity {
         body.addView(heading);
         barButton(body, "უკან", this::finish);
         refresh = barButton(body, "განახლება", () -> load(currentCursor(), false));
+        bookingSound = new Switch(this);
+        bookingSound.setText("ახალი ჯავშნის ხმა");
+        bookingSound.setTextSize(20);
+        bookingSound.setTextColor(INK);
+        bookingSound.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        bookingSound.setPadding(dp(14), dp(8), dp(14), dp(8));
+        bookingSound.setMinHeight(dp(60));
+        bookingSound.setSwitchPadding(dp(12));
+        bookingSound.setChecked(settings.websiteBookingSoundEnabled());
+        body.addView(bookingSound, -1, -2);
         monitoringHint = text("", 16);
         body.addView(monitoringHint);
         soundSettings = barButton(body, "შეტყობინებების პარამეტრები", this::openSoundSettings);
+        bookingSound.setOnCheckedChangeListener((button, enabled) -> {
+            settings.setWebsiteBookingSoundEnabled(enabled);
+            updateSoundHint();
+        });
         browser = barButton(body, "ადმინისტრაციის პანელში გახსნა", this::openAdmin);
         status = text("", 18);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -95,6 +111,7 @@ public final class WebsiteBookingsActivity extends Activity {
         super.onStart();
         visible = true;
         alertEvents.registerOnSharedPreferenceChangeListener(orderListener);
+        bookingSound.setChecked(settings.websiteBookingSoundEnabled());
         updateSoundHint();
         if (shownBinding != null && !settings.bindingCurrent(shownBinding)) clearPage();
         load(currentCursor(), false);
@@ -126,12 +143,14 @@ public final class WebsiteBookingsActivity extends Activity {
         NotificationManager manager = getSystemService(NotificationManager.class);
         NotificationChannel channel = WebsiteOrderAlerts.bookingChannel(this);
         String hint = "";
-        if (!manager.areNotificationsEnabled()) hint = "ახალი ჯავშნის სიგნალის მისაღებად დაუშვით აპის შეტყობინებები.";
-        else if (channel.getImportance() < NotificationManager.IMPORTANCE_DEFAULT || channel.getSound() == null) {
+        if (!manager.areNotificationsEnabled() || channel.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+            hint = "ახალი ჯავშნების სანახავად დაუშვით აპის შეტყობინებები.";
+        } else if (bookingSound.isChecked()
+                && (channel.getImportance() < NotificationManager.IMPORTANCE_DEFAULT || channel.getSound() == null)) {
             hint = "საიტის ჯავშნების ხმა გამორთულია. ჩართეთ ხმა შეტყობინებების პარამეტრებში.";
         }
         soundSettings.setVisibility(hint.isEmpty() ? View.GONE : View.VISIBLE);
-        if (hint.isEmpty() && !settings.enabled()) hint = "ახალი ჯავშნის სიგნალის მისაღებად ჩართეთ მონიტორინგი.";
+        if (hint.isEmpty() && !settings.enabled()) hint = "ახალი ჯავშნების შეტყობინებებისთვის ჩართეთ მონიტორინგი.";
         monitoringHint.setText(hint);
         monitoringHint.setVisibility(hint.isEmpty() ? View.GONE : View.VISIBLE);
     }
@@ -275,6 +294,20 @@ public final class WebsiteBookingsActivity extends Activity {
         if (order.optBoolean("luggage")) service += "  ·  ბარგი";
         if (order.optBoolean("dog")) service += "  ·  ძაღლი";
         card.addView(text(service, 18));
+        long bookingId = order.optLong("id");
+        Button manage = barButton(card, "დადასტურება / უარი", () -> openReview(bookingId));
+        manage.setContentDescription("განაცხადი №" + bookingId + " · დადასტურება / უარი");
+    }
+
+    private void openReview(long bookingId) {
+        if (shownBinding == null || !settings.bindingCurrent(shownBinding)) {
+            openFirstPage();
+            return;
+        }
+        Intent intent = new Intent(this, WebsiteBookingReviewActivity.class);
+        intent.putExtra(WebsiteBookingReviewActivity.BOOKING_ID, bookingId);
+        intent.putExtra(WebsiteBookingReviewActivity.SERVER, shownBinding.server);
+        startActivity(intent);
     }
 
     private void openAdmin() {

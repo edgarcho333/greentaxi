@@ -24,6 +24,7 @@ import java.util.function.BooleanSupplier;
 final class WebsiteOrderAlerts {
     private static final String LEGACY_CHANNEL = "greentaxi_website_bookings";
     private static final String CHANNEL = "greentaxi_website_bookings_system_tone";
+    private static final String SILENT_GROUP = "greentaxi_website_bookings_quiet";
     static final String EVENT_PREFS = "website_order_alert_events";
     static final String EVENT_KEY = "last_observed_pending";
     private static final int NOTIFICATION_ID = 17;
@@ -115,12 +116,17 @@ final class WebsiteOrderAlerts {
                 .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(context, NOTIFICATION_ID, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification notification = new Notification.Builder(context, channel.getId())
+        Notification.Builder notification = new Notification.Builder(context, channel.getId())
                 .setSmallIcon(R.drawable.ic_taxi).setContentTitle("Green Taxi · ახალი ჯავშანი")
                 .setContentText("საიტიდან ახალი განაცხადია. შეეხეთ ჯავშნების სანახავად.")
                 .setCategory(Notification.CATEGORY_EVENT).setAutoCancel(true)
-                .setContentIntent(tap).build();
-        manager.notify(NOTIFICATION_ID, notification);
+                .setContentIntent(tap);
+        if (!settings.websiteBookingSoundEnabled()) {
+            // Android 8+ channels own the tone. Suppress it for this notification
+            // using the platform's silent-child behavior; no summary is posted.
+            notification.setGroup(SILENT_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
+        }
+        manager.notify(NOTIFICATION_ID, notification.build());
     }
 
     void stop() {
