@@ -77,6 +77,19 @@ async function assignRoster(date: string, time: string, id: number): Promise<Tri
   return await saved.json() as TripCapacity;
 }
 
+function fixtureDatabase() {
+  const dbPath = test.info().config.metadata.fixtureDatabasePath;
+  expect(typeof dbPath).toBe('string');
+  expect(basename(dbPath)).toBe('greentaxi.sqlite');
+  const directory = dirname(resolve(dbPath));
+  expect(dirname(directory)).toBe(resolve(tmpdir()));
+  expect(basename(directory)).toMatch(/^greentaxi-e2e-[^/]+$/);
+  expect(dbPath).toBe(join(directory, 'greentaxi.sqlite'));
+  const databaseUrl = process.env.E2E_DATABASE_URL;
+  if (!databaseUrl) expect(existsSync(dbPath)).toBeTruthy();
+  return createDatabase({ dbPath, databaseUrl, production: false });
+}
+
 async function seedTripSeats(date: string, seats: number[], options: { time?: string; differentRequestedDate?: boolean; wholeCarKey?: string } = {}): Promise<Booking[]> {
   const bookings: Booking[] = [];
   for (const count of seats) {
@@ -89,21 +102,12 @@ async function seedTripSeats(date: string, seats: number[], options: { time?: st
     bookings.push(await response.json() as Booking);
   }
   // Represent existing assigned trips on isolated synthetic days without changing
-  // the two-day rule for ordinary employee booking forms. Guard the disposable DB.
-  const dbPath = test.info().config.metadata.fixtureDatabasePath;
-  expect(typeof dbPath).toBe('string');
-  expect(basename(dbPath)).toBe('greentaxi.sqlite');
-  const directory = dirname(resolve(dbPath));
-  expect(dirname(directory)).toBe(resolve(tmpdir()));
-  expect(basename(directory)).toMatch(/^greentaxi-e2e-[^/]+$/);
-  expect(dbPath).toBe(join(directory, 'greentaxi.sqlite'));
-  const databaseUrl = process.env.E2E_DATABASE_URL;
-  if (!databaseUrl) expect(existsSync(dbPath)).toBeTruthy();
+  // the two-day rule for ordinary employee booking forms.
   const reservedCar = options.wholeCarKey
     ? (await capacity(date, options.time ?? '09:00')).drivers.find(driver => driver.key === options.wholeCarKey)
     : null;
   if (options.wholeCarKey) expect(reservedCar).toBeTruthy();
-  const database = await createDatabase({ dbPath, databaseUrl, production: false });
+  const database = await fixtureDatabase();
   try {
     for (const [index, booking] of bookings.entries()) {
       const requested = index === 0 && options.differentRequestedDate ? tomorrow() : date;
@@ -171,7 +175,7 @@ async function removeCar(page: Page, name: string): Promise<TripCapacity> {
   return await response.json() as TripCapacity;
 }
 
-test('an unassigned trip offers only participating drivers as large buttons in the daily queue order', async ({ page }) => {
+test('an operator can search the daily queue and assign five active drivers to one hour at once', async ({ page }) => {
   const date = '2040-06-13';
   expect((await adminApi.put('/api/admin/schedule/date', { data: {
     direction: 'gori-tbilisi', date, times: ['09:00', '10:00'],
@@ -186,6 +190,12 @@ test('an unassigned trip offers only participating drivers as large buttons in t
   await openTrip(page, date);
   await expectCounts(page, 0, 0, 0);
   const opener = capacityPanel(page).getByRole('button', { name: 'მძღოლის მიბმა', exact: true });
+  const writes: number[][] = [];
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/admin/trips/drivers') {
+      writes.push(request.postDataJSON().driverIds);
+    }
+  });
   await openDriverPicker(page);
   await expect(driverDialog(page)).toHaveRole('dialog');
   await expect(driverDialog(page)).toHaveAttribute('aria-modal', 'true');
@@ -197,6 +207,9 @@ test('an unassigned trip offers only participating drivers as large buttons in t
     .toEqual(expectedQueue.map(driver => driver.queuePosition));
   await expect(driverDialog(page).locator(`[data-driver-choice="${absent.id}"]`)).toHaveCount(0);
   await expect(choices.first()).toContainText(expectedQueue[0].name);
+  const search = driverDialog(page).getByRole('searchbox', { name: 'მძღოლის ძებნა', exact: true });
+  const submit = driverDialog(page).locator('[data-driver-add-selected]');
+  await expect(submit).toBeDisabled();
   const controls = driverDialog(page).locator('button:visible:not(:disabled), input:visible:not(:disabled), select:visible:not(:disabled)');
   await controls.last().focus();
   await page.keyboard.press('Tab');
@@ -208,21 +221,62 @@ test('an unassigned trip offers only participating drivers as large buttons in t
   await expect(opener).toBeFocused();
 
   await openDriverPicker(page);
+  const selected = expectedQueue.slice(0, 5);
+  const choice = (id: number) => driverDialog(page).locator(`[data-driver-choice="${id}"]`);
+  await choice(selected[0].id).click();
+  await search.fill(selected[0].name);
+  await driverDialog(page).getByRole('button', { name: 'მძღოლის არჩევის დახურვა', exact: true }).click();
+  await openDriverPicker(page);
+  await expect(search).toHaveValue('');
+  await expect(submit).toBeDisabled();
+  await expect(choice(selected[0].id)).toHaveAttribute('aria-pressed', 'false');
+  for (const driver of [...selected].reverse()) {
+    await search.fill(driver.name);
+    await choice(driver.id).click();
+    await expect(choice(driver.id)).toHaveAttribute('aria-pressed', 'true');
+  }
+  await choice(selected[0].id).click();
+  await expect(choice(selected[0].id)).toHaveAttribute('aria-pressed', 'false');
+  await choice(selected[0].id).click();
+  await search.fill('no-such-driver-in-queue');
+  await expect(choices).toHaveCount(0);
+  await expect(submit).toContainText('5');
+  await expect(submit).toBeEnabled();
+  expect(writes).toEqual([]);
   const saved = page.waitForResponse(isDriverMutation);
-  await driverDialog(page).locator(`[data-driver-choice="${expectedQueue[0].id}"]`).click();
+  await submit.click();
   expect((await saved).ok()).toBeTruthy();
   await expect(driverDialog(page)).toHaveCount(0);
-  await expectCounts(page, expectedQueue[0].capacity, 0, expectedQueue[0].capacity);
+  expect(writes).toEqual([selected.map(driver => driver.id)]);
+  const seats = selected.reduce((sum, driver) => sum + driver.capacity, 0);
+  await expectCounts(page, seats, 0, seats);
   await openDriverPicker(page);
-  await expect(driverDialog(page).locator(`[data-driver-choice="${expectedQueue[0].id}"]`)).toBeDisabled();
+  await expect(submit).toBeDisabled();
+  for (const driver of selected) await expect(choice(driver.id)).toBeDisabled();
   await page.keyboard.press('Escape');
   const after = await driverDay(date);
-  expect(after.drivers.filter(driver => driver.assignedTime !== null).map(driver => driver.id)).toEqual([expectedQueue[0].id]);
+  expect(after.drivers.filter(driver => driver.assignedTime !== null).map(driver => driver.id)).toEqual(selected.map(driver => driver.id));
+  expect((await capacity(date, '10:00')).drivers).toEqual([]);
   expect((await driverDay('2040-06-14')).drivers.every(driver => driver.assignedTime === null)).toBeTruthy();
   await page.reload();
   await page.getByLabel('აირჩიეთ სხვა თარიღი', { exact: true }).fill(date);
   await chooseTime(page, '09:00');
-  await expectCounts(page, expectedQueue[0].capacity, 0, expectedQueue[0].capacity);
+  await expectCounts(page, seats, 0, seats);
+  const phoneOwner = expectedQueue[5];
+  const phonePath = `/api/admin/drivers/${phoneOwner.id}/phone`;
+  expect((await adminApi.patch(phonePath, { data: { phone: '599860045' } })).ok()).toBeTruthy();
+  try {
+    await openTrip(page, date);
+    await openDriverPicker(page);
+    await search.fill('+995 (599) 86-00-45');
+    await expect(choices).toHaveCount(1);
+    await expect(choice(phoneOwner.id)).toBeVisible();
+    await search.fill('86 00 45');
+    await expect(choices).toHaveCount(1);
+    await expect(choice(phoneOwner.id)).toBeVisible();
+  } finally {
+    expect((await adminApi.patch(phonePath, { data: { phone: phoneOwner.phone ?? null } })).ok()).toBeTruthy();
+  }
 });
 
 test('one driver can be added to multiple hours and removal or replacement changes only the selected trip', async ({ page }) => {
@@ -241,6 +295,7 @@ test('one driver can be added to multiple hours and removal or replacement chang
   await page.screenshot({ path: '/tmp/greentaxi-multi-hour-picker.png' });
   const saved = page.waitForResponse(isDriverMutation);
   await driverDialog(page).locator('[data-driver-choice="3"]').click();
+  await driverDialog(page).locator('[data-driver-add-selected]').click();
   expect((await saved).ok()).toBeTruthy();
   await expect(driverDialog(page)).toHaveCount(0);
   expect(writes).toBe(1);
@@ -255,6 +310,8 @@ test('one driver can be added to multiple hours and removal or replacement chang
 
   await manage(page);
   await capacityPanel(page).getByRole('button', { name: `${first.name} — რეისის მძღოლის შეცვლა`, exact: true }).click();
+  await expect(driverDialog(page).locator('[data-driver-add-selected]')).toHaveCount(0);
+  await driverDialog(page).getByRole('searchbox', { name: 'მძღოლის ძებნა', exact: true }).fill(driver.name);
   const replaced = page.waitForResponse(isDriverMutation);
   await driverDialog(page).locator('[data-driver-choice="3"]').click();
   expect((await replaced).ok()).toBeTruthy();
@@ -293,11 +350,22 @@ test('two seven-seat cars show ten occupied seats as seven plus three and exclud
   await seedTripSeats(date, [8, 2], { differentRequestedDate: true });
   const [deleted] = await seedTripSeats(date, [8]);
   expect((await adminApi.post(`/api/admin/bookings/${deleted.id}/delete`)).ok()).toBeTruthy();
-  const waiting = await adminApi.post('/api/bookings', { data: {
+  const publicDate = tomorrow();
+  const publicSlots = await adminApi.get(`/api/public/slots?direction=gori-tbilisi&date=${publicDate}`);
+  expect(publicSlots.ok()).toBeTruthy();
+  const { slots } = await publicSlots.json() as { slots: { time: string }[] };
+  expect(slots.length).toBeGreaterThan(0);
+  const waiting = await adminApi.post('/api/bookings', { headers: { 'Idempotency-Key': crypto.randomUUID() }, data: {
     name: 'დასადასტურებელი სატესტო მგზავრი', phone: '555860099', seats: 4,
-    direction: 'gori-tbilisi', goriAddress: 'ტესტის მისამართი 99', requestedDate: date, requestedTime: '09:00',
+    direction: 'gori-tbilisi', goriAddress: 'ტესტის მისამართი 99', requestedDate: publicDate, requestedTime: slots[0].time,
   } });
-  expect(waiting.ok()).toBeTruthy();
+  expect(waiting.status()).toBe(201);
+  const { id } = await waiting.json() as { id: number };
+  const database = await fixtureDatabase();
+  try {
+    const changed = await database.prepare("UPDATE bookings SET requested_date=?,requested_time=? WHERE id=? AND status='waiting' AND source='public'").run(date, '09:00', id);
+    expect(changed.changes).toBe(1);
+  } finally { await database.close(); }
   await openTrip(page, date);
   await expectCounts(page, 14, 10, 4);
   const actual = await capacity(date);
@@ -443,6 +511,38 @@ test('a concurrent driver change rejects a stale edit, refreshes the trip and ke
   expect(writes).toBe(2);
 });
 
+test('a conflicting batch keeps the other choices for the operator to review and retry', async ({ page }) => {
+  const date = '2040-06-16';
+  await fixtureDay(date);
+  await openTrip(page, date);
+  await openDriverPicker(page);
+  const dialog = driverDialog(page);
+  const submit = dialog.locator('[data-driver-add-selected]');
+  const remaining = dialog.locator('[data-driver-choice="4"]');
+  await dialog.locator('[data-driver-choice="3"]').click();
+  await remaining.click();
+  await page.route('**/api/admin/trips/drivers', async route => {
+    await assignRoster(date, '09:00', 3);
+    await route.continue();
+  }, { times: 1 });
+  const stale = page.waitForResponse(isDriverMutation);
+  await submit.click();
+  expect((await stale).status()).toBe(409);
+  await expect(dialog.locator('[data-driver-choice="3"]')).toBeDisabled();
+  await expect(remaining).toHaveAttribute('aria-pressed', 'true');
+  await expect(submit).toBeDisabled();
+  expect((await capacity(date)).drivers.some(driver => driver.driverId === 4)).toBe(false);
+  await dialog.locator('[data-driver-drop-unavailable]').click();
+  await expect(submit).toBeEnabled();
+  const retry = page.waitForResponse(isDriverMutation);
+  await submit.click();
+  const response = await retry;
+  expect(response.ok()).toBeTruthy();
+  expect(response.request().postDataJSON().driverIds).toEqual([4]);
+  await expect(dialog).toHaveCount(0);
+  expect((await capacity(date)).drivers.map(driver => driver.driverId).sort()).toEqual([1, 2, 3, 4]);
+});
+
 test('a late capacity response for the previous hour cannot repaint the selected trip', async ({ page }) => {
   const date = '2040-06-07';
   await fixtureDay(date);
@@ -498,7 +598,11 @@ for (const width of [320, 390]) {
     expect(openerBox!.height).toBeGreaterThanOrEqual(48);
     await openDriverPicker(page);
     const choices = driverDialog(page).locator('[data-driver-choice]');
-    for (const control of [choices.first(), choices.last(), driverDialog(page).getByRole('button', { name: 'მძღოლის არჩევის დახურვა', exact: true })]) {
+    for (const control of [
+      driverDialog(page).getByRole('searchbox', { name: 'მძღოლის ძებნა', exact: true }),
+      choices.first(), choices.last(), driverDialog(page).locator('[data-driver-add-selected]'),
+      driverDialog(page).getByRole('button', { name: 'მძღოლის არჩევის დახურვა', exact: true }),
+    ]) {
       await control.scrollIntoViewIfNeeded();
       const box = await control.boundingBox();
       expect(box).not.toBeNull();

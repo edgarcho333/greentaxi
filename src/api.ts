@@ -80,7 +80,7 @@ export type WholeCarOptions = {
 };
 export type TripDriverMutation = {
   direction: 'gori-tbilisi'; date: string; time: string; expectedRevision: string;
-  action: 'add' | 'remove' | 'replace'; removeKey?: string; driver?: TripDriverSelection;
+  action: 'add' | 'remove' | 'replace'; removeKey?: string; driver?: TripDriverSelection; driverIds?: number[];
 };
 export type Passenger = {
   name: string; phone: string; address: string; addressCity: 'gori' | 'tbilisi' | null;

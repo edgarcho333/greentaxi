@@ -169,6 +169,51 @@ test('stale and concurrent plan edits reject atomically, while fresh additions p
   });
 });
 
+test('batch assignment adds all selected drivers in queue order and keeps other departures intact', async () => {
+  await isolated(async f => {
+    await assign(f, '09:30', 3);
+    await assign(f, '14:00', 6);
+    const plan = await f.ok(query('14:00'));
+    const ids = [5, 3, 4, 1, 2];
+    const body = { direction: 'gori-tbilisi', date: DAY, time: '14:00', expectedRevision: plan.revision, action: 'add', driverIds: ids };
+    const result = await f.request('/admin/trips/drivers', 'POST', body);
+    assert.equal(result.status, 201);
+    const expectedOrder = plan.availableDrivers.filter((driver: { id: number }) => ids.includes(driver.id) || driver.id === 6);
+    assert.deepEqual(result.data.drivers.map((driver: { driverId: number }) => driver.driverId), expectedOrder.map((driver: { id: number }) => driver.id));
+    assert.equal(result.data.totalSeats, 42);
+    assert.deepEqual((await f.ok(query('09:30'))).drivers.map((driver: { driverId: number }) => driver.driverId), [3]);
+    assert.equal((await f.request('/admin/trips/drivers', 'POST', body)).data.code, 'TRIP_CHANGED');
+    const audit = await f.db.prepare("SELECT details FROM audit_log WHERE action='trip.driver.add' ORDER BY id DESC").get();
+    assert.deepEqual(JSON.parse(audit!.details).addedKeys, ids.map(id => `roster:${id}`));
+    const single = await f.request('/admin/trips/drivers', 'POST', { ...body, driverIds: [7], expectedRevision: result.data.revision });
+    assert.equal(single.status, 201);
+  });
+});
+
+test('invalid, unavailable and racing batch choices cannot partially change a trip', async () => {
+  await isolated(async f => {
+    await assign(f, '14:00', 2);
+    await f.ok('/admin/drivers/3/day', 'PATCH', { direction: 'gori-tbilisi', date: DAY, declined: true });
+    const initial = await f.ok(query('14:00'));
+    const body = { direction: 'gori-tbilisi', date: DAY, time: '14:00', expectedRevision: initial.revision, action: 'add' };
+    const batch = (driverIds: unknown, values = {}) => f.request('/admin/trips/drivers', 'POST', { ...body, driverIds, ...values });
+    for (const invalid of [null, [], '1,2', [1, 1], [0], [false]]) assert.equal((await batch(invalid)).status, 400);
+    assert.equal((await batch([1], { driver: { kind: 'roster', id: 4 } })).status, 400);
+    for (const action of ['remove', 'replace']) assert.equal((await batch([1], { action, removeKey: 'roster:2' })).status, 400);
+    assert.equal((await batch([1, 2])).data.code, 'DRIVER_ALREADY_ASSIGNED');
+    assert.equal((await batch([1, 3])).data.code, 'DRIVER_DECLINED');
+    assert.equal((await batch([1, 9999])).status, 404);
+    assert.equal((await f.ok(query('14:00'))).revision, initial.revision);
+    const requests = [[1, 4, 5], [5, 6, 7]];
+    const results = await Promise.all(requests.map(ids => batch(ids)));
+    assert.deepEqual(results.map(result => result.status).sort(), [201, 409]);
+    assert.equal(results.find(result => result.status === 409)?.data.code, 'TRIP_CHANGED');
+    const winner = requests[results.findIndex(result => result.status === 201)];
+    const final = await f.ok(query('14:00'));
+    assert.deepEqual(new Set(final.drivers.map((driver: { driverId: number }) => driver.driverId)), new Set([2, ...winner]));
+  });
+});
+
 for (const dialect of ['sqlite', 'postgres'] as const) {
   test(`${dialect} multi-hour migration preserves all version-sixteen rows and backfills declined and working assignments exactly once`, { skip: dialect === 'postgres' && !process.env.TEST_DATABASE_URL }, async () => {
     const stored = await storage(dialect === 'postgres'); let db = await stored.open();

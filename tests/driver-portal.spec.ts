@@ -369,6 +369,29 @@ test('one day selector and trip hours filter cards, retain the chosen hour on re
   await expect(bookings(page).locator('[data-driver-booking-count]')).toHaveText('0');
 });
 
+test('pickup search opens the boarding stop in Maps and skips missing addresses', async ({ page }) => {
+  const own = await seedWhole(DRIVER_A.driverId, '599912019');
+  const dashboard: DriverDashboard = await (await driverApi.get(`/api/driver/dashboard?date=${tomorrow()}`)).json();
+  const original = dashboard.bookings.find(booking => booking.id === own.id)!;
+  const missing = { ...original, goriAddress: ' — ' };
+  const reverse = { ...original, direction: 'tbilisi-gori', id: 900005, pickupStopName: 'სადგური #2', goriAddress: 'მხოლოდ ჩამოსვლის მისამართი' };
+  await page.route('**/api/driver/dashboard?**', route => route.fulfill({ json: { ...dashboard, date: today(), bookings: [missing, reverse] } }));
+  await openDriver(page);
+  const missingCard = bookings(page).locator(`[data-driver-booking="${missing.id}"]`);
+  await expect(missingCard).toContainText('—');
+  await expect(missingCard.locator('a[href^="https:"]')).toHaveCount(0);
+  const reverseCard = bookings(page).locator(`[data-driver-booking="${reverse.id}"]`);
+  await expect(reverseCard).not.toContainText(reverse.goriAddress);
+  const maps = reverseCard.getByRole('link', { name: /სადგური #2.*Google Maps-ში/ });
+  const params = new URLSearchParams({ api: '1', query: 'სადგური #2, თბილისი, საქართველო' });
+  const url = `https://www.google.com/maps/search/?${params}`;
+  await page.route('https://www.google.com/maps/**', route => route.fulfill({ contentType: 'text/html', body: 'Maps' }));
+  const mapRequest = page.waitForRequest(url);
+  await maps.click();
+  expect((await mapRequest).headers()['referer']).toBeUndefined();
+  await expect(page).toHaveURL(url);
+});
+
 test('a late dashboard response for today cannot replace tomorrow’s bookings', async ({ page }) => {
   const own = await seedWhole(DRIVER_A.driverId, '599910106');
   let release!: () => void; let sawDelayed!: () => void; let finished!: () => void;

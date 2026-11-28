@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, ArrowRightLeft, CarFront, Check, ChevronDown, ChevronUp, LoaderCircle, Plus, RefreshCw, Settings2, Trash2, UserRound, X } from 'lucide-react';
-import { ApiError, request, type Direction, type DriverDay, type TripCapacity as TripCapacityData, type TripDriver, type TripDriverMutation, type TripDriverSelection } from '../../api';
+import { AlertCircle, ArrowRightLeft, CarFront, Check, ChevronDown, ChevronUp, LoaderCircle, Plus, RefreshCw, Search, Settings2, Trash2, UserRound, X } from 'lucide-react';
+import { ApiError, request, type Direction, type DriverDay, type TripCapacity as TripCapacityData, type TripDriver, type TripDriverMutation } from '../../api';
+import { phoneDialNumber } from '../../../shared/phone';
 import './trip-capacity.css';
 
 type Props = { direction: Direction; date: string; time: string; refresh: number; onChange: () => void };
@@ -28,6 +29,8 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
   const [expanded, setExpanded] = useState(false);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [selectionKind, setSelectionKind] = useState<'roster' | 'temporary'>('roster');
+  const [driverSearch, setDriverSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [temporaryName, setTemporaryName] = useState('');
   const [temporaryCapacity, setTemporaryCapacity] = useState(7);
   const [writeReady, setWriteReady] = useState(false);
@@ -36,6 +39,7 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
   const readController = useRef<AbortController | null>(null);
   const mutation = useRef(false);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const rosterScroll = useRef<HTMLDivElement>(null);
   const dialogOpen = editor !== null;
   const visibleTrip = record?.key === selectionKey && exactTrip(record.data, direction, date, time) ? record.data : null;
 
@@ -58,10 +62,6 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
     document.body.style.overflow = 'hidden';
     const dialog = dialogRef.current;
     const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]') ?? []).filter(element => element.getClientRects().length > 0);
-    const frame = window.requestAnimationFrame(() => {
-      const firstChoice = dialog?.querySelector<HTMLElement>('[data-driver-choice]:not(:disabled)');
-      (firstChoice ?? focusable()[0] ?? dialog)?.focus();
-    });
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -81,7 +81,6 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
     };
     document.addEventListener('keydown', handleKey);
     return () => {
-      window.cancelAnimationFrame(frame);
       document.removeEventListener('keydown', handleKey);
       document.body.style.overflow = previousOverflow;
       if (opener?.isConnected) opener.focus();
@@ -91,10 +90,9 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
   useEffect(() => {
     if (!dialogOpen) return;
     const frame = window.requestAnimationFrame(() => {
-      const next = selectionKind === 'temporary'
-        ? dialogRef.current?.querySelector<HTMLElement>('input')
-        : dialogRef.current?.querySelector<HTMLElement>('[data-driver-choice]:not(:disabled)');
-      next?.focus();
+      // Keep the roster visible without opening a mobile keyboard before the operator taps Search.
+      const target = selectionKind === 'temporary' ? dialogRef.current?.querySelector<HTMLElement>('input') : dialogRef.current;
+      target?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [dialogOpen, selectionKind]);
@@ -130,13 +128,13 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
     };
   }, [load, refresh, retry]);
 
-  async function changeTrip(action: TripDriverMutation['action'], driver?: TripDriverSelection, removeKey?: string) {
+  async function changeTrip(change: Omit<TripDriverMutation, 'direction' | 'date' | 'time' | 'expectedRevision'>) {
     if (mutation.current || !writeReady || !visibleTrip?.active || direction !== 'gori-tbilisi') return;
     mutation.current = true;
     const operationKey = selectionKey;
     readSequence.current++; readController.current?.abort(); readController.current = null;
     setBusy(true); setFeedback(null); setReadError('');
-    const payload: TripDriverMutation = { direction, date, time, expectedRevision: visibleTrip.revision, action, ...(removeKey ? { removeKey } : {}), ...(driver ? { driver } : {}) };
+    const payload: TripDriverMutation = { direction, date, time, expectedRevision: visibleTrip.revision, ...change };
     let refreshAfter = false;
     try {
       const data = await request<TripCapacityData>('/admin/trips/drivers', { method: 'POST', body: JSON.stringify(payload) });
@@ -144,7 +142,12 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
         if (!exactTrip(data, direction, date, time)) throw new Error('ცვლილების შედეგი ვერ განახლდა. შეამოწმეთ რეისი.');
         readSequence.current++;
         setRecord({ key: operationKey, data }); setLoading(false); setWriteReady(true);
-        setFeedback({ kind: 'success', message: action === 'remove' ? 'მძღოლი ამ რეისიდან მოხსნილია.' : action === 'replace' ? 'რეისის მძღოლი შეცვლილია.' : 'მძღოლი რეისზე დამატებულია.' });
+        const messages = {
+          remove: 'მძღოლი ამ რეისიდან მოხსნილია.',
+          replace: 'რეისის მძღოლი შეცვლილია.',
+          add: change.driverIds && change.driverIds.length > 1 ? `რეისზე დამატებულია ${change.driverIds.length} მძღოლი.` : 'მძღოლი რეისზე დამატებულია.',
+        };
+        setFeedback({ kind: 'success', message: messages[change.action] });
         setEditor(null); setTemporaryName('');
       }
       if (mounted.current) onChange();
@@ -166,21 +169,21 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
 
   function openEditor(next: Editor) {
     setEditor(next); setSelectionKind('roster'); setTemporaryName(''); setTemporaryCapacity(7); setFeedback(null);
-  }
-
-  function candidateAvailable(driver: DriverDay) {
-    return !driver.declined && !visibleTrip?.drivers.some(assigned => assigned.driverId === driver.id);
+    setSelectedIds([]); setDriverSearch('');
   }
 
   function chooseDriver(driver: DriverDay) {
-    if (!editor || !candidateAvailable(driver)) return;
-    void changeTrip(editor.action, { kind: 'roster', id: driver.id }, editor.action === 'replace' ? editor.removeKey : undefined);
+    if (editor?.action === 'replace') {
+      void changeTrip({ action: 'replace', removeKey: editor.removeKey, driver: { kind: 'roster', id: driver.id } });
+    } else if (editor?.action === 'add') {
+      setSelectedIds(ids => ids.includes(driver.id) ? ids.filter(id => id !== driver.id) : [...ids, driver.id]);
+    }
   }
 
   function saveTemporary(event: FormEvent) {
     event.preventDefault();
     if (!editor || !temporaryName.trim()) return;
-    void changeTrip(editor.action, { kind: 'temporary', name: temporaryName.trim(), capacity: temporaryCapacity }, editor.action === 'replace' ? editor.removeKey : undefined);
+    void changeTrip({ action: editor.action, removeKey: editor.action === 'replace' ? editor.removeKey : undefined, driver: { kind: 'temporary', name: temporaryName.trim(), capacity: temporaryCapacity } });
   }
 
   if (direction !== 'gori-tbilisi') return null;
@@ -190,6 +193,13 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
   const managementId = `trip-driver-management-${date}-${time.replace(':', '-')}`;
   const canSubmit = editable && !!editor && !!temporaryName.trim();
   const activeDrivers = visibleTrip?.availableDrivers.filter(driver => !driver.declined) ?? [];
+  const assignedIds = new Set(visibleTrip?.drivers.map(driver => driver.driverId));
+  const selectedAvailable = activeDrivers.filter(driver => selectedIds.includes(driver.id) && !assignedIds.has(driver.id)).map(driver => driver.id);
+  const unavailableCount = selectedIds.length - selectedAvailable.length;
+  const search = driverSearch.trim().toLocaleLowerCase('ka-GE');
+  const phoneSearch = /^[+\d\s()-]+$/.test(search) ? search.replace(/\D/g, '') : '';
+  const matches = activeDrivers.filter(driver => driver.name.toLocaleLowerCase('ka-GE').includes(search)
+    || (phoneSearch && phoneDialNumber(driver.phone ?? '')?.includes(phoneSearch)));
   const dialogId = `trip-driver-dialog-${date}-${time.replace(':', '-')}`;
   const replacedMissing = editor?.action === 'replace' && !visibleTrip?.drivers.some(driver => driver.key === editor.removeKey);
 
@@ -212,7 +222,7 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
       </div>
       {!visibleTrip.active && <p className="admin-trip-capacity-warning"><AlertCircle size={16} /><span>ეს დრო განრიგში გამორთულია. არსებული ჯავშნები შენარჩუნებულია; მძღოლების ცვლილებისთვის ჯერ ჩართეთ დრო პარამეტრებში.</span></p>}
       <div id={managementId} className="admin-trip-capacity-cars">
-        {visibleTrip.drivers.map(driver => <DriverCard key={driver.key} driver={driver} manage={expanded} editable={editable} onReplace={() => openEditor({ action: 'replace', removeKey: driver.key, name: driver.name })} onRemove={() => void changeTrip('remove', undefined, driver.key)} />)}
+        {visibleTrip.drivers.map(driver => <DriverCard key={driver.key} driver={driver} manage={expanded} editable={editable} onReplace={() => openEditor({ action: 'replace', removeKey: driver.key, name: driver.name })} onRemove={() => void changeTrip({ action: 'remove', removeKey: driver.key })} />)}
         {visibleTrip.uncoveredSeats > 0 && <div className="admin-trip-capacity-car uncovered" data-driver-uncovered>
           <div className="admin-trip-capacity-car-head"><div><span className="admin-trip-capacity-car-name"><UserRound size={17} /><strong>მძღოლის გარეშე</strong></span><small>დაამატეთ მანქანა ამ დროზე.</small></div><span className="admin-trip-capacity-car-count">{visibleTrip.uncoveredSeats} ადგილი</span></div>
           <SeatCells count={visibleTrip.uncoveredSeats} filled={0} label={`${visibleTrip.uncoveredSeats} ადგილი მძღოლის გარეშე`} limit={24} />
@@ -221,28 +231,42 @@ export default function TripCapacity({ direction, date, time, refresh, onChange 
       {visibleTrip.drivers.length === 0 && visibleTrip.uncoveredSeats === 0 && <div className="admin-trip-capacity-empty"><CarFront size={20} /><p>ამ დროზე მძღოლი ჯერ არ არის დამატებული.</p></div>}
       {feedback && !editor && <div className={`admin-trip-capacity-feedback ${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.kind === 'error' ? <AlertCircle size={16} /> : <Check size={16} />}<span>{feedback.message}</span></div>}
       {editor && createPortal(<div className="admin-driver-dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setEditor(null); }}>
-        <div ref={dialogRef} className="admin-driver-dialog" role="dialog" aria-modal="true" aria-labelledby={`${dialogId}-title`} aria-describedby={`${dialogId}-description`} aria-busy={busy} tabIndex={-1} data-driver-dialog data-trip-time={time} data-trip-date={date}>
+        <div ref={dialogRef} className={`admin-driver-dialog${selectionKind === 'roster' ? ' admin-trip-roster-dialog' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${dialogId}-title`} aria-describedby={selectionKind === 'roster' ? `${dialogId}-description` : undefined} aria-busy={busy} tabIndex={-1} data-driver-dialog data-trip-time={time} data-trip-date={date}>
           <header className="admin-driver-dialog-heading">
             <div><h2 id={`${dialogId}-title`}>{editor.action === 'replace' ? `${editor.name} — მძღოლის შეცვლა` : 'მძღოლის არჩევა'}</h2><p><strong>{time}</strong> · {dateLabel(date)} · გორი → თბილისი</p></div>
             <button type="button" className="admin-driver-dialog-close" aria-label="მძღოლის არჩევის დახურვა" onClick={() => setEditor(null)} disabled={busy}><X size={25} /></button>
           </header>
-          <p id={`${dialogId}-description`} className="admin-driver-dialog-description">დააჭირეთ მძღოლის სახელს. სია დალაგებულია დღის რიგით. სხვა საათებზე მიბმა შენარჩუნდება.</p>
+          {selectionKind === 'roster' && <p id={`${dialogId}-description`} className="admin-driver-dialog-description">{editor.action === 'add' ? 'მონიშნეთ ერთი ან რამდენიმე მძღოლი და დააჭირეთ ღილაკს „მიბმა“.' : 'ასარჩევად დააჭირეთ მძღოლის სახელს.'} სია დალაგებულია დღის რიგით.</p>}
           {feedback && <div className={`admin-trip-capacity-feedback ${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.kind === 'error' ? <AlertCircle size={18} /> : <Check size={18} />}<span>{feedback.message}</span></div>}
           {readError && <div className="admin-trip-capacity-feedback error" role="alert"><AlertCircle size={18} /><span>{readError}</span><button type="button" className="admin-trip-capacity-button" onClick={() => setRetry(value => value + 1)} disabled={busy}><RefreshCw size={18} />ხელახლა ცდა</button></div>}
           {replacedMissing && <p className="admin-trip-capacity-warning" role="alert"><AlertCircle size={18} /><span>შესაცვლელი მძღოლი ამ რეისზე აღარ არის. დახურეთ არჩევანი და გადაამოწმეთ რეისი.</span></p>}
           {selectionKind === 'roster' ? <>
-              <div className="admin-driver-choice-grid" role="group" aria-label="ამ დღის აქტიური მძღოლები">
-                {activeDrivers.map(driver => {
-                  const assigned = visibleTrip.drivers.some(item => item.driverId === driver.id);
+              <label className="admin-driver-search">
+                <Search size={22} aria-hidden="true" />
+                <input type="search" data-driver-search aria-label="მძღოლის ძებნა" placeholder="ძებნა სახელით ან ტელეფონით" value={driverSearch} onChange={event => { setDriverSearch(event.target.value); rosterScroll.current?.scrollTo(0, 0); }} disabled={busy} />
+              </label>
+              {unavailableCount > 0 && <div className="admin-trip-capacity-warning" role="alert">
+                <AlertCircle size={18} /><span>მონიშნული მძღოლებიდან {unavailableCount} უკვე მიბმულია ან ამ დღეს აღარ მუშაობს.</span>
+                <button type="button" className="admin-trip-capacity-button" data-driver-drop-unavailable disabled={!editable} onClick={() => setSelectedIds(selectedAvailable)}>მხოლოდ ხელმისაწვდომების დატოვება</button>
+              </div>}
+              <div className="admin-driver-roster-scroll" ref={rosterScroll}>
+                <div className="admin-driver-choice-grid" role="group" aria-label="ამ დღის აქტიური მძღოლები">
+                {matches.map(driver => {
+                  const assigned = assignedIds.has(driver.id);
+                  const marked = selectedIds.includes(driver.id);
                   const otherTimes = assignedTimes(driver).filter(assignedTime => assignedTime !== time);
-                  const status = assigned ? '✓ ამ რეისზეა' : otherTimes.length ? `ასევე: ${otherTimes.join(', ')}` : 'მზად არის მისაბმელად';
-                  return <button key={driver.id} type="button" className={`admin-driver-choice${assigned ? ' selected' : ''}`} data-driver-choice={driver.id} data-driver-queue={driver.queuePosition} aria-label={`${driver.name} · რიგი ${driver.queuePosition} · ${driver.capacity} ადგილი · ${status}`} onClick={() => chooseDriver(driver)} disabled={!editable || replacedMissing || assigned}>
-                    <span className="admin-driver-choice-position" aria-hidden="true">{driver.queuePosition}</span><span className="admin-driver-choice-info"><strong>{driver.name}</strong><span>{driver.capacity} ადგილი</span><small>{status}</small></span>{assigned ? <Check size={24} /> : <Plus size={24} />}
+                  const status = assigned ? '✓ ამ რეისზეა' : marked ? 'მონიშნულია' : otherTimes.length ? `ასევე: ${otherTimes.join(', ')}` : 'მზად არის მისაბმელად';
+                  return <button key={driver.id} type="button" className={`admin-driver-choice${assigned ? ' selected' : marked ? ' marked' : ''}`} data-driver-choice={driver.id} data-driver-queue={driver.queuePosition} aria-pressed={editor.action === 'add' ? marked : undefined} aria-label={`${driver.name} · რიგი ${driver.queuePosition} · ${driver.capacity} ადგილი · ${status}`} onClick={() => chooseDriver(driver)} disabled={!editable || replacedMissing || assigned}>
+                    <span className="admin-driver-choice-position" aria-hidden="true">{driver.queuePosition}</span><span className="admin-driver-choice-info"><strong>{driver.name}</strong><span>{driver.capacity} ადგილი</span><small>{status}</small></span>{assigned || marked ? <Check size={24} /> : <Plus size={24} />}
                   </button>;
                 })}
+                </div>
+                {matches.length === 0 && <p className="admin-driver-dialog-empty" role="status">{activeDrivers.length ? 'მძღოლი ვერ მოიძებნა.' : 'ამ დღეს მონაწილე მძღოლი არ არის. მონაწილეობა მონიშნეთ პარამეტრებში.'}</p>}
               </div>
-              {activeDrivers.length === 0 && <p className="admin-driver-dialog-empty">ამ დღეს მონაწილე მძღოლი არ არის. მონაწილეობა მონიშნეთ პარამეტრებში.</p>}
-              <button type="button" className="admin-driver-other-button" onClick={() => setSelectionKind('temporary')} disabled={busy}><Plus size={19} />სხვა მძღოლი</button>
+              <div className="admin-driver-roster-actions admin-driver-dialog-buttons">
+                {editor.action === 'add' && <button type="button" className="admin-trip-capacity-button primary" data-driver-add-selected disabled={!editable || !selectedIds.length || unavailableCount > 0} onClick={() => void changeTrip({ action: 'add', driverIds: selectedAvailable })}><Check size={22} />მიბმა ({selectedIds.length})</button>}
+                <button type="button" className="admin-driver-other-button" onClick={() => setSelectionKind('temporary')} disabled={busy || selectedIds.length > 0}><Plus size={19} />სხვა მძღოლი</button>
+              </div>
           </> : <form className="admin-trip-capacity-editor" onSubmit={saveTemporary}>
             <h3>სხვა მძღოლი — მხოლოდ ამ რეისზე</h3>
             <div className="admin-trip-capacity-editor-fields"><label>მძღოლის სახელი<input aria-label="სხვა მძღოლის სახელი" value={temporaryName} maxLength={100} placeholder="მძღოლი" onChange={event => setTemporaryName(event.target.value)} disabled={!editable} required autoFocus /></label><label className="capacity">ადგილები<select aria-label="სხვა მძღოლის ადგილები" value={temporaryCapacity} onChange={event => setTemporaryCapacity(Number(event.target.value))} disabled={!editable}>{Array.from({ length: 8 }, (_, index) => index + 1).map(capacity => <option value={capacity} key={capacity}>{capacity}</option>)}</select></label></div>

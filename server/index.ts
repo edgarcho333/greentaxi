@@ -1186,12 +1186,18 @@ export async function createApp(options: Options = {}) {
       removeKey = text(req.body.removeKey, 'მძღოლი', 1, 100);
       if (!/^roster:[1-9]\d*$/.test(removeKey) && !/^temporary:[a-f0-9-]{36}$/.test(removeKey)) reject(400, 'მძღოლის არჩევანი არასწორია.', 'VALIDATION');
     } else if (req.body.removeKey !== undefined) reject(400, 'მძღოლის არჩევანი არასწორია.', 'VALIDATION');
-    let addition: { kind: 'roster'; id: number } | { kind: 'temporary'; name: string; capacity: number } | undefined;
-    if (action === 'add' || action === 'replace') {
+    let rosterIds: number[] = [];
+    let temporary: { name: string; capacity: number } | undefined;
+    if (req.body.driverIds !== undefined) {
+      const ids = req.body.driverIds;
+      if (action !== 'add' || req.body.driver !== undefined || !Array.isArray(ids) || !ids.length) reject(400, 'აირჩიეთ დასამატებელი მძღოლები.', 'VALIDATION');
+      rosterIds = ids.map(numberId);
+      if (new Set(rosterIds).size !== rosterIds.length) reject(400, 'ერთი მძღოლი რამდენჯერმე ვერ დაემატება.', 'VALIDATION');
+    } else if (action === 'add' || action === 'replace') {
       const choice = req.body.driver;
       if (!choice || typeof choice !== 'object' || Array.isArray(choice)) reject(400, 'აირჩიეთ მძღოლი.', 'VALIDATION');
-      if (choice.kind === 'roster') addition = { kind: 'roster', id: numberId(choice.id) };
-      else if (choice.kind === 'temporary') addition = { kind: 'temporary', name: text(choice.name, 'მძღოლის სახელი', 1, 100), capacity: seatCount(choice.capacity, 8) };
+      if (choice.kind === 'roster') rosterIds = [numberId(choice.id)];
+      else if (choice.kind === 'temporary') temporary = { name: text(choice.name, 'მძღოლის სახელი', 1, 100), capacity: seatCount(choice.capacity, 8) };
       else reject(400, 'აირჩიეთ მძღოლი.', 'VALIDATION');
     } else if (req.body.driver !== undefined) reject(400, 'მძღოლის არჩევანი არასწორია.', 'VALIDATION');
     const result = await transaction(async () => {
@@ -1202,30 +1208,35 @@ export async function createApp(options: Options = {}) {
       const removed = removeKey ? current.drivers.find(driver => driver.key === removeKey) : undefined;
       if (removed?.reservedBookingId) reject(409, 'მანქანა მთლიანად დაჯავშნილია. ჯერ შეცვალეთ ჯავშანი.', 'VEHICLE_RESERVED');
       if (removeKey && !removed) reject(409, 'მძღოლი ამ რეისზე აღარ არის დანიშნული. განაახლეთ სია.', 'TRIP_CHANGED');
-      if (addition?.kind === 'roster') {
-        const selectedId = addition.id;
-        const existing = (await readDriverSchedule(db, day, effective)).drivers.find(driver => driver.id === selectedId);
-        if (!existing) reject(404, 'მძღოლი ვერ მოიძებნა.', 'NOT_FOUND');
-        if (existing.declined) reject(409, 'მძღოლმა ამ დღეს უარი თქვა. ჯერ შეცვალეთ მისი დღის სტატუსი.', 'DRIVER_DECLINED');
-        if ((existing.assignedTimes ?? []).includes(slotTime)) reject(409, 'მძღოლი ამ რეისზე უკვე დანიშნულია.', 'DRIVER_ALREADY_ASSIGNED');
+      const available = new Map(current.availableDrivers.map(driver => [driver.id, driver]));
+      for (const id of rosterIds) {
+        const driver = available.get(id);
+        if (!driver) {
+          const exists = await db.prepare('SELECT id FROM drivers WHERE id=? AND deleted_at IS NULL').get(id);
+          if (!exists) reject(404, 'მძღოლი ვერ მოიძებნა.', 'NOT_FOUND');
+          reject(409, 'მძღოლმა ამ დღეს უარი თქვა. ჯერ შეცვალეთ მისი დღის სტატუსი.', 'DRIVER_DECLINED');
+        }
+        if (driver.assignedTimes?.includes(slotTime)) reject(409, 'მძღოლი ამ რეისზე უკვე დანიშნულია.', 'DRIVER_ALREADY_ASSIGNED');
       }
       const timestamp = now().toISOString();
       if (removed?.driverId !== null && removed?.driverId !== undefined) await removeDriverTripAssignment(db, removed.driverId, day, slotTime, timestamp);
       else if (removed) await db.prepare('UPDATE temporary_trip_drivers SET removed_at=? WHERE id=? AND direction=? AND date=? AND time=? AND removed_at IS NULL')
         .run(timestamp, removed.key.slice('temporary:'.length), d, day, slotTime);
-      let addedKey: string | undefined;
-      if (addition?.kind === 'roster') {
-        await addDriverTripAssignment(db, addition.id, day, slotTime, timestamp);
-        addedKey = `roster:${addition.id}`;
-      } else if (addition?.kind === 'temporary') {
+      const addedKeys: string[] = [];
+      for (const id of rosterIds) {
+        await addDriverTripAssignment(db, id, day, slotTime, timestamp);
+        addedKeys.push(`roster:${id}`);
+      }
+      if (temporary) {
         const id = randomUUID();
         const last = await db.prepare('SELECT COALESCE(MAX(sort_order),0) AS last FROM temporary_trip_drivers WHERE direction=? AND date=? AND time=?').get(d, day, slotTime);
         await db.prepare('INSERT INTO temporary_trip_drivers(id,direction,date,time,name,capacity,sort_order,created_at) VALUES (?,?,?,?,?,?,?,?)')
-          .run(id, d, day, slotTime, addition.name, addition.capacity, (last?.last ?? 0) + 1, timestamp);
-        addedKey = `temporary:${id}`;
+          .run(id, d, day, slotTime, temporary.name, temporary.capacity, (last?.last ?? 0) + 1, timestamp);
+        addedKeys.push(`temporary:${id}`);
       }
       await protectWholeCars(day);
-      await audit(`trip.driver.${action}`, req.employee, undefined, { direction: d, date: day, time: slotTime, ...(removeKey ? { removeKey } : {}), ...(addedKey ? { addedKey } : {}) });
+      const additions = addedKeys.length > 1 ? { addedKeys } : { addedKey: addedKeys[0] };
+      await audit(`trip.driver.${action}`, req.employee, undefined, { direction: d, date: day, time: slotTime, removeKey, ...additions });
       return readTripCapacity(db, day, slotTime, effective);
     });
     res.status(action === 'add' ? 201 : 200).json(result);

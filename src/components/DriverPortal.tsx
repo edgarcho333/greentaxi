@@ -231,14 +231,23 @@ function TravelGroupCard({ group, capacity }: { group: TravelBookingGroup<Driver
 
 function BookingCard({ booking, pickupNumber }: { booking: DriverBooking; pickupNumber?: number }) {
   const preference = booking.seatPreference ? { front: 'წინ', middle: 'შუაში', back: 'უკან' }[booking.seatPreference] : null;
-  const pickup = booking.direction === 'gori-tbilisi' ? booking.goriAddress : booking.pickupStopName || booking.didubeName;
+  const fromGori = booking.direction === 'gori-tbilisi';
+  const pickup = (fromGori ? booking.goriAddress : booking.pickupStopName?.trim() || booking.didubeName)?.trim() ?? '';
+  const city = fromGori ? 'გორი' : 'თბილისი';
+  const locality = pickup.split(',').some(part => part.trim() === city) ? 'საქართველო' : `${city}, საქართველო`;
+  const mapQuery = new URLSearchParams({ api: '1', query: `${pickup}, ${locality}` });
   const normalizedCaller = booking.callerPhone ? normalizePhone(booking.callerPhone) : null;
   const caller = normalizedCaller && normalizedCaller !== normalizePhone(booking.phone) ? normalizedCaller : null;
   const hasBadges = booking.bookingType !== 'passenger' || booking.luggage || booking.dog || preference;
   return <article className="driver-booking-card" data-driver-booking={booking.id}>
     <header><strong>{pickupNumber ? `აყვანა ${pickupNumber}` : directions[booking.direction]}</strong></header>
     {booking.name?.trim() && <h3>{booking.name}</h3>}
-    <div className="driver-booking-address"><MapPin size={24} /><div>{!pickupNumber && <span>აყვანა</span>}<strong>{pickup || '—'}</strong></div></div>
+    <div className="driver-booking-address"><MapPin size={24} aria-hidden="true" /><div>
+      {!pickupNumber && <span>აყვანა</span>}
+      {/[\p{L}\p{N}]/u.test(pickup) ? <a className="driver-pickup-link" href={`https://www.google.com/maps/search/?${mapQuery}`} rel="external noreferrer">
+        <strong>{pickup}</strong><small>მისამართის ძებნა Google Maps-ში</small>
+      </a> : <strong>{pickup || '—'}</strong>}
+    </div></div>
     <div className="driver-booking-meta"><span className="driver-booking-seats" data-driver-booking-seats>{booking.bookingType === 'parcel' ? <Package size={19} /> : booking.bookingType === 'whole_car' ? <CarFront size={19} /> : <UsersRound size={19} />}{booking.bookingType === 'parcel' ? 0 : booking.seats} ადგილი</span>{caller && <span className="driver-booking-caller" data-driver-caller><span>ზარი:</span><strong>{formatPhone(caller)}</strong></span>}</div>
     {hasBadges && <div className="driver-booking-badges">{booking.bookingType === 'parcel' && <span><Package size={19} />გზავნილი · ადგილების გარეშე</span>}{booking.bookingType === 'whole_car' && <span><CarFront size={19} />მთლიანი მანქანა</span>}{booking.luggage && <span><Luggage size={19} />ბარგი</span>}{booking.dog && <span><Dog size={19} />ძაღლი</span>}{preference && <span>ადგილი: {preference}</span>}</div>}
     <a className="driver-booking-phone" href={`tel:${phoneDialNumber(booking.phone) || booking.phone}`}><Phone size={25} />{formatPhone(booking.phone)}</a>

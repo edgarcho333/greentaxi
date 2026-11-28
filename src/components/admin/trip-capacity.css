@@ -159,6 +159,28 @@
 .admin-driver-dialog .admin-driver-dialog-buttons .admin-trip-capacity-button { min-height: 58px; padding: 13px 19px; color: #225338; border-color: #9cbda8; font-size: 17px; }
 .admin-driver-dialog .admin-driver-dialog-buttons .admin-trip-capacity-button.primary { color: #fff; background: #08773e; border-color: #08773e; font-weight: 600; }
 .admin-driver-dialog .admin-trip-capacity-button:disabled { opacity: .55; }
+.admin-trip-roster-dialog { display: flex; flex-direction: column; }
+.admin-trip-roster-dialog > :not(.admin-driver-roster-scroll) { flex-shrink: 0; }
+.admin-trip-roster-dialog .admin-driver-dialog-description { margin: 6px 0 12px; }
+.admin-driver-search { position: relative; display: block; }
+.admin-driver-search > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #326347; pointer-events: none; }
+.admin-driver-dialog .admin-driver-search input { width: 100%; min-height: 52px; padding: 10px 14px 10px 46px; border: 2px solid #92ae9c; border-radius: 10px; background: #fff; color: #193d29; font-size: 17px; }
+.admin-driver-search input::placeholder { color: #526a5a; opacity: 1; }
+.admin-driver-roster-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 9px -6px 0; padding: 6px; }
+.admin-driver-roster-scroll .admin-driver-choice-grid { margin: 0; }
+.admin-driver-dialog .admin-driver-choice.marked { border-color: #086338; background: #d1eddb; color: #104127; }
+.admin-driver-dialog .admin-driver-choice.marked small { color: #165b35; font-weight: 700; }
+.admin-driver-roster-actions { margin-top: 12px; }
+.admin-driver-roster-actions .primary { flex: 1; }
+.admin-driver-dialog .admin-driver-roster-actions .admin-driver-other-button { margin-top: 0; }
+.admin-driver-dialog .admin-driver-other-button:disabled { opacity: .55; }
+.admin-trip-roster-dialog .admin-trip-capacity-warning { flex-wrap: wrap; }
+@media (max-height: 600px) {
+  .admin-trip-roster-dialog { display: block; }
+  .admin-trip-roster-dialog .admin-driver-dialog-heading { position: static; }
+  .admin-driver-roster-scroll { overflow: visible; }
+  .admin-driver-roster-actions { position: sticky; bottom: calc(-1 * var(--driver-dialog-padding)); padding-block: 8px; background: #fff; }
+}
 .admin-driver-dialog-empty, .admin-driver-dialog-saving { padding: 16px 0; color: #3b5c47; font-size: 16px; line-height: 1.8; }
 .admin-driver-dialog-saving { display: flex; align-items: center; gap: 9px; }
 .admin-driver-transfer { margin-top: 20px; padding: 20px; background: #fff7e9; border: 2px solid #be944f; border-radius: 13px; }

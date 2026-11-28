@@ -90,10 +90,13 @@
 .driver-booking-phone { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 14px; margin-top: 16px; color: #09572e; background: #dcefe1; border: 2px solid #96bca1; border-radius: 10px; font-size: 22px; font-weight: 700; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .driver-booking-phone:hover { background: #cae6d2; border-color: #3d8253; }
 .driver-booking-address { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0; }
-.driver-booking-address > svg { margin-top: 4px; color: #3f6c4c; }
+.driver-booking-address > svg { flex-shrink: 0; margin-top: 4px; color: #3f6c4c; }
 .driver-booking-address > div { display: grid; min-width: 0; gap: 5px; }
 .driver-booking-address span { color: #47644f; font-size: 16px; }
 .driver-booking-address strong { color: #23472e; font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
+.driver-pickup-link { display: grid; align-content: center; gap: 2px; min-height: 44px; border-radius: 4px; }
+.driver-pickup-link strong { color: #0c6338; text-decoration: underline; text-underline-offset: 3px; }
+.driver-pickup-link small { color: #47644f; font-size: 14px; line-height: 1.5; }
 .driver-booking-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; margin-top: 12px; border-top: 1px solid #c6d9cc; }
 .driver-booking-seats { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 6px; max-width: 100%; padding: 5px 8px; border: 1px solid #b1ccba; border-radius: 8px; color: #28543a; background: #edf7f0; font-size: 16px; line-height: 1.5; white-space: nowrap; }
 .driver-booking-seats svg { flex-shrink: 0; }

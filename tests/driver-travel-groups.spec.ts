@@ -99,7 +99,7 @@ test('a same-car party has one driver card with both pickup phones, while anothe
   await assign(); await assign(driver.id, '14:00');
   const [first, second] = await group([
     input('555969101', 'გორი, ერთობლივი პირველი მისამართი', 1, { luggage: true }),
-    input('555969102', 'გორი, ერთობლივი მეორე მისამართი', 2, { dog: true }),
+    input('555969102', 'ერთობლივი მეორე მისამართი #2 & 3', 2, { dog: true }),
   ]);
   const independentResponse = await admin.post('/api/admin/bookings', { data: input('555969103', 'გორი, დამოუკიდებელი მისამართი', 1) });
   expect(independentResponse.status()).toBe(201);
@@ -114,7 +114,11 @@ test('a same-car party has one driver card with both pickup phones, while anothe
   for (const [index, booking] of [first, second].entries()) {
     const child = party.locator(`[data-driver-booking="${booking.id}"]`);
     await expect(child).toContainText(`აყვანა ${index + 1}`);
-    await expect(child).toContainText(booking.goriAddress);
+    const maps = child.getByRole('link', { name: /მისამართის ძებნა Google Maps-ში/ });
+    await expect(maps).toContainText(booking.goriAddress);
+    const address = index === 0 ? booking.goriAddress : `${booking.goriAddress}, გორი`;
+    const params = new URLSearchParams({ api: '1', query: `${address}, საქართველო` });
+    await expect(maps).toHaveAttribute('href', `https://www.google.com/maps/search/?${params}`);
     await expect(child.locator('a[href^="tel:"]')).toHaveText(formatPhone(booking.phone));
     await expect(child.locator('a[href^="tel:"]')).toHaveAttribute('href', `tel:+995${booking.phone}`);
   }
