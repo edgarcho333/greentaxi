@@ -12,14 +12,21 @@ function play(context: AudioContext) {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   const start = context.currentTime;
+  oscillator.type = 'triangle';
   oscillator.connect(gain); gain.connect(context.destination);
-  oscillator.frequency.setValueAtTime(740, start);
-  oscillator.frequency.setValueAtTime(988, start + .18);
-  gain.gain.setValueAtTime(.001, start);
-  gain.gain.exponentialRampToValueAtTime(.12, start + .02);
-  gain.gain.exponentialRampToValueAtTime(.001, start + .46);
+  // Three sustained two-note pulses are easier to hear in a busy office.
+  // Keep headroom below full scale and short fades to avoid clicks.
+  for (let pulse = 0; pulse < 3; pulse++) {
+    const at = start + pulse * .9;
+    oscillator.frequency.setValueAtTime(740, at);
+    oscillator.frequency.setValueAtTime(988, at + .28);
+    gain.gain.setValueAtTime(.001, at);
+    gain.gain.exponentialRampToValueAtTime(.6, at + .025);
+    gain.gain.setValueAtTime(.6, at + .52);
+    gain.gain.exponentialRampToValueAtTime(.001, at + .68);
+  }
   oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
-  oscillator.start(start); oscillator.stop(start + .47);
+  oscillator.start(start); oscillator.stop(start + 2.5);
 }
 
 export function useWebsiteBookingSound() {
