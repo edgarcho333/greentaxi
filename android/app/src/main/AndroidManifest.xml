@@ -24,6 +24,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".WebsiteBookingsActivity" android:exported="false"
+            android:launchMode="singleTop" android:label="საიტის ჯავშნები" />
         <service android:name=".CallMonitorService"
             android:exported="false" android:foregroundServiceType="specialUse">
             <property

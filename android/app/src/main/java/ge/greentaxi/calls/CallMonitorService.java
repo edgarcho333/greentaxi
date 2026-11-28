@@ -96,6 +96,7 @@ public final class CallMonitorService extends Service {
     private boolean telecomSource;
     private volatile String liveDiagnostic = "";
     private AppSettings settings;
+    private WebsiteOrderAlerts websiteAlerts;
     private CallQueue queue;
     private ContentObserver observer;
     private BroadcastReceiver dialerRoleReceiver;
@@ -183,6 +184,8 @@ public final class CallMonitorService extends Service {
                 watchNetwork();
                 worker.scheduleWithFixedDelay(this::tick, 0, 60, TimeUnit.SECONDS);
                 heartbeatWorker.scheduleWithFixedDelay(() -> requestHeartbeat(0), 2, 60, TimeUnit.SECONDS);
+                websiteAlerts = new WebsiteOrderAlerts(this, settings, this::networkAvailable);
+                websiteAlerts.start();
                 scheduleUpload(0);
             } else {
                 configureSubscriptions();
@@ -887,6 +890,7 @@ public final class CallMonitorService extends Service {
     @Override public void onDestroy() {
         running = false;
         stopping = true;
+        if (websiteAlerts != null) websiteAlerts.stop();
         synchronized (heartbeatLock) {
             heartbeatGeneration++;
             heartbeatPolicy.clear();

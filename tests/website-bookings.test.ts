@@ -58,6 +58,7 @@ function input(extras: Record<string, unknown> = {}): Record<string, unknown> {
   return { name: 'საიტის მგზავრი', phone: '555970001', seats: 2, direction: 'gori-tbilisi', requestedDate: DAY, requestedTime: '09:30', goriAddress: 'გორი, პირველი სახლი 15', ...extras };
 }
 function key(value: string = randomUUID()) { return { 'Idempotency-Key': `website-${value}` }; }
+const deviceInbox = '/integrations/android/website-bookings';
 async function pending(f: Fixture, extras: Record<string, unknown> = {}) {
   const created = await f.request('/bookings', 'POST', input(extras), {}, false);
   assert.equal(created.status, 201);
@@ -68,6 +69,63 @@ async function edit(f: Fixture, row: any, fields: Record<string, unknown>, heade
 }
 async function options(f: Fixture, time = '09:30') { return f.ok(`/admin/trips/whole-car-options?direction=gori-tbilisi&date=${DAY}&time=${time}`); }
 async function capacity(f: Fixture, time = '09:30') { return f.ok(`/admin/trips/capacity?direction=gori-tbilisi&date=${DAY}&time=${time}`); }
+
+test('paired devices get a silent baseline then only new pending website alerts, with no staff privileges', async () => {
+  await isolated(async f => {
+    const device = await f.ok('/admin/devices', 'POST', { name: 'Operator phone' });
+    const headers = { Authorization: `Bearer ${device.token}` };
+    const get = (path: string) => f.request(path, 'GET', undefined, headers, false);
+    const alerts = deviceInbox + '/alerts';
+    assert.deepEqual((await get(alerts)).data, { cursor: 0, latestPendingId: null });
+    const old = await pending(f);
+    assert.deepEqual((await get(alerts)).data, { cursor: old.id, latestPendingId: null });
+    const fresh = await pending(f);
+    const rejected = await pending(f);
+    await f.ok(`${BASE}/${rejected.id}/reject`, 'POST', { expectedUpdatedAt: rejected.updatedAt }, key());
+    const confirmed = await pending(f);
+    await f.ok(`${BASE}/${confirmed.id}/confirm`, 'POST', { expectedUpdatedAt: confirmed.updatedAt }, key());
+    const manual = await f.ok('/admin/bookings', 'POST', input());
+    const result = await get(alerts + '?afterId=' + old.id);
+    assert.equal(result.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(result.data, { cursor: manual.id, latestPendingId: fresh.id });
+    await f.ok(`/admin/bookings/${rejected.id}/restore`, 'POST', {});
+    assert.deepEqual((await get(alerts + '?afterId=' + manual.id)).data, { cursor: manual.id, latestPendingId: null });
+    const ids = (await get(deviceInbox)).data.bookings.map((b: any) => b.id);
+    assert.deepEqual(ids, [old.id, fresh.id, rejected.id]);
+    assert.equal((await get(BASE)).status, 401);
+    await f.ok('/admin/devices/' + device.device.id, 'PATCH', { active: false });
+    for (const path of [deviceInbox, alerts]) {
+      assert.equal((await get(path)).status, 401);
+      assert.equal((await f.request(path)).status, 401, 'staff cookie alone is not a paired device');
+    }
+  });
+});
+
+test('device inbox pages expose only trip summaries, keep FIFO order and validate cursors', async () => {
+  await isolated(async f => {
+    const device = await f.ok('/admin/devices', 'POST', { name: 'Pagination phone' });
+    const headers = { Authorization: `Bearer ${device.token}` };
+    const get = (path: string) => f.request(path, 'GET', undefined, headers, false);
+    const ids: number[] = [];
+    for (let i = 0; i < 21; i++) ids.push((await pending(f, i === 0 ? { bookingType: 'parcel', dog: true, luggage: true } : {})).id);
+    const first = await get(deviceInbox);
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.data.bookings[0], {
+      id: ids[0], requestedDate: DAY, requestedTime: '09:30', direction: 'gori-tbilisi',
+      bookingType: 'parcel', seats: 0, luggage: true, dog: true,
+    });
+    assert.deepEqual(first.data.bookings.map((b: any) => b.id), ids.slice(0, 20));
+    assert.equal(first.data.nextAfterId, ids[19]);
+    const next = (await get(deviceInbox + '?afterId=' + first.data.nextAfterId)).data;
+    assert.deepEqual(next.bookings.map((b: any) => b.id), ids.slice(20));
+    assert.equal(next.nextAfterId, null);
+    for (const path of [deviceInbox, deviceInbox + '/alerts']) {
+      for (const malformed of ['-1', '', '1.2', '2147483648', '1&afterId=2']) {
+        assert.equal((await get(path + '?afterId=' + malformed)).status, 400);
+      }
+    }
+  });
+});
 
 test('website inbox is staff-only and contains only oldest-first live public requests, with independent counts and pagination', async () => {
   await isolated(async f => {

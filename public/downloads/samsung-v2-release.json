@@ -1,15 +1,15 @@
 {
   "applicationId": "ge.greentaxi.calls.samsung.v2",
   "label": "Green Taxi Samsung 2",
-  "versionCode": 9,
-  "versionName": "0.3.2",
+  "versionCode": 10,
+  "versionName": "0.4.0",
   "minSdk": 26,
   "targetSdk": 35,
   "liveMonitoringMinSdk": 30,
   "downloadPath": "/downloads/GreenTaxi-Samsung-2.apk",
   "websiteUrl": "https://green-taxi.ge",
-  "bytes": 75780,
-  "sha256": "3e685e7937ed09253aa029e55edee71f3bafcfa6ed2412a1a73f425f101b2eb9",
+  "bytes": 297272,
+  "sha256": "5c0b1b9cb928a8c7e5cba94e39d13cbab7990ca44c986d987f4b5691899c1bd8",
   "certificateSha256": "04cbef7ddf1d83405dfc32b964ff8ca4f090420e19cfc87501df6471673bb0df",
   "releaseChannel": "stable",
   "defaultPhoneRoleSupported": false,
@@ -19,7 +19,8 @@
     5,
     6,
     7,
-    8
+    8,
+    9
   ],
   "incomingCallStages": [
     "ringing",
@@ -29,5 +30,6 @@
     "rejected"
   ],
   "outgoingCallsIncluded": false,
-  "requiredServerSchema": 19
+  "websiteBookingAlerts": true,
+  "requiredServerSchema": 21
 }

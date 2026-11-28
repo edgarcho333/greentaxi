@@ -514,14 +514,50 @@ export async function createApp(options: Options = {}) {
     audit: (action, bookingId, details) => audit(action, undefined, bookingId, details),
   });
 
-  async function authenticatedDevice(req: Request): Promise<Row> {
+  function deviceTokenHash(req: Request): string {
     const authorization = req.get('Authorization');
     if (!authorization || !/^Bearer gtdevice_[a-f0-9]{64}$/.test(authorization)) reject(401, 'მოწყობილობის ავტორიზაცია აუცილებელია.', 'DEVICE_UNAUTHORIZED');
-    const token = authorization.slice('Bearer '.length);
-    const device = (await db.prepare('SELECT * FROM call_devices WHERE token_hash=? AND active=1').get(digest(token))) as Row | undefined;
+    return digest(authorization.slice('Bearer '.length));
+  }
+  async function authenticatedDevice(req: Request): Promise<Row> {
+    const device = await db.prepare('SELECT id,name FROM call_devices WHERE token_hash=? AND active=1').get(deviceTokenHash(req));
     if (!device) reject(401, 'მოწყობილობის წვდომა გაუქმებულია ან კოდი არასწორია.', 'DEVICE_UNAUTHORIZED');
     return device;
   }
+  const pendingWebsite = "source='public' AND status='waiting' AND deleted_at IS NULL";
+  function afterBookingId(value: unknown): number | null {
+    if (value === undefined) return null;
+    if (typeof value !== 'string' || !/^(0|[1-9]\d{0,9})$/.test(value) || Number(value) > 2147483647) {
+      reject(400, 'არასწორი ჯავშნის ნომერი.', 'VALIDATION');
+    }
+    return Number(value);
+  }
+  app.get('/api/integrations/android/website-bookings/alerts', async (req, res) => {
+    const tokenHash = deviceTokenHash(req);
+    const after = afterBookingId(req.query.afterId);
+    // Establish a silent baseline on first use. The cursor includes handled and
+    // deleted orders, so restoring an older order never generates another alert.
+    // Both maxima share one snapshot. An idle poll touches only indexed keys.
+    const pending = after === null ? 'NULL' : `(SELECT MAX(id) FROM bookings WHERE id>? AND ${pendingWebsite})`;
+    const args = after === null ? [tokenHash] : [after, tokenHash];
+    const row = await db.prepare(`SELECT (SELECT MAX(id) FROM bookings) AS cursor, ${pending} AS latest
+      FROM call_devices WHERE token_hash=? AND active=1`).get(...args);
+    if (!row) reject(401, 'მოწყობილობის წვდომა გაუქმებულია ან კოდი არასწორია.', 'DEVICE_UNAUTHORIZED');
+    res.json({ cursor: Number(row.cursor ?? 0), latestPendingId: row.latest == null ? null : Number(row.latest) });
+  });
+  app.get('/api/integrations/android/website-bookings', async (req, res) => {
+    await authenticatedDevice(req);
+    const after = afterBookingId(req.query.afterId) ?? 0;
+    const pageSize = 20;
+    const rows = await db.prepare(`SELECT id, requested_date, requested_time, direction, booking_type, seats, luggage, dog
+      FROM bookings WHERE id>? AND ${pendingWebsite} ORDER BY id LIMIT ?`).all(after, pageSize + 1);
+    const bookings = rows.slice(0, pageSize).map(row => ({
+      id: Number(row.id), requestedDate: row.requested_date, requestedTime: row.requested_time,
+      direction: row.direction, bookingType: row.booking_type, seats: Number(row.seats),
+      luggage: Boolean(row.luggage), dog: Boolean(row.dog),
+    }));
+    res.json({ bookings, nextAfterId: rows.length > pageSize ? bookings[pageSize - 1].id : null });
+  });
   app.get('/api/integrations/android/connection', rateLimit('android-connection', 60, 60 * 1000), async (req, res) => {
     const device = await authenticatedDevice(req);
     res.json({ connected: true, device: { id: device.id, name: device.name } });

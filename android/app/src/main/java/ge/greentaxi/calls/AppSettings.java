@@ -17,6 +17,7 @@ import javax.crypto.spec.GCMParameterSpec;
 
 final class AppSettings {
     private static final String KEY_ALIAS = "greentaxi_device_token_v1";
+    private static final String WEBSITE_CURSOR = "website_order_cursor";
     private static final Object BINDING_LOCK = new Object();
     private final SharedPreferences preferences;
 
@@ -62,6 +63,20 @@ final class AppSettings {
         return binding.server.equals(current.server) && binding.encryptedToken.equals(current.encryptedToken);
     }
 
+    long websiteCursor() { return preferences.getLong(WEBSITE_CURSOR, -1); }
+
+    // Compare the binding and cursor together: a slow request from an old
+    // monitor must not acknowledge orders for a newly paired device.
+    void acknowledgeWebsiteCursor(Binding binding, long previous, long next, Runnable beforeAcknowledge) {
+        synchronized (BINDING_LOCK) {
+            if (!enabled() || !bindingCurrent(binding) || websiteCursor() != previous) return;
+            if (beforeAcknowledge != null) beforeAcknowledge.run();
+            if (previous != next && !preferences.edit().putLong(WEBSITE_CURSOR, next).commit()) {
+                throw new IllegalStateException("website_cursor_storage_unavailable");
+            }
+        }
+    }
+
     boolean pauseAuthenticationIfCurrent(Binding binding) {
         synchronized (BINDING_LOCK) {
             if (!bindingCurrent(binding)) return false;
@@ -105,7 +120,11 @@ final class AppSettings {
         }
     }
 
-    void disable() { preferences.edit().putBoolean("enabled", false).commit(); }
+    void disable() {
+        synchronized (BINDING_LOCK) {
+            preferences.edit().putBoolean("enabled", false).remove(WEBSITE_CURSOR).commit();
+        }
+    }
 
     void watermark(long row, long date) {
         preferences.edit().putLong("last_row", row).putLong("last_date", date).commit();
@@ -114,6 +133,7 @@ final class AppSettings {
     void pair(String server, String replacementToken) throws Exception {
         synchronized (BINDING_LOCK) {
             SharedPreferences.Editor editor = preferences.edit().putString("server", server);
+            if (!server.equals(server()) || !replacementToken.isEmpty()) editor.remove(WEBSITE_CURSOR);
             if (!replacementToken.isEmpty()) {
                 Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
                 cipher.init(Cipher.ENCRYPT_MODE, key());

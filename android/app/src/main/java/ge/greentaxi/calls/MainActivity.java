@@ -96,6 +96,10 @@ public final class MainActivity extends Activity {
         try {
             add(content, text("ვერსია " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName, 14), 4);
         } catch (PackageManager.NameNotFoundException unavailable) { /* Installed package is normally always available. */ }
+        Button websiteBookings = button("საიტის ჯავშნები", () -> startActivity(new Intent(this, WebsiteBookingsActivity.class)));
+        websiteBookings.setTextSize(20);
+        websiteBookings.setMinHeight(dp(56));
+        add(content, websiteBookings, 12);
         add(content, text("ზარებიდან განაცხადების დამატება", 20), 8);
         add(content, text("ყველა შემომავალი SIM-ზარი დაემატება ოპერატორის სიას: მიღებული, გამოტოვებული და უარყოფილი. საუბარი არ იწერება. ჯავშანს ოპერატორი ცალკე აფორმებს.", 15), 12);
         add(content, text("როცა Android ზარს გვატყობინებს, ბარათი პასუხამდე ჩნდება. სტატუსს ზარების ჟურნალით ვაზუსტებთ. Samsung რჩება ტელეფონის აპად.", 14), 8);
@@ -310,7 +314,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private static boolean validServer(String server) {
+    static boolean validServer(String server) {
         try {
             URI uri = new URI(server);
             return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
