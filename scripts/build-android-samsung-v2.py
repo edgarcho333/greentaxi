@@ -9,15 +9,14 @@ import re
 import secrets
 import shutil
 import subprocess
-from zipfile import ZipFile
 
 REPO = Path(__file__).resolve().parent.parent
 TOOLS = Path(os.environ.get('GREENTAXI_TOOL_ROOT', '/workspace/.greentaxi-tools')).expanduser().resolve()
 APPLICATION_ID = 'ge.greentaxi.calls.samsung.v2'
 LABEL = 'Green Taxi Samsung 2'
 ALIAS = 'greentaxi-samsung-v2'
-VERSION_NAME = '0.4.0'
-VERSION_CODE = 10
+VERSION_NAME = '0.4.1'
+VERSION_CODE = 11
 DOWNLOADS = REPO / 'public/downloads'
 PUBLIC_METADATA = DOWNLOADS / 'samsung-v2-release.json'
 EXPECTED_PERMISSIONS = {
@@ -145,13 +144,8 @@ def main():
     if 'ge.greentaxi.calls.WebsiteBookingsActivity' not in manifest:
         raise BuildError('Samsung 2 APK is missing its website booking screen.')
     resources = captured([str(tools / 'aapt'), 'dump', 'resources', str(apk)], environ).decode()
-    if APPLICATION_ID + ':raw/website_booking_alert:' not in resources:
-        raise BuildError('Samsung 2 APK is missing its named notification sound resource.')
-    sound = (REPO / 'android/app/src/main/res/raw/website_booking_alert.wav').read_bytes()
-    with ZipFile(apk) as archive:
-        # Release builds can shorten resource paths while retaining their public names.
-        if not any(archive.read(name) == sound for name in archive.namelist() if name.endswith('.wav')):
-            raise BuildError('Samsung 2 APK does not contain the expected alert sound.')
+    if APPLICATION_ID + ':raw/website_booking_alert:' in resources:
+        raise BuildError('The old bundled booking sound is still packaged.')
     for forbidden in ['ge.greentaxi.calls.PhoneActivity', 'ge.greentaxi.calls.CallActivity', 'ge.greentaxi.calls.TaxiInCallService',
                       'android.intent.action.DIAL', 'android.permission.BIND_INCALL_SERVICE', 'android.telecom.IN_CALL_SERVICE_UI']:
         if forbidden in manifest:
@@ -171,7 +165,7 @@ def main():
         'certificateSha256': fingerprint,
     }
     metadata.update({'releaseChannel': 'stable', 'defaultPhoneRoleSupported': False, 'defaultPhoneRoleRequiresUserSelection': False,
-                     'updatesApplicationId': APPLICATION_ID, 'supersedesVersionCodes': [5, 6, 7, 8, 9],
+                     'updatesApplicationId': APPLICATION_ID, 'supersedesVersionCodes': [5, 6, 7, 8, 9, 10],
                      'incomingCallStages': ['ringing', 'answered', 'completed', 'missed', 'rejected'],
                      'outgoingCallsIncluded': False, 'websiteBookingAlerts': True, 'requiredServerSchema': 21})
     PUBLIC_METADATA.write_text(json.dumps(metadata, indent=2) + '\n')

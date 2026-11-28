@@ -107,6 +107,7 @@ test('browser notifications require an explicit gesture and only announce new wa
   const first = (await fixture.metrics()).shown[0];
   expect(first.channel).toBe('worker');
   expect(first.options.tag).toBe('greentaxi-website-bookings');
+  expect(first.options.silent).toBe(true);
   expect(first.title).toContain('Green');
   expect(JSON.stringify(first)).not.toMatch(/phone|address|ტელეფონი|მისამართი/i);
   await fixture.poll(snapshot(3, 22, 22));

@@ -124,10 +124,10 @@ public final class WebsiteBookingsActivity extends Activity {
 
     private void updateSoundHint() {
         NotificationManager manager = getSystemService(NotificationManager.class);
-        NotificationChannel channel = manager.getNotificationChannel(WebsiteOrderAlerts.CHANNEL);
+        NotificationChannel channel = WebsiteOrderAlerts.bookingChannel(this);
         String hint = "";
         if (!manager.areNotificationsEnabled()) hint = "ახალი ჯავშნის სიგნალის მისაღებად დაუშვით აპის შეტყობინებები.";
-        else if (channel != null && (channel.getImportance() < NotificationManager.IMPORTANCE_DEFAULT || channel.getSound() == null)) {
+        else if (channel.getImportance() < NotificationManager.IMPORTANCE_DEFAULT || channel.getSound() == null) {
             hint = "საიტის ჯავშნების ხმა გამორთულია. ჩართეთ ხმა შეტყობინებების პარამეტრებში.";
         }
         soundSettings.setVisibility(hint.isEmpty() ? View.GONE : View.VISIBLE);
@@ -139,9 +139,9 @@ public final class WebsiteBookingsActivity extends Activity {
     private void openSoundSettings() {
         NotificationManager manager = getSystemService(NotificationManager.class);
         Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-        if (manager.areNotificationsEnabled() && manager.getNotificationChannel(WebsiteOrderAlerts.CHANNEL) != null) {
+        if (manager.areNotificationsEnabled()) {
             intent.setAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
-            intent.putExtra(Settings.EXTRA_CHANNEL_ID, WebsiteOrderAlerts.CHANNEL);
+            intent.putExtra(Settings.EXTRA_CHANNEL_ID, WebsiteOrderAlerts.bookingChannel(this).getId());
         }
         intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
         try { startActivity(intent); }

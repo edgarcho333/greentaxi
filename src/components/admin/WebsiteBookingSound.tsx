@@ -12,21 +12,18 @@ function play(context: AudioContext, finished: () => void) {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   const start = context.currentTime;
-  oscillator.type = 'triangle';
+  oscillator.type = 'sine';
   oscillator.connect(gain); gain.connect(context.destination);
-  // Five sustained two-note pulses are easier to hear in a busy office.
-  // Keep headroom below full scale and short fades to avoid clicks.
-  for (let pulse = 0; pulse < 5; pulse++) {
-    const at = start + pulse;
-    oscillator.frequency.setValueAtTime(740, at);
-    oscillator.frequency.setValueAtTime(988, at + .28);
-    gain.gain.setValueAtTime(.001, at);
-    gain.gain.exponentialRampToValueAtTime(.9, at + .025);
-    gain.gain.setValueAtTime(.9, at + .64);
-    gain.gain.exponentialRampToValueAtTime(.001, at + .8);
-  }
+  // A soft G–C chime: a short pickup followed by a gently decaying bell.
+  oscillator.frequency.setValueAtTime(784, start);
+  oscillator.frequency.setValueAtTime(1046.5, start + .13);
+  gain.gain.setValueAtTime(.0001, start);
+  gain.gain.exponentialRampToValueAtTime(.14, start + .012);
+  gain.gain.exponentialRampToValueAtTime(.008, start + .13);
+  gain.gain.exponentialRampToValueAtTime(.12, start + .145);
+  gain.gain.exponentialRampToValueAtTime(.0001, start + .62);
   oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); finished(); };
-  oscillator.start(start); oscillator.stop(start + 4.82);
+  oscillator.start(start); oscillator.stop(start + .63);
 }
 
 export function useWebsiteBookingSound() {
@@ -94,7 +91,7 @@ export function useWebsiteBookingSound() {
     try {
       // Best-effort deduplication for another tab of the same browser.
       try { if (Number(localStorage.getItem(playedKey)) >= pending) return; } catch { /* Private mode may deny storage. */ }
-      // Coalesce requests received during an alert so loud signals never stack.
+      // Coalesce requests received during the same chime.
       if (ringing.current !== context) {
         ringing.current = context;
         try { play(context, () => { if (ringing.current === context) ringing.current = null; }); }

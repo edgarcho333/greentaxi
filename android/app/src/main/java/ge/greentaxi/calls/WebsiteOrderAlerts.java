@@ -9,9 +9,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
-import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
+import android.provider.Settings;
 
 import org.json.JSONObject;
 
@@ -22,7 +22,8 @@ import java.util.function.BooleanSupplier;
 
 /** A separate queue for booking alerts so a slow poll cannot delay a call event. */
 final class WebsiteOrderAlerts {
-    static final String CHANNEL = "greentaxi_website_bookings";
+    private static final String LEGACY_CHANNEL = "greentaxi_website_bookings";
+    private static final String CHANNEL = "greentaxi_website_bookings_system_tone";
     static final String EVENT_PREFS = "website_order_alert_events";
     static final String EVENT_KEY = "last_observed_pending";
     private static final int NOTIFICATION_ID = 17;
@@ -43,15 +44,25 @@ final class WebsiteOrderAlerts {
         this.networkAvailable = networkAvailable;
     }
 
-    static void createChannel(Context context) {
+    static NotificationChannel bookingChannel(Context context) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "საიტის ახალი ჯავშნები", NotificationManager.IMPORTANCE_HIGH);
-        Uri sound = Uri.parse("android.resource://" + context.getPackageName() + "/raw/website_booking_alert");
+        NotificationChannel existing = manager.getNotificationChannel(CHANNEL);
+        if (existing != null) return existing;
+        // Android makes a channel's sound immutable. Keep an explicitly blocked
+        // legacy channel until the operator enables it again in system settings.
+        NotificationChannel previous = manager.getNotificationChannel(LEGACY_CHANNEL);
+        if (previous != null && previous.getImportance() == NotificationManager.IMPORTANCE_NONE) return previous;
+        int importance = previous == null ? NotificationManager.IMPORTANCE_HIGH : previous.getImportance();
+        NotificationChannel channel = new NotificationChannel(CHANNEL, "საიტის ახალი ჯავშნები", importance);
         AudioAttributes attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
-        channel.setSound(sound, attributes);
+        channel.setSound(previous != null && previous.getSound() == null ? null : Settings.System.DEFAULT_NOTIFICATION_URI, attributes);
+        if (previous != null) {
+            channel.setVibrationPattern(previous.getVibrationPattern());
+            channel.enableVibration(previous.shouldVibrate());
+        }
         manager.createNotificationChannel(channel);
+        return channel;
     }
 
     void start() { poller.scheduleWithFixedDelay(this::poll, 0, POLL_SECONDS, TimeUnit.SECONDS); }
@@ -98,12 +109,13 @@ final class WebsiteOrderAlerts {
                 != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (!manager.areNotificationsEnabled()) return;
-        createChannel(context);
+        NotificationChannel channel = bookingChannel(context);
+        if (channel.getImportance() == NotificationManager.IMPORTANCE_NONE) return;
         Intent open = new Intent(context, WebsiteBookingsActivity.class)
                 .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap = PendingIntent.getActivity(context, NOTIFICATION_ID, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification notification = new Notification.Builder(context, CHANNEL)
+        Notification notification = new Notification.Builder(context, channel.getId())
                 .setSmallIcon(R.drawable.ic_taxi).setContentTitle("Green Taxi · ახალი ჯავშანი")
                 .setContentText("საიტიდან ახალი განაცხადია. შეეხეთ ჯავშნების სანახავად.")
                 .setCategory(Notification.CATEGORY_EVENT).setAutoCancel(true)

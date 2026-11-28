@@ -194,7 +194,7 @@ export function useWebsiteBookingNotifications(onOpen: () => void) {
       const options: NotificationOptions = {
         body: 'საიტიდან ახალი განაცხადია. გახსენით საიტის ჯავშნები.',
         icon: '/driver-icons/icon-192.png', tag: notificationTag,
-        data: { type: notificationTag, createdAt }, requireInteraction: true,
+        data: { type: notificationTag, createdAt }, requireInteraction: true, silent: true,
       };
       try {
         let shownByWorker = false;

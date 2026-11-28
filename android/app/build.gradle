@@ -30,8 +30,8 @@ android {
         applicationId samsungV2Bridge ? 'ge.greentaxi.calls.samsung.v2' : samsungBridge ? 'ge.greentaxi.calls.samsung' : 'ge.greentaxi.calls'
         minSdk 26
         targetSdk 35
-        versionCode samsungV2Bridge ? 10 : 6
-        versionName samsungV2Bridge ? '0.4.0' : '0.2.3'
+        versionCode samsungV2Bridge ? 11 : 6
+        versionName samsungV2Bridge ? '0.4.1' : '0.2.3'
         buildConfigField 'boolean', 'PHONE_PILOT', 'false'
         manifestPlaceholders = [appLabel: samsungV2Bridge ? 'Green Taxi Samsung 2' : samsungBridge ? 'Green Taxi Samsung' : 'Green Taxi']
     }
