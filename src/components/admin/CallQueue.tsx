@@ -1,5 +1,5 @@
 import { BookingTypeFields, BookingTypeSummary, type BookingTypeValue } from './BookingTypeFields';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, History, Loader2, Phone, PhoneCall, PhoneIncoming, PhoneMissed, PhoneOff, Plus, Smartphone, X } from 'lucide-react';
 import { ApiError, addDays, directions, request, today, type Booking, type CallInquiry, type Direction, type PassengerProfile, type PublicConfig, type Schedule } from '../../api';
 import { formatPhone, normalizePhone, phoneDialNumber } from '../../../shared/phone';
@@ -16,12 +16,14 @@ type Draft = BookingOptionsValue & BookingTypeValue & {
 };
 type ScheduleEntry = { schedule?: Schedule; loading: boolean; loadedAt: number; error?: string };
 type ActiveBookingsEntry = { bookings?: Booking[]; loading: boolean; loadedAt: number; error?: string };
-type CallsResponse = { calls: CallInquiry[]; total?: number; page?: number; pageSize?: number };
+type CallsResponse = { calls: CallInquiry[]; total?: number; page?: number; pageSize?: number; activeSince?: string };
 type CallsResult = CallsResponse & { context: string; requestedPage: number };
+type QueueFocus = { element: HTMLElement; selection?: { start: number; end: number; direction: 'forward' | 'backward' | 'none' } };
 const callDate = (value: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(value));
 const shortDate = (value: string) => value.split('-').reverse().slice(0, 2).join('/');
 const duration = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 const preferredPhone = (call: CallInquiry) => call.bookingPhone ?? call.phone;
+const isAnsweredCall = (call: CallInquiry, activeSince: number) => (call.callStatus ?? call.phase) === 'answered' && Date.parse(call.createdAt) >= activeSince;
 const profileFor = (call: CallInquiry) => preferredPhone(call) && call.passengerProfile && normalizePhone(preferredPhone(call)!) !== null && normalizePhone(preferredPhone(call)!) === normalizePhone(call.passengerProfile.phone) ? call.passengerProfile : null;
 const scheduleKey = (direction: Direction, date: string) => `${direction}:${date}`;
 const activeBookingsKey = (call: CallInquiry, draft: Draft) => `${normalizePhone(call.phone || '') || `hidden:${call.id}`}:${normalizePhone(draft.phone) || ''}`;
@@ -87,6 +89,8 @@ function withContext(draft: Draft, direction: Direction, date: string): Draft {
 }
 
 export default function CallQueue({ scope, search, refresh, config, onChange }: Props) {
+  const queueElement = useRef<HTMLElement | null>(null);
+  const queueFocus = useRef<QueueFocus | null>(null);
   const [callResult, setCallResult] = useState<CallsResult>({ context: '', requestedPage: 1, calls: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -129,6 +133,18 @@ export default function CallQueue({ scope, search, refresh, config, onChange }: 
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
 
+  useLayoutEffect(() => {
+    const focused = queueFocus.current; queueFocus.current = null;
+    // Moving a keyed row can blur its control. Restore only that same control,
+    // without stealing focus from another operator action or scrolling the page.
+    if (!focused?.element.isConnected || document.activeElement !== document.body) return;
+    focused.element.focus({ preventScroll: true });
+    if (focused.selection && (focused.element instanceof HTMLInputElement || focused.element instanceof HTMLTextAreaElement)) {
+      const { start, end, direction } = focused.selection;
+      focused.element.setSelectionRange(start, end, direction);
+    }
+  }, [callResult]);
+
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; scheduleControllers.current.forEach(controller => controller.abort()); activeBookingsControllers.current.forEach(controller => controller.abort()); }; }, []);
   useEffect(() => {
     let active = true;
@@ -147,6 +163,23 @@ export default function CallQueue({ scope, search, refresh, config, onChange }: 
         // the same idempotency key is acknowledged, so polling cannot erase drafts.
         if (scope === 'incoming') for (const attempt of groupAttempts.current.values()) {
           if (attempt.search === search && !incoming.some(call => call.id === attempt.call.id)) incoming.unshift(attempt.call);
+        }
+        // Keep active conversations above retained retry drafts too. The server
+        // cutoff prevents old answer-only records from hiding today's callers;
+        // legacy responses use one compatibility cutoff for this snapshot.
+        if (scope === 'incoming') {
+          const suppliedSince = typeof result.activeSince === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(result.activeSince) ? Date.parse(result.activeSince) : NaN;
+          const activeSince = Number.isFinite(suppliedSince) ? suppliedSince : Date.now() - 24 * 60 * 60 * 1_000;
+          incoming.sort((first, second) => Number(isAnsweredCall(second, activeSince)) - Number(isAnsweredCall(first, activeSince)));
+        }
+        const focused = document.activeElement;
+        const focusedCall = focused instanceof HTMLElement && queueElement.current?.contains(focused)
+          ? focused.closest<HTMLElement>('[data-call-parent-id]') : null;
+        if (focused instanceof HTMLElement && focusedCall && incoming.some(call => call.id === Number(focusedCall.dataset.callParentId))) {
+          queueFocus.current = { element: focused };
+          if ((focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && focused.selectionStart !== null && focused.selectionEnd !== null) {
+            queueFocus.current.selection = { start: focused.selectionStart, end: focused.selectionEnd, direction: focused.selectionDirection ?? 'none' };
+          }
         }
         const paged = Number.isInteger(result.total) && result.total! >= 0 && Number.isInteger(result.page) && result.page! >= 1 && result.pageSize === pageSize;
         const responsePage = paged ? result.page! : requestedPage;
@@ -407,7 +440,7 @@ export default function CallQueue({ scope, search, refresh, config, onChange }: 
   const restoreBusy = pendingRestore ? busyIds.has(pendingRestore.id) : false;
   const restore = (event: FormEvent) => { event.preventDefault(); if (pendingRestore) void act(pendingRestore, 'restore'); };
 
-  return <section className="admin-table-card admin-calls-card">
+  return <section ref={queueElement} className="admin-table-card admin-calls-card">
     <div className="admin-table-heading"><div><h2><Smartphone size={17} />{scope === 'incoming' ? 'სატელეფონო განაცხადები' : 'წაშლილი სატელეფონო განაცხადები'}<span className="admin-call-count">{totalCalls}</span></h2><span>{scope === 'incoming' ? 'აირჩიეთ მისამართი, დღე და დრო · ჯავშანი ავტომატურად დადასტურდება' : 'ზარის აღდგენა მას შემოსულ განაცხადებში დააბრუნებს'}</span></div><button className="admin-text-button" onClick={() => setVersion(value => value + 1)} disabled={loading}>განახლება</button></div>
     {completionNotice && <div className="admin-call-completion-notice" role="status">{completionNotice}</div>}
     {error && <div className="admin-error" role="alert">{error}<button onClick={() => setVersion(value => value + 1)}>ხელახლა ცდა</button></div>}
