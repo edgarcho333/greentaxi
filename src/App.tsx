@@ -4,12 +4,14 @@ import { request, type User } from './api';
 import BookingPage from './components/BookingPage';
 import AdminDashboard from './components/AdminDashboard';
 import DriverPortal from './components/DriverPortal';
+import PublicBookingManagement from './components/PublicBookingManagement';
 
 type Session = { user: User | null; needsSetup: boolean; requiresSetupToken?: boolean };
 
 export default function App() {
   const isDriver = /^\/driver(?:\/|$)/.test(window.location.pathname);
-  const isAdmin = !isDriver && window.location.pathname.startsWith('/admin');
+  const isManagement = /^\/booking(?:\/|$)/.test(window.location.pathname);
+  const isAdmin = !isDriver && !isManagement && window.location.pathname.startsWith('/admin');
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(isAdmin);
@@ -23,6 +25,7 @@ export default function App() {
   useEffect(() => { if (isAdmin) void loadSession(); }, [isAdmin]);
 
   if (isDriver) return <DriverPortal />;
+  if (isManagement) return <PublicBookingManagement />;
   if (!isAdmin) return <BookingPage />;
   if (loading) return <div className="app-loading" role="status"><Leaf size={36} /><span>იტვირთება…</span></div>;
   if (!session) return <div className="app-loading"><p role="alert">{error}</p><button onClick={loadSession}>ხელახლა ცდა</button></div>;

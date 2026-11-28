@@ -65,7 +65,7 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
 
         const first = await db.prepare('SELECT * FROM bookings LIMIT 1').get();
         const bookingColumns = Object.keys(first!).filter(name => !['travel_group_id', 'travel_group_order'].includes(name)).join(',');
-        await db.exec('ALTER TABLE bookings DROP COLUMN travel_group_order; ALTER TABLE bookings DROP COLUMN travel_group_id; DELETE FROM schema_versions WHERE version=20;');
+        await db.exec('DROP TABLE public_booking_access; ALTER TABLE bookings DROP COLUMN travel_group_order; ALTER TABLE bookings DROP COLUMN travel_group_id; DELETE FROM schema_versions WHERE version>=20;');
         const tableRows = await db.prepare(dialect === 'postgres'
           ? "SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema() AND table_type='BASE TABLE' ORDER BY table_name"
           : "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
@@ -77,7 +77,7 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
         let previousGroups: string | undefined;
         for (let pass = 0; pass < 2; pass++) {
           db = await open();
-          assert.equal((await db.prepare('SELECT MAX(version) AS version FROM schema_versions').get())?.version, 20);
+          assert.equal((await db.prepare('SELECT MAX(version) AS version FROM schema_versions').get())?.version, 21);
           for (const [table, snapshot] of snapshots) assert.equal(JSON.stringify(await db.prepare(query(table)).all()), snapshot, `${table}: existing business data changed`);
           const grouped = await db.prepare('SELECT id,travel_group_id,travel_group_order FROM bookings ORDER BY id').all();
           for (const pair of [[1, 2], [11, 12]]) {

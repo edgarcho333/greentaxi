@@ -5,8 +5,22 @@ export const directions: Record<Direction, string> = {
 };
 export type User = { id: number; login: string; name: string };
 export type Stop = { id: number; name: string; address: string; active: boolean };
-export type PublicConfig = { stops: Stop[]; didubeName: string; didubeAddress: string };
+export type { PublicBookingWindow } from '../shared/public-booking';
+import type { PublicBookingWindow } from '../shared/public-booking';
+export type PublicConfig = { stops: Stop[]; didubeName: string; didubeAddress: string; bookingWindow?: PublicBookingWindow };
 export type Slot = { time: string; active: boolean; bookingCount: number; seatCount: number };
+export type PublicSlots = { slots: Slot[]; bookingWindow: PublicBookingWindow };
+export type PublicBookingManagement = {
+  booking: {
+    id: number; phone: string; direction: Direction; bookingType: BookingType; seats: number;
+    luggage: boolean; dog: boolean; goriAddress: string; pickupStopName: string | null;
+    didubeName: string; didubeAddress: string; date: string; time: string;
+    status: 'waiting' | 'confirmed' | 'cancelled';
+  };
+  cancellation: { allowed: boolean; reason: 'ALREADY_CANCELLED' | 'DEPARTURE_TOO_CLOSE' | null; deadline: string | null };
+  serverNow: string;
+  officePhone: string;
+};
 export type SeatPreference = 'front' | 'back' | 'middle';
 export type BookingType = 'passenger' | 'parcel' | 'whole_car';
 export type DriverIdentity = { id: number; name: string; login: string; phone: string | null; capacity: number };

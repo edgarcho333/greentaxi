@@ -1,0 +1,59 @@
+.public-private-link-card { width:100%;padding:19px;margin:20px 0 0;border:1px solid #c1d9c6;border-radius:11px;background:#eef6ec;text-align:left; }
+.public-private-link-card h3 { display:flex;align-items:center;gap:8px;margin:0 0 9px;font-family:var(--font-body);font-size:17px;line-height:1.6;font-weight:700;color:#225936; }
+.public-private-link-card>p { margin:0 0 14px;color:#58705b;font-size:13px;line-height:1.9; }
+.public-private-link-actions { display:flex;flex-wrap:wrap;gap:9px; }
+.public-private-link-actions>a,.public-private-link-actions>button { display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:11px 13px;border:1px solid #b0c9b2;border-radius:8px;background:#fff;color:#175b35;font-size:13px;line-height:1.7; }
+.public-private-link-actions>a { flex:1; }
+.public-private-link-copied { display:block;margin-top:9px;font-size:13px;color:#236a3a; }
+.public-private-link-manual { margin-top:13px;color:#4b6c52;font-size:12px;line-height:1.7; }
+.public-private-link-manual input { width:100%;min-width:0;font-size:13px;padding:11px; }
+.public-booking-management { min-height:100vh;background:#f4f8f3;color:#1b3928;font-family:var(--font-body);overflow-wrap:anywhere; }
+.public-management-header { min-height:75px;padding:14px max(24px,calc((100vw - 1050px)/2));background:#fff;border-bottom:1px solid #d8e4d8;display:flex;align-items:center;justify-content:space-between;gap:20px; }
+.public-management-brand { display:flex;align-items:center;gap:8px;color:#09643c;font-size:27px;font-weight:800;letter-spacing:-.7px; }
+.public-management-brand strong { color:#20372a; }
+.public-management-header>a:last-child { display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px; }
+.public-management-main { width:min(760px,calc(100% - 42px));margin:auto;padding:27px 0 45px; }
+.public-management-back { display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#52735a;font-size:14px; }
+.public-management-title { display:flex;align-items:center;justify-content:space-between;gap:17px;margin:15px 0 20px; }
+.public-management-title h1 { margin:0;font-family:var(--font-body);font-size:29px;font-weight:700;line-height:1.5;outline:none; }
+.public-management-refresh { display:flex;align-items:center;gap:8px;min-height:46px;padding:10px 12px;background:#fff;border:1px solid #c4d7c5;border-radius:8px;font-size:13px; }
+.public-management-intro { font-size:14px;line-height:1.9;color:#6a7f6d;margin-bottom:23px; }
+.public-saved-bookings { display:grid;gap:14px; }
+.public-saved-booking { padding:21px 23px;background:#fff;border:1px solid #d1e0d1;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:20px; }
+.public-saved-booking h2 { font-family:var(--font-body);font-weight:700;font-size:18px;line-height:1.6;margin:0 0 9px; }
+.public-saved-booking p { display:flex;align-items:center;gap:7px;font-size:13px;line-height:1.8;color:#647e69;margin:5px 0; }
+.public-management-button { display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:12px 17px;background:#075d3b;color:#fff;border:1px solid #075d3b;border-radius:8px;font-size:15px;line-height:1.7;font-weight:600; }
+.public-management-button.secondary { color:#245b36;background:#f3f8ef;border-color:#b6cdb6; }
+.public-management-button.danger { background:#ab3a34;border-color:#ab3a34;color:#fff; }
+.public-booking-status { display:inline-flex;align-items:center;min-height:30px;padding:5px 9px;background:#fff3d8;border:1px solid #ecd9af;border-radius:6px;color:#88611e;font-size:12px;line-height:1.6; }
+.public-booking-status.is-confirmed { background:#e9f5e7;border-color:#bedabd;color:#286d3d; }
+.public-booking-status.is-cancelled { background:#f6eded;border-color:#e7c5c5;color:#97504c; }
+.public-management-empty { display:flex;flex-direction:column;align-items:center;text-align:center;gap:13px;padding:38px 22px;border:1px dashed #bfd4be;border-radius:12px;background:#fff; }
+.public-management-empty>svg { color:#83a57e; }
+.public-management-empty h2 { margin:0;font-family:var(--font-body);font-size:20px;font-weight:600;line-height:1.7; }
+.public-management-empty p { margin:0 0 5px;max-width:450px;font-size:14px;line-height:1.9;color:#738675; }
+.public-management-error { padding:17px 19px;margin-bottom:18px;background:#fff0eb;color:#9c4732;border:1px solid #e9c5b7;border-radius:9px;font-size:14px;line-height:1.9; }
+.public-management-error h2 { font-family:var(--font-body);font-size:20px;font-weight:600;margin-bottom:9px; }
+.public-management-error p { margin:0 0 10px; }.public-management-error a { text-decoration:underline; }
+.public-management-error button { min-height:44px;margin-left:12px;color:inherit;border:0;padding:7px;background:transparent;text-decoration:underline; }
+.public-management-inline-error { color:#9b5946!important; }
+.public-management-loading { display:flex;align-items:center;justify-content:center;gap:13px;min-height:180px;color:#66846b; }
+.public-management-details { padding:24px;background:#fff;border:1px solid #cddfce;border-radius:12px; }
+.public-management-details-heading { display:flex;align-items:center;justify-content:space-between;gap:13px;font-size:13px;color:#748b78; }
+.public-management-details h2 { font-family:var(--font-body);font-size:25px;font-weight:700;line-height:1.6;margin:20px 0; }
+.public-management-details dl { margin:0;display:grid;gap:17px; }.public-management-details dl>div { display:grid;grid-template-columns:190px minmax(0,1fr);gap:15px; }
+.public-management-details dt { display:flex;align-items:flex-start;gap:8px;font-size:14px;color:#708a74;line-height:1.8; }.public-management-details dt>svg { margin-top:2px; }
+.public-management-details dd { margin:0;font-size:16px;line-height:1.8;color:#23482d; }.public-management-services { display:flex;align-items:center;gap:13px;flex-wrap:wrap; }.public-management-services>span { display:flex;align-items:center;gap:6px; }
+.public-management-cancelled { display:flex;align-items:center;gap:11px;padding:17px 20px;background:#e7f5e4;border:1px solid #bfd9bb;border-radius:10px;color:#276b37;font-size:16px;line-height:1.8; }
+.public-cancellation-card { padding:21px 23px;margin-top:18px;background:#fff;border:1px solid #d1dfcd;border-radius:11px; }
+.public-cancellation-card h2 { display:flex;align-items:center;gap:9px;font-family:var(--font-body);font-size:18px;font-weight:700;line-height:1.8;margin:0 0 10px; }
+.public-cancellation-card p { font-size:14px;line-height:1.9;color:#617c67;margin:9px 0 16px; }
+.public-cancellation-card.is-late { background:#fff8ed;border-color:#e8d0a3; }.public-cancellation-card.is-late p { color:#7a5d30; }
+.public-office-card { display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-top:24px;padding:22px;border:1px solid #c7dac6;border-radius:11px;background:#eaf4e7; }
+.public-office-card h2 { font-family:var(--font-body);font-size:18px;font-weight:700;line-height:1.6;margin:0 0 5px; }.public-office-card p { margin:0;color:#678168;font-size:13px;line-height:1.8; }
+.public-office-card>a { display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:10px 14px;background:#fff;border:1px solid #9fbe9f;border-radius:8px;color:#1e6b37;font-size:20px;font-weight:700;white-space:nowrap; }
+.public-cancel-overlay { position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:20px;background:#10251b80; }
+.public-cancel-dialog { width:min(480px,100%);max-height:calc(100dvh - 40px);overflow:auto;padding:24px;border:1px solid #d2e0cf;border-radius:14px;background:#fff;color:#20442d;font-family:var(--font-body); }
+.public-cancel-dialog>header { display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:16px; }.public-cancel-dialog h2 { font-family:var(--font-body);font-size:23px;font-weight:700;line-height:1.6;margin:0; }.public-cancel-dialog>header>button { display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;padding:0;color:#5b7862;background:#f2f7ee;border-color:#c6d9c3; }
+.public-cancel-dialog>p { font-size:15px;line-height:1.9;color:#67816c; }.public-cancel-dialog>footer { display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:20px; }
+@media(max-width:600px) { .public-private-link-card { padding:16px; }.public-private-link-card h3 { font-size:16px; }.public-private-link-actions { flex-direction:column; }.public-private-link-actions>a,.public-private-link-actions>button { width:100%;font-size:12px; }.public-management-header { min-height:67px;padding:11px 17px;gap:13px; }.public-management-brand { font-size:24px; }.public-management-brand>svg { width:25px; }.public-management-header>a:last-child { font-size:12px;gap:5px; }.public-management-main { width:calc(100% - 28px);padding-top:19px; }.public-management-title { gap:11px;align-items:flex-start; }.public-management-title h1 { font-size:24px; }.public-management-refresh { padding:9px;gap:6px;font-size:12px; }.public-management-refresh svg { width:16px; }.public-saved-booking { align-items:stretch;flex-direction:column;padding:18px;gap:15px; }.public-saved-booking .public-management-button { width:100%; }.public-management-details { padding:19px 17px; }.public-management-details h2 { font-size:22px;margin:17px 0; }.public-management-details dl>div { grid-template-columns:1fr;gap:4px; }.public-management-details dt { font-size:12px; }.public-management-details dd { font-size:16px; }.public-management-details-heading { flex-wrap:wrap;gap:10px; }.public-cancellation-card { padding:18px; }.public-cancellation-card h2 { font-size:17px; }.public-cancellation-card p { font-size:13px; }.public-cancellation-card .public-management-button { width:100%; }.public-office-card { padding:19px 17px; }.public-office-card>a { width:100%;font-size:21px; }.public-management-empty h2 { font-size:18px; }.public-management-empty p { font-size:13px; }.public-cancel-overlay { padding:15px; }.public-cancel-dialog { padding:20px; }.public-cancel-dialog h2 { font-size:21px; }.public-cancel-dialog>footer { flex-direction:column-reverse; }.public-cancel-dialog>footer>button { width:100%; }.public-management-error { font-size:13px; }.public-management-error h2 { font-size:18px; } }

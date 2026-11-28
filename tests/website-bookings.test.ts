@@ -75,7 +75,7 @@ test('website inbox is staff-only and contains only oldest-first live public req
     for (const [suffix, method] of [['', 'PATCH'], ['/confirm', 'POST'], ['/reject', 'POST']]) {
       assert.equal((await f.request(`${BASE}/1${suffix}`, method, { expectedUpdatedAt: '2030' }, key(), false)).status, 401);
     }
-    const first = await pending(f, { requestedTime: '14:00' });
+    const first = await pending(f, { requestedTime: '09:30' });
     assert.equal((await f.request(`${BASE}/${first.id}`, 'GET', undefined, {}, false)).status, 401);
     assert.deepEqual(await f.ok(`${BASE}/${first.id}`), first);
     const second = await pending(f, { requestedTime: '08:30' });
@@ -178,9 +178,13 @@ test('two pending whole-car requests may select one car but confirmation recheck
   });
 });
 
-test('a website customer future calendar date survives operator editing and confirmation beyond the manual today/tomorrow window', async () => {
+test('a pre-existing website future calendar date survives operator editing and confirmation beyond the new public intake window', async () => {
   await isolated(async f => {
-    const row = await pending(f, { requestedDate: '2030-01-20' });
+    const original = await pending(f);
+    // Such requests were accepted before the public intake narrowed to two days.
+    // Preserve the legacy record instead of bypassing the new policy via POST.
+    await f.db.prepare('UPDATE bookings SET requested_date=? WHERE id=?').run('2030-01-20', original.id);
+    const row = await f.ok(`${BASE}/${original.id}`);
     const edited = await edit(f, row, { phone: '555970008', requestedTime: '14:00' });
     assert.equal(edited.status, 200); assert.equal(edited.data.requestedDate, '2030-01-20');
     const confirmed = await f.ok(`${BASE}/${row.id}/confirm`, 'POST', { expectedUpdatedAt: edited.data.updatedAt }, key());

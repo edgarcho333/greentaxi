@@ -8,6 +8,7 @@ import BookingPrint from './admin/BookingPrint';
 import Passengers from './admin/Passengers';
 import TripCapacity from './admin/TripCapacity';
 import WebsiteBookings from './admin/WebsiteBookings';
+import WebsiteBookingSound, { useWebsiteBookingSound } from './admin/WebsiteBookingSound';
 import CallPhoneStatus from './admin/CallPhoneStatus';
 import usePassengerProfile, { canonicalPassengerPhone } from './admin/usePassengerProfile';
 import SavedAddressPicker, { savedGoriAddresses } from './admin/SavedAddressPicker';
@@ -72,7 +73,8 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
   const [websiteOpen, setWebsiteOpen] = useState(false);
   const [websiteNotice, setWebsiteNotice] = useState('');
   const latestWebsiteId = useRef<number | null | undefined>(undefined);
-  const notificationAudio = useRef<AudioContext | null>(null);
+  const websiteSound = useWebsiteBookingSound();
+  const observeWebsiteSound = websiteSound.observe;
   const [config, setConfig] = useState<PublicConfig>({ stops: [], didubeName: 'დიდუბე', didubeAddress: '' });
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -101,23 +103,6 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
 
   useEffect(() => { const timer = window.setTimeout(() => setSearchQuery(search.trim()), 250); return () => window.clearTimeout(timer); }, [search]);
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 4500); return () => window.clearTimeout(timer); }, [toast]);
-  useEffect(() => {
-    // Browsers permit notification audio after an administrator interacts with
-    // the page. Nothing is played for the initial backlog or on each poll.
-    const enable = () => {
-      try {
-        const context = notificationAudio.current ?? new AudioContext();
-        notificationAudio.current = context;
-        if (context.state === 'suspended') void context.resume().catch(() => {});
-      } catch { /* The visible counter works when audio is unavailable. */ }
-    };
-    window.addEventListener('pointerdown', enable);
-    window.addEventListener('keydown', enable);
-    return () => {
-      window.removeEventListener('pointerdown', enable); window.removeEventListener('keydown', enable);
-      void notificationAudio.current?.close().catch(() => {}); notificationAudio.current = null;
-    };
-  }, []);
   useEffect(() => { setPage(1); setMenuId(null); }, [view, date, time, direction, searchQuery, pageSize]);
   useEffect(() => {
     let active = true;
@@ -127,25 +112,14 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
       if (document.visibilityState === 'hidden' || inFlight) return;
       inFlight = true; controller = new AbortController();
       const signal = controller.signal;
-      return request<{ calls: number; bookings: number; total: number; website?: number; lastWebsiteId?: number | null }>('/admin/incoming-counts', { signal }).then(result => {
+      return request<{ calls: number; bookings: number; total: number; website?: number; lastWebsiteId?: number | null; lastCreatedWebsiteId?: number | null }>('/admin/incoming-counts', { signal }).then(result => {
         if (!active || signal.aborted) return;
+        observeWebsiteSound(result);
         const website = result.website ?? 0;
         setIncomingCount(Math.max(0, result.total - website)); setWebsiteCount(website);
         if (website === 0) setWebsiteNotice('');
         if (result.lastWebsiteId != null && latestWebsiteId.current !== undefined && result.lastWebsiteId > (latestWebsiteId.current ?? 0)) {
           setWebsiteNotice('საიტიდან ახალი განაცხადია');
-          const context = notificationAudio.current;
-          if (context?.state === 'running') {
-            try {
-              const oscillator = context.createOscillator(); const gain = context.createGain();
-              oscillator.connect(gain); gain.connect(context.destination);
-              oscillator.frequency.setValueAtTime(740, context.currentTime);
-              oscillator.frequency.setValueAtTime(880, context.currentTime + .12);
-              gain.gain.setValueAtTime(.045, context.currentTime);
-              gain.gain.exponentialRampToValueAtTime(.001, context.currentTime + .32);
-              oscillator.start(); oscillator.stop(context.currentTime + .33);
-            } catch { /* Keep the counter visible if audio is unavailable. */ }
-          }
         }
         latestWebsiteId.current = Math.max(latestWebsiteId.current ?? 0, result.lastWebsiteId ?? 0);
       }).catch(() => { /* Keep the last count while a refresh is unavailable. */ }).finally(() => { inFlight = false; });
@@ -155,7 +129,7 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
     const timer = window.setInterval(refreshVisible, 5_000);
     window.addEventListener('focus', refreshVisible); document.addEventListener('visibilitychange', refreshVisible);
     return () => { active = false; controller?.abort(); window.clearInterval(timer); window.removeEventListener('focus', refreshVisible); document.removeEventListener('visibilitychange', refreshVisible); };
-  }, [refresh]);
+  }, [refresh, observeWebsiteSound]);
   useEffect(() => {
     const controller = new AbortController();
     void request<PublicConfig>('/public/config', { signal: controller.signal }).then(result => {
@@ -207,7 +181,7 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
       <div className="admin-sidebar-visual"><img src={sidebarNight} alt="" /><div className="admin-sidebar-caption"><p>კომფორტული მგზავრობა<br />ყოველი მიმართულებით.</p><div className="admin-sidebar-progress"><span /><span /></div><div className="admin-sidebar-signature"><strong>Green Taxi</strong><small>მე შენი საიმედო მეგზური.</small></div><div className="admin-user admin-sidebar-user"><span className="admin-avatar">{user.name.slice(0, 1)}</span><div><strong>{user.name}</strong><small>ადმინისტრატორი</small></div></div></div></div>
     </aside>
     <main className="admin-main">
-      <div className="admin-website-toolbar"><button type="button" className={`admin-website-trigger${websiteCount > 0 ? ' has-requests' : ''}`} data-website-bookings-trigger aria-label={`საიტის ჯავშნები: ${websiteCount}`} aria-haspopup="dialog" aria-expanded={websiteOpen} onClick={() => { setWebsiteNotice(''); setWebsiteOpen(true); }}><Globe size={23} /><span>საიტის ჯავშნები</span><b data-website-bookings-count>{websiteCount}</b></button><span className="admin-website-announcement" role="status" aria-live="polite">{websiteNotice}</span></div>
+      <div className="admin-website-toolbar"><button type="button" className={`admin-website-trigger${websiteCount > 0 ? ' has-requests' : ''}`} data-website-bookings-trigger aria-label={`საიტის ჯავშნები: ${websiteCount}`} aria-haspopup="dialog" aria-expanded={websiteOpen} onClick={() => { setWebsiteNotice(''); setWebsiteOpen(true); }}><Globe size={23} /><span>საიტის ჯავშნები</span><b data-website-bookings-count>{websiteCount}</b></button><WebsiteBookingSound sound={websiteSound} /><span className="admin-website-announcement" role="status" aria-live="polite">{websiteNotice}</span></div>
       {referenceView ? <h1 className="admin-sr-only">{titles[view]}</h1> : <header className="admin-page-header"><div className="admin-heading"><button className="admin-mobile-menu admin-icon-button" onClick={() => setMobileNav(true)} aria-label="მენიუს გახსნა"><Menu size={23} /></button><div><p className="admin-eyebrow">GREEN TAXI / მართვის პანელი</p><h1>{titles[view]}</h1></div></div><div className="admin-header-actions"><span className="admin-current-date"><CalendarDays size={16} /> {dateLabel(today(), { day: 'numeric', month: 'long' })}</span><button className="admin-primary" onClick={() => setModal({ kind: 'create' })}><Plus size={18} /><span>ახალი ჯავშანი</span></button></div></header>}
       {(view === 'scheduled' || view === 'incoming' || view === 'history') && <>
         <section className="admin-filters" aria-label="ჯავშნების ფილტრები">

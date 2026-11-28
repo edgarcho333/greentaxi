@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, CalendarDays, Check, Clock3, Edit3, Globe2, LoaderCircle, MapPin, Phone, RefreshCw, Save, Users, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CarFront, Check, Clock3, Edit3, Globe2, LoaderCircle, MapPin, Phone, RefreshCw, Save, Users, X } from 'lucide-react';
 import { ApiError, directions, request, today, type Booking, type Direction, type PublicConfig, type Schedule, type WholeCarOptions } from '../../api';
 import { formatPhone, normalizePhone, phoneDialNumber } from '../../../shared/phone';
 import { BookingOptions, BookingOptionsSummary, type BookingOptionsValue } from './BookingOptions';
@@ -18,6 +18,7 @@ const PAGE_SIZE = 15;
 const dateLabel = (value: string) => value.split('-').reverse().join('/');
 const futureTime = (date: string, time: string, now = Date.now()) => /^\d{2}:\d{2}$/.test(time) && new Date(`${date}T${time}:00+04:00`).getTime() > now;
 const message = (error: unknown) => error instanceof Error ? error.message : 'მოთხოვნა ვერ შესრულდა. სცადეთ ხელახლა.';
+const needsWholeCarDriver = (booking: Booking) => booking.bookingType === 'whole_car' && !booking.assignedVehicleKey;
 
 export default function WebsiteBookings({ config, onClose, onChange }: {
   config: PublicConfig; onClose: () => void; onChange: () => void;
@@ -172,6 +173,7 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
   async function confirm(booking: Booking) {
     if (editing || busyRef.current || attemptRef.current) return;
     if (booking.bookingType !== 'whole_car') { mutate('confirm', booking); return; }
+    if (needsWholeCarDriver(booking)) { setError('დადასტურებამდე გახსენით რედაქტირება და აირჩიეთ მძღოლი.'); return; }
     busyRef.current = true; setBusy(true); setError(''); setFeedback('');
     let vehicleRevision: string | undefined;
     try {
@@ -233,11 +235,12 @@ export default function WebsiteBookings({ config, onClose, onChange }: {
           {result?.bookings.map(booking => <article key={booking.id} data-website-booking-id={booking.id} className={`website-booking-card${editing?.id === booking.id ? ' selected' : ''}`}>
             <div className="website-booking-card-top"><span className="website-booking-new">ახალი</span><span>#{booking.id}</span><button type="button" className="website-button website-edit" data-website-booking-edit disabled={locked || editing !== null} onClick={() => openEditor(booking)}><Edit3 size={19} />რედაქტირება</button></div>
             <h3>{directions[booking.direction]}</h3>
-            <div className="website-booking-trip"><span><CalendarDays size={19} />{dateLabel(booking.requestedDate)}</span><strong><Clock3 size={19} />{booking.requestedTime}</strong><span><Users size={19} />{booking.bookingType && booking.bookingType !== 'passenger' ? <BookingTypeSummary {...booking} /> : `${booking.seats} ადგილი`}</span></div>
+            <div className="website-booking-trip"><span><CalendarDays size={19} />{dateLabel(booking.requestedDate)}</span><strong><Clock3 size={19} />{booking.requestedTime}</strong><span><Users size={19} />{needsWholeCarDriver(booking) ? 'მთლიანი მანქანა' : booking.bookingType && booking.bookingType !== 'passenger' ? <BookingTypeSummary {...booking} /> : `${booking.seats} ადგილი`}</span></div>
             <p className="website-booking-address"><MapPin size={20} /><span>{booking.direction === 'gori-tbilisi' ? booking.goriAddress : `${booking.pickupStopName || 'თბილისი'} → ${booking.goriAddress}`}</span></p>
             <div className="website-booking-contact"><a href={`tel:${phoneDialNumber(booking.phone) || booking.phone}`}><Phone size={20} />{formatPhone(booking.phone)}</a>{booking.callerPhone && normalizePhone(booking.callerPhone) !== normalizePhone(booking.phone) && <small>ზარის ნომერი: {formatPhone(booking.callerPhone)}</small>}</div>
             <BookingOptionsSummary luggage={booking.luggage} dog={booking.dog} seatPreference={booking.seatPreference} />
-            <div className="website-booking-actions"><button type="button" className="website-button primary" data-website-booking-confirm disabled={locked || editing !== null || conflictId === booking.id} onClick={() => void confirm(booking)}><Check size={22} />დადასტურება</button><button type="button" className="website-button danger" data-website-booking-reject disabled={locked || editing !== null} aria-expanded={rejectId === booking.id} onClick={() => { setRejectId(rejectId === booking.id ? null : booking.id); setError(''); }}><X size={22} />უარი</button></div>
+            {needsWholeCarDriver(booking) && <p className="website-wholecar-pending" id={`${id}-car-${booking.id}`} data-website-wholecar-pending><CarFront size={21} /><span><strong>მძღოლი ჯერ არ არის არჩეული.</strong> დადასტურებამდე გახსენით „რედაქტირება“ და აირჩიეთ მძღოლი.</span></p>}
+            <div className="website-booking-actions"><button type="button" className="website-button primary" data-website-booking-confirm disabled={locked || editing !== null || conflictId === booking.id || needsWholeCarDriver(booking)} aria-describedby={needsWholeCarDriver(booking) ? `${id}-car-${booking.id}` : undefined} onClick={() => void confirm(booking)}><Check size={22} />დადასტურება</button><button type="button" className="website-button danger" data-website-booking-reject disabled={locked || editing !== null} aria-expanded={rejectId === booking.id} onClick={() => { setRejectId(rejectId === booking.id ? null : booking.id); setError(''); }}><X size={22} />უარი</button></div>
             {rejectId === booking.id && <div className="website-reject-confirm" role="group" aria-label="განაცხადის უარყოფა"><p>ნამდვილად გსურთ განაცხადის უარყოფა?</p><button type="button" className="website-button danger" data-website-booking-reject-confirm disabled={locked} onClick={() => mutate('reject', booking)}>უარის დადასტურება</button><button type="button" className="website-button" disabled={locked} onClick={() => setRejectId(null)}>გაუქმება</button></div>}
           </article>)}
           {!loading && !listError && total === 0 && <div className="website-empty"><Check size={30} /><h3>ყველა განაცხადი დამუშავებულია</h3><p>ახალი ჯავშნები აქ გამოჩნდება.</p></div>}
@@ -296,8 +299,8 @@ function WebsiteBookingEditor({ booking, config, locked, stale, onClose, onReloa
     if (fields.goriAddress.trim().length < 3 || fields.goriAddress.length > 500) { setValidation('მიუთითეთ სრული მისამართი გორში.'); return; }
     if (fields.requestedDate < today() || !timeValid || !futureTime(fields.requestedDate, fields.requestedTime)) { setValidation('აირჩიეთ მომავალი მოქმედი თარიღი და დრო.'); return; }
     if (fields.direction === 'tbilisi-gori' && !fields.pickupStopId) { setValidation('აირჩიეთ გაჩერება თბილისში.'); return; }
-    if (fields.bookingType === 'whole_car' && (!fields.assignedVehicleKey || fields.direction !== 'gori-tbilisi')) { setValidation('აირჩიეთ მანქანა გორი → თბილისი რეისისთვის.'); return; }
-    onSubmit({ ...fields, phone, callerPhone, goriAddress: fields.goriAddress.trim(), seats: fields.bookingType === 'passenger' ? fields.seats : 0, pickupStopId: fields.direction === 'tbilisi-gori' ? fields.pickupStopId : null, assignedVehicleKey: fields.bookingType === 'whole_car' ? fields.assignedVehicleKey : null, seatPreference: fields.bookingType === 'passenger' ? fields.seatPreference : null });
+    if (fields.bookingType === 'whole_car' && fields.direction !== 'gori-tbilisi') { setValidation('მთლიანი მანქანა ხელმისაწვდომია მხოლოდ გორი → თბილისი რეისისთვის.'); return; }
+    onSubmit({ ...fields, phone, callerPhone, goriAddress: fields.goriAddress.trim(), seats: fields.bookingType === 'passenger' ? fields.seats : 0, pickupStopId: fields.direction === 'tbilisi-gori' ? fields.pickupStopId : null, assignedVehicleKey: fields.bookingType === 'whole_car' ? fields.assignedVehicleKey || null : null, seatPreference: fields.bookingType === 'passenger' ? fields.seatPreference : null });
   }
   return <section className="website-booking-editor" data-website-booking-editor aria-labelledby={`website-edit-${booking.id}`}>
     <header><h3 id={`website-edit-${booking.id}`}><Edit3 size={22} />ჯავშნის რედაქტირება</h3><button type="button" className="website-button" disabled={locked} onClick={onClose} aria-label="რედაქტირების დახურვა"><ArrowLeft size={20} />უკან</button></header>
@@ -311,8 +314,9 @@ function WebsiteBookingEditor({ booking, config, locked, stale, onClose, onReloa
         {!scheduleLoading && !scheduleError && !times.length && <p className="website-form-hint">არჩეულ დღეს მომავალი მოქმედი დრო არ არის.</p>}
         <div className="website-two-fields"><label>ტელეფონის ნომერი<input type="tel" autoComplete="off" value={fields.phone} maxLength={30} disabled={locked} onChange={event => update('phone', event.target.value)} /></label><label>ზარის ნომერი<input type="tel" autoComplete="off" value={fields.callerPhone} maxLength={30} disabled={locked} placeholder="არასავალდებულო" onChange={event => update('callerPhone', event.target.value)} /></label></div>
         {fields.direction === 'tbilisi-gori' && <label>თბილისის გაჩერება<select value={fields.pickupStopId ?? ''} disabled={locked} onChange={event => update('pickupStopId', event.target.value ? Number(event.target.value) : null)}><option value="">აირჩიეთ გაჩერება</option>{allowedStops.map(stop => <option key={stop.id} value={stop.id}>{stop.name}{!stop.active ? ' · გამორთულია' : ''}</option>)}</select></label>}
-        <label>{fields.direction === 'gori-tbilisi' ? 'აყვანის მისამართი გორში' : 'ჩამოსვლის მისამართი გორში'}<textarea rows={2} maxLength={500} value={fields.goriAddress} disabled={locked} onChange={event => update('goriAddress', event.target.value)} /></label>
+        <label>{fields.direction === 'gori-tbilisi' ? 'აყვანის მისამართი გორში' : 'ჩამოსვლის მისამართი გორში'}<textarea aria-label={fields.direction === 'gori-tbilisi' ? 'აყვანის მისამართი გორში' : 'ჩამოსვლის მისამართი გორში'} rows={2} maxLength={500} value={fields.goriAddress} disabled={locked} onChange={event => update('goriAddress', event.target.value)} /></label>
         <BookingOptions value={fields} passenger={fields.bookingType === 'passenger'} disabled={locked} onChange={value => setFields(current => ({ ...current, ...value }))} typeControls={<BookingTypeFields inline deferredConfirmation value={fields} onChange={updateType} direction={fields.direction} date={fields.requestedDate} time={fields.requestedTime} bookingId={booking.id} disabled={locked} />} />
+        {fields.bookingType === 'whole_car' && !fields.assignedVehicleKey && <p className="website-form-hint">შეგიძლიათ მონაცემები შეინახოთ მძღოლის არჩევამდე. დასადასტურებლად მძღოლის არჩევა აუცილებელია.</p>}
         {fields.bookingType === 'passenger' && <fieldset className="website-fieldset" aria-label="ადგილების რაოდენობა"><legend>ადგილების რაოდენობა</legend><div className="website-seats">{Array.from({ length: 8 }, (_, index) => index + 1).map(count => <button type="button" className="website-button" key={count} aria-label={`${count} ადგილი`} aria-pressed={fields.seats === count} disabled={locked} onClick={() => update('seats', count)}>{count}</button>)}</div></fieldset>}
         <p className="website-form-hint">შენახვა განაცხადს არ ადასტურებს. დადასტურება ცალკე ღილაკით ხდება.</p>
         {validation && <p className="website-feedback error" role="alert">{validation}</p>}

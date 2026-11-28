@@ -36,6 +36,8 @@
 .website-booking-contact small { color: #6b8072; font-size: 13px; }
 .website-booking-actions { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; margin-top: 16px; }
 .website-booking-actions .website-button { min-height: 52px; }
+.website-wholecar-pending { display: flex; align-items: flex-start; gap: 9px; margin: 13px 0 0; padding: 11px 12px; border: 1px solid #e3ce99; border-radius: 8px; color: #725a24; background: #fff9e9; font-size: 15px; line-height: 1.6; }
+.website-wholecar-pending > svg { flex-shrink: 0; margin-top: 2px; }
 .website-reject-confirm { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 12px; border: 1px solid #e8bec1; border-radius: 8px; background: #fff6f6; }
 .website-reject-confirm > p { width: 100%; margin: 0 0 4px; font-size: 15px; }
 .website-bookings-feedback:empty { display: none; }

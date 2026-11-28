@@ -103,25 +103,40 @@ test('a public request remains unassigned until confirmation and repeated confir
   assert.equal(audit.count, 1);
 });
 
-test('both directions have 18 daily times including the two half-hour departures', async () => {
+test('public departures expose today and tomorrow morning while staff retain both complete direction schedules', async () => {
   for (const d of ['gori-tbilisi', 'tbilisi-gori']) {
-    const response = await f.request(`/public/slots?direction=${d}&date=2030-01-10`, 'GET', undefined, {}, false);
-    assert.equal(response.status, 200);
-    const slots = response.data.slots;
+    const schedule = await successful(f, `/admin/schedule?direction=${d}&date=2030-01-10`);
+    const slots = schedule.slots;
     assert.equal(slots.length, 18);
     assert.ok(slots.some((row: any) => row.time === '08:30'));
     assert.ok(slots.some((row: any) => row.time === '09:30'));
     assert.equal(slots[0].time, '06:00');
     assert.equal(slots.at(-1).time, '21:00');
   }
+  const today = await f.request('/public/slots?direction=gori-tbilisi&date=2030-01-01', 'GET', undefined, {}, false);
+  assert.equal(today.status, 200);
+  assert.equal(today.data.slots.length, 18);
+  const tomorrow = await f.request(`/public/slots?direction=gori-tbilisi&date=${DAY}`, 'GET', undefined, {}, false);
+  assert.equal(tomorrow.status, 200);
+  assert.equal(tomorrow.data.slots.length, 10);
+  assert.equal(tomorrow.data.slots.at(-1).time, '13:00');
+  const reverse = await f.request(`/public/slots?direction=tbilisi-gori&date=${DAY}`, 'GET', undefined, {}, false);
+  assert.equal(reverse.status, 400);
+  assert.equal(reverse.data.code, 'PUBLIC_DIRECTION_UNAVAILABLE');
+  const distant = await f.request('/public/slots?direction=gori-tbilisi&date=2030-01-10', 'GET', undefined, {}, false);
+  assert.equal(distant.status, 400);
+  assert.equal(distant.data.code, 'PUBLIC_DATE_UNAVAILABLE');
 });
 
 test('places are bounded per order while the number and seats of orders in a slot have no capacity limit', async () => {
-  for (const seats of [0, 5, 1.5, '2']) {
+  for (const seats of [0, 9, 1.5, '2']) {
     const invalid = await f.request('/bookings', 'POST', input({ seats }), {}, false);
     assert.equal(invalid.status, 400);
     assert.equal(invalid.data.code, 'VALIDATION');
   }
+  const publicEight = await f.request('/bookings', 'POST', input({ seats: 8 }), {}, false);
+  assert.equal(publicEight.status, 201);
+  assert.equal((await f.db.prepare('SELECT seats,status FROM bookings WHERE id=?').get(publicEight.data.id))?.seats, 8);
   for (let i = 0; i < 8; i++) {
     const created = await successful(f, '/admin/bookings', 'POST', input({ seats: 4, requestedTime: '11:00', phone: `5990000${String(i).padStart(2, '0')}` }));
     assert.equal(created.status, 'confirmed');
@@ -575,7 +590,7 @@ test('pickup stops and the Didube destination are configurable; inactive stops c
   const config = await successful(f, '/public/config');
   assert.equal(config.stops.some((row: any) => row.id === added.id), false);
   assert.equal((await successful(f, '/admin/stops')).stops.find((row: any) => row.id === added.id).active, false);
-  const invalid = await f.request('/bookings', 'POST', input({ direction: 'tbilisi-gori', pickupStopId: added.id }), {}, false);
+  const invalid = await f.request('/admin/bookings', 'POST', input({ direction: 'tbilisi-gori', pickupStopId: added.id }));
   assert.equal(invalid.status, 400);
   assert.equal(invalid.data.code, 'STOP_INACTIVE');
   const edited = await successful(f, `/admin/bookings/${original.id}`, 'PATCH', { seats: 3 });
@@ -609,7 +624,7 @@ test('historical confirmation retries and untouched restorations preserve their 
     assert.equal(past.data.code, 'DATE_OUT_OF_RANGE');
     const publicPast = await fresh.request('/bookings', 'POST', input({ requestedDate: '2029-12-31' }), {}, false);
     assert.equal(publicPast.status, 400);
-    assert.equal(publicPast.data.code, 'SLOT_PAST');
+    assert.equal(publicPast.data.code, 'PUBLIC_DATE_UNAVAILABLE');
     const created = await successful(fresh, '/admin/bookings', 'POST', input());
     const historicalEdit = await successful(fresh, '/admin/bookings', 'POST', input({ name: 'შესანარჩუნებელი სახელი' }));
     await successful(fresh, `/admin/bookings/${created.id}/delete`, 'POST', {});
@@ -630,7 +645,7 @@ test('historical confirmation retries and untouched restorations preserve their 
   } finally { await fresh.close(); }
 });
 
-test('operator orders accept eight seats and optional names while edits and trusted profiles preserve names when omitted', async () => {
+test('operator and public orders accept eight seats and optional names while trusted profiles preserve names when omitted', async () => {
   const fresh = await fixture();
   try {
     const existing = await successful(fresh, '/admin/bookings', 'POST', input({ name: 'არსებული სანდო სახელი', phone: '568694879' }));
@@ -650,10 +665,15 @@ test('operator orders accept eight seats and optional names while edits and trus
     }
     for (const fields of [{ name: undefined }, { name: '' }, { seats: 5 }, { seats: 8 }]) {
       const response = await fresh.request('/bookings', 'POST', input(fields), {}, false);
-      assert.equal(response.status, 400);
-      assert.equal(response.data.code, 'VALIDATION');
+      assert.equal(response.status, 201);
+      const stored = await fresh.db.prepare('SELECT name,seats,status FROM bookings WHERE id=?').get(response.data.id);
+      assert.equal(stored?.status, 'waiting');
+      assert.equal(stored?.seats, fields.seats ?? 2);
+      if (Object.hasOwn(fields, 'name')) assert.equal(stored?.name, '');
     }
-    const publicFour = await fresh.request('/bookings', 'POST', input({ seats: 4, requestedDate: '2030-01-20' }), {}, false);
+    const distantPublic = await fresh.request('/bookings', 'POST', input({ seats: 4, requestedDate: '2030-01-20' }), {}, false);
+    assert.equal(distantPublic.status, 400);
+    const publicFour = await fresh.request('/bookings', 'POST', input({ seats: 4 }), {}, false);
     assert.equal(publicFour.status, 201);
     const slot = (await successful(fresh, `/admin/schedule?direction=gori-tbilisi&date=${DAY}`)).slots.find((item: any) => item.time === '08:30');
     assert.equal(slot.bookingCount, 2);
@@ -725,8 +745,9 @@ test('every new operator assignment rejects elapsed times and distant dates with
     const future = await successful(fresh, '/admin/bookings', 'POST', input({ requestedDate: today, requestedTime: '09:00' }));
     assert.equal(future.assignedTime, '09:00');
     const tomorrowSlots = (await successful(fresh, `/public/slots?direction=gori-tbilisi&date=${DAY}`)).slots;
-    assert.equal(tomorrowSlots.length, 18);
+    assert.equal(tomorrowSlots.length, 10);
     assert.equal(tomorrowSlots[0].time, '06:00');
+    assert.equal(tomorrowSlots.at(-1).time, '13:00');
     const inactive = await fresh.request('/admin/bookings', 'POST', input({ requestedTime: '08:15' }));
     assert.equal(inactive.status, 409);
     assert.equal(inactive.data.code, 'SLOT_INACTIVE');
@@ -815,7 +836,10 @@ test('passenger pages isolate canonical identities and retain every booking stat
       phone: '599 66 22 11', direction: 'tbilisi-gori', pickupStopId: selected.id,
       goriAddress: 'ჩამოსვლის მისამართი გორში', requestedTime: '09:30', seats: 3,
     }));
-    const waiting = await successful(fresh, '/bookings', 'POST', input({ phone: number, goriAddress: 'დაუდასტურებელი სხვა სახლი', requestedDate: '2030-01-08', seats: 1 }));
+    const waiting = await successful(fresh, '/bookings', 'POST', input({ phone: number, goriAddress: 'დაუდასტურებელი სხვა სახლი', seats: 1 }));
+    // Preserve coverage for a public request accepted before the short public
+    // calendar was introduced, without bypassing today's intake restrictions.
+    await fresh.db.prepare('UPDATE bookings SET requested_date=? WHERE id=?').run('2030-01-08', waiting.id);
     await successful(fresh, '/admin/bookings', 'POST', input({ phone: '599662212' }));
     const foreign = await successful(fresh, '/admin/bookings', 'POST', input({ phone: `+1${number}`, goriAddress: 'სხვა ქვეყნის სახლი' }));
     await successful(fresh, `/admin/bookings/${original.id}/delete`, 'POST', {});
@@ -1830,11 +1854,11 @@ test('staff booking contacts and service notes persist, validate strictly and le
     const publicOrder = await fresh.request('/bookings', 'POST', input({ phone: '599111223', callerPhone: '568694879', luggage: true, dog: true, seatPreference: 'front' }), {}, false);
     assert.equal(publicOrder.status, 201);
     const stored = await fresh.db.prepare('SELECT phone,caller_phone,luggage,dog,seat_preference,seats FROM bookings WHERE id=?').get(publicOrder.data.id);
-    assert.deepEqual({ ...stored }, { phone: '599111223', caller_phone: null, luggage: 0, dog: 0, seat_preference: null, seats: 2 });
+    assert.deepEqual({ ...stored }, { phone: '599111223', caller_phone: null, luggage: 1, dog: 1, seat_preference: null, seats: 2 });
     const defaults = (await successful(fresh, '/admin/bookings')).bookings.find((order: any) => order.id === publicOrder.data.id);
     assert.equal(defaults.callerPhone, null);
-    assert.equal(defaults.luggage, false);
-    assert.equal(defaults.dog, false);
+    assert.equal(defaults.luggage, true);
+    assert.equal(defaults.dog, true);
     assert.equal(defaults.seatPreference, null);
     assert.equal((await successful(fresh, '/admin/bookings?search=568694879')).bookings.length, 0);
     await successful(fresh, `/admin/bookings/${created.id}`, 'PATCH', { callerPhone: '568694879' });

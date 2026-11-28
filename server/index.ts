@@ -15,6 +15,8 @@ import { DriverAccountError, setDriverPhone } from './driver-accounts.js';
 import { archiveManagedDriver, createManagedDriver, updateManagedDriver } from './driver-management.js';
 import { callBookingRelated, readActiveCallBookings, readPreferredBookingPhones } from './call-bookings.js';
 import { assignTravelGroup } from './travel-groups.js';
+import { PUBLIC_BOOKING_DIRECTION, publicBookingWindow, type PublicBookingWindow } from '../shared/public-booking.js';
+import { issuePublicBookingAccess, mountPublicBookingManagement } from './public-booking-management.js';
 
 const scrypt = promisify(scryptCallback);
 const DIRECTIONS: Direction[] = ['gori-tbilisi', 'tbilisi-gori'];
@@ -260,6 +262,13 @@ export async function createApp(options: Options = {}) {
     if (day < today || (!calendarException && day > lastDay.toISOString().slice(0, 10))) reject(400,
       calendarException ? 'აირჩიეთ დღევანდელი ან მომავალი თარიღი.' : 'აირჩიეთ დღეს ან ხვალ.', 'DATE_OUT_OF_RANGE');
   }
+  function publicTripWindow(d: Direction, day: string, slotTime?: string, window = publicBookingWindow(now())): PublicBookingWindow {
+    if (d !== PUBLIC_BOOKING_DIRECTION) reject(400, 'საიტზე ხელმისაწვდომია მხოლოდ გორი → თბილისი.', 'PUBLIC_DIRECTION_UNAVAILABLE');
+    if (day !== window.today && day !== window.tomorrow) reject(400, 'აირჩიეთ დღეს ან ხვალ.', 'PUBLIC_DATE_UNAVAILABLE');
+    if (day === window.tomorrow && slotTime !== undefined && slotTime > window.tomorrowMaxTime) reject(400,
+      'ხვალისთვის ჯავშანი მიიღება 13:00-ის ჩათვლით. მოგვიანო საათები გაიხსნება ხვალ, 00:00-ზე.', 'PUBLIC_TIME_UNAVAILABLE');
+    return window;
+  }
   async function activeSlot(d: Direction, day: string, slotTime: string, futureRequired = false) {
     if (!(await configuredTimes(d, day)).effective.includes(slotTime)) reject(409, 'არჩეული დრო გამორთულია. აირჩიეთ მოქმედი დრო.', 'SLOT_INACTIVE');
     if (futureRequired && !future(day, slotTime)) reject(400, 'აირჩიეთ მომავალი თარიღი და დრო.', 'SLOT_PAST');
@@ -311,7 +320,10 @@ export async function createApp(options: Options = {}) {
   }
   async function reassignWholeCar(row: Row, day: string, slotTime: string, suppliedKey: unknown, expectedRevision: unknown, employee?: User) {
     if (row.booking_type !== 'whole_car') return;
-    const key = suppliedKey === undefined ? row.assigned_vehicle_key : text(suppliedKey, 'დანიშნული მანქანა', 1, 100);
+    const selectedKey = suppliedKey === undefined ? row.assigned_vehicle_key : suppliedKey;
+    if (selectedKey === undefined || selectedKey === null || selectedKey === '') reject(400,
+      'დადასტურებამდე აირჩიეთ მძღოლი განაცხადის რედაქტირებაში.', 'VEHICLE_REQUIRED');
+    const key = text(selectedKey, 'დანიშნული მანქანა', 1, 100);
     const choice = await selectWholeCar(row.direction, day, slotTime, key, row.id, expectedRevision, true);
     await assignWholeCar(choice, employee);
     await db.prepare('UPDATE bookings SET assigned_vehicle_key=?,assigned_vehicle_name=?,seats=? WHERE id=?').run(key, choice.car.name, choice.car.capacity, row.id);
@@ -328,25 +340,34 @@ export async function createApp(options: Options = {}) {
   }
   async function inputBooking(body: Row, existing?: Row, employee = false) {
     const d = existing ? existing.direction as Direction : direction(body.direction);
-    const name = text(body.name === undefined ? existing?.name ?? (employee ? '' : undefined) : body.name, 'სახელი', employee ? 0 : 2, 100);
+    const name = text(body.name === undefined ? existing?.name ?? '' : body.name, 'სახელი', 0, 100);
     const number = phone(body.phone ?? existing?.phone);
-    const bookingType = employee ? body.bookingType ?? existing?.booking_type ?? 'passenger' : 'passenger';
+    const bookingType = employee ? body.bookingType ?? existing?.booking_type ?? 'passenger' : body.bookingType ?? 'passenger';
     if (!['passenger', 'parcel', 'whole_car'].includes(bookingType)) reject(400, 'აირჩიეთ ჯავშნის ტიპი.', 'VALIDATION');
-    let seats = bookingType === 'parcel' || bookingType === 'whole_car' ? 0 : seatCount(body.seats ?? existing?.seats, employee ? 8 : 4);
+    let seats = bookingType === 'parcel' || bookingType === 'whole_car' ? 0 : seatCount(body.seats ?? existing?.seats, 8);
     let assignedVehicleKey: string | null = null;
     let assignedVehicleName: string | null = null;
     let wholeCarChoice: Awaited<ReturnType<typeof selectWholeCar>> | undefined;
+    if (!employee && (body.assignedVehicleKey != null || body.assignedVehicleName != null || body.expectedVehicleRevision != null)) reject(400,
+      'კონკრეტულ მანქანას ოპერატორი შეარჩევს.', 'PUBLIC_VEHICLE_SELECTION_UNAVAILABLE');
     if (bookingType === 'whole_car') {
-      assignedVehicleKey = text(body.assignedVehicleKey ?? existing?.assigned_vehicle_key, 'დანიშნული მანქანა', 1, 100);
-      const day = existing?.assigned_date ?? existing?.requested_date ?? body.requestedDate;
-      const slotTime = existing?.assigned_time ?? existing?.requested_time ?? body.requestedTime;
-      const retainsCar = existing?.booking_type === 'whole_car' && existing.assigned_vehicle_key === assignedVehicleKey;
-      wholeCarChoice = await selectWholeCar(d, day, slotTime, assignedVehicleKey, existing?.id, body.expectedVehicleRevision, existing?.status !== 'waiting', !retainsCar);
-      seats = wholeCarChoice.car.capacity; assignedVehicleName = wholeCarChoice.car.name;
+      if (d !== DRIVER_DIRECTION) reject(400, 'ამ მიმართულებაზე მძღოლების სია არ არის.', 'VEHICLE_UNAVAILABLE');
+      const selectedKey = body.assignedVehicleKey === undefined ? existing?.assigned_vehicle_key : body.assignedVehicleKey;
+      const unassigned = selectedKey === undefined || selectedKey === null || selectedKey === '';
+      const mayWaitUnassigned = !employee || (existing?.source === 'public' && existing.status === 'waiting');
+      if (!unassigned || !mayWaitUnassigned) {
+        assignedVehicleKey = text(selectedKey, 'დანიშნული მანქანა', 1, 100);
+        const day = existing?.assigned_date ?? existing?.requested_date ?? body.requestedDate;
+        const slotTime = existing?.assigned_time ?? existing?.requested_time ?? body.requestedTime;
+        const retainsCar = existing?.booking_type === 'whole_car' && existing.assigned_vehicle_key === assignedVehicleKey;
+        wholeCarChoice = await selectWholeCar(d, day, slotTime, assignedVehicleKey, existing?.id, body.expectedVehicleRevision, existing?.status !== 'waiting', !retainsCar);
+        seats = wholeCarChoice.car.capacity; assignedVehicleName = wholeCarChoice.car.name;
+      }
     }
-    // Public requests cannot create phone associations or operator-only notes.
-    const luggage = employee ? bookingFlag(body.luggage, existing?.luggage) : false;
-    const dog = employee ? bookingFlag(body.dog, existing?.dog) : false;
+    // Public service requests are accepted, but cannot create phone associations
+    // or expose/choose the operator's concrete driver identities.
+    const luggage = bookingFlag(body.luggage, employee ? existing?.luggage : 0);
+    const dog = bookingFlag(body.dog, employee ? existing?.dog : 0);
     const preferredSeat = employee && bookingType === 'passenger' ? seatPreference(body.seatPreference, existing?.seat_preference) : null;
     const caller = employee ? body.callerPhone === undefined ? existing?.caller_phone ?? null
       : body.callerPhone === null || body.callerPhone === '' ? null : phone(body.callerPhone) : null;
@@ -369,9 +390,10 @@ export async function createApp(options: Options = {}) {
     return readPassengerProfile(db, number, now());
   }
   async function createBooking(body: Row, employee?: User, source: 'public' | 'employee' | 'android' = employee ? 'employee' : 'public', prepared?: Awaited<ReturnType<typeof inputBooking>>) {
-    const input = prepared ?? (await inputBooking(body, undefined, Boolean(employee)));
     const day = date(body.requestedDate, employee ? 'DATE_INVALID' : 'VALIDATION');
     const slotTime = time(body.requestedTime);
+    if (!employee) publicTripWindow(direction(body.direction), day, slotTime);
+    const input = prepared ?? (await inputBooking(body, undefined, Boolean(employee)));
     if (employee) staffDateWindow(day, source === 'android');
     (await activeSlot(input.direction, day, slotTime, true));
     if (input.wholeCarChoice) {
@@ -471,15 +493,25 @@ export async function createApp(options: Options = {}) {
     res.json({ ok: true });
   });
   app.get('/api/public/config', async (_req, res) => {
-    res.json({ stops: ((await db.prepare('SELECT * FROM stops WHERE active=1 ORDER BY id').all()) as Row[]).map(stop), ...(await settings()) });
+    res.json({ stops: ((await db.prepare('SELECT * FROM stops WHERE active=1 ORDER BY id').all()) as Row[]).map(stop), ...(await settings()), bookingWindow: publicBookingWindow(now()) });
   });
   app.get('/api/public/slots', async (req, res) => {
     const d = direction(req.query.direction);
     const day = date(req.query.date);
-    res.json({ slots: (await schedule(d, day)).slots.filter(slot => slot.active && future(day, slot.time)) });
+    const window = publicTripWindow(d, day);
+    const slots = (await schedule(d, day)).slots.filter(slot => slot.active && future(day, slot.time)
+      && (day !== window.tomorrow || slot.time <= window.tomorrowMaxTime));
+    res.json({ slots, bookingWindow: window });
   });
   app.post('/api/bookings', rateLimit('public-booking', 40, 15 * 60 * 1000), async (req, res) => {
-    (await idempotent(req, res, 'public-booking', async () => ({ id: (await createBooking(req.body)).id })));
+    await idempotent(req, res, 'public-booking', async () => {
+      const created = await createBooking(req.body);
+      const managementUrl = await issuePublicBookingAccess(db, created.id, now());
+      return { id: created.id, managementUrl };
+    });
+  });
+  mountPublicBookingManagement(app, { database: db, now, reject, rateLimit,
+    audit: (action, bookingId, details) => audit(action, undefined, bookingId, details),
   });
 
   async function authenticatedDevice(req: Request): Promise<Row> {
@@ -669,10 +701,11 @@ export async function createApp(options: Options = {}) {
       (SELECT COUNT(*) FROM call_inquiries WHERE deleted_at IS NULL AND booking_id IS NULL) AS calls,
       (SELECT COUNT(*) FROM bookings WHERE deleted_at IS NULL AND status='waiting') AS bookings,
       (SELECT COUNT(*) FROM bookings WHERE deleted_at IS NULL AND status='waiting' AND source='public') AS website,
-      (SELECT MAX(id) FROM bookings WHERE deleted_at IS NULL AND status='waiting' AND source='public') AS last_website_id`).get();
+      (SELECT MAX(id) FROM bookings WHERE deleted_at IS NULL AND status='waiting' AND source='public') AS last_website_id,
+      (SELECT MAX(id) FROM bookings WHERE source='public') AS last_created_website_id`).get();
     const calls = Number(row?.calls ?? 0);
     const bookings = Number(row?.bookings ?? 0);
-    res.json({ calls, bookings, total: calls + bookings, website: Number(row?.website ?? 0), lastWebsiteId: row?.last_website_id == null ? null : Number(row.last_website_id) });
+    res.json({ calls, bookings, total: calls + bookings, website: Number(row?.website ?? 0), lastWebsiteId: row?.last_website_id == null ? null : Number(row.last_website_id), lastCreatedWebsiteId: row?.last_created_website_id == null ? null : Number(row.last_created_website_id) });
   });
   app.get('/api/admin/calls', async (req, res) => {
     const scope = req.query.scope ?? 'incoming';

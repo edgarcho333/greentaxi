@@ -97,7 +97,9 @@ test('parcel persists zero seats without affecting passenger seats', async () =>
     assert.equal(converted.seats, 2); assert.equal(converted.assignedVehicleKey, null);
     assert.equal((await f.request('/admin/bookings', 'POST', input({ bookingType: 'invalid' }))).status, 400);
     const publicResult = await f.request('/bookings', 'POST', input({ bookingType: 'parcel', seats: 0 }), {}, false);
-    assert.equal(publicResult.status, 400);
+    assert.equal(publicResult.status, 201);
+    const waiting = (await successful(f, '/admin/bookings')).bookings.find((row: any) => row.id === publicResult.data.id);
+    assert.equal(waiting.bookingType, 'parcel'); assert.equal(waiting.seats, 0); assert.equal(waiting.status, 'waiting');
   });
 });
 

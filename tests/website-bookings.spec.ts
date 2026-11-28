@@ -1,6 +1,9 @@
 import { test as base, expect, type APIRequestContext, type Locator, type Page, type Response } from '@playwright/test';
 import { chmodSync, existsSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
 import { addDays, directions, today, type Booking, type Direction, type DriverSchedule, type PublicConfig, type Schedule, type TripCapacity } from '../src/api';
+import { createDatabase } from '../server/database';
 import { operatorSessionPath } from './helpers/operator-session';
 import { formatPhone } from '../shared/phone';
 
@@ -73,13 +76,30 @@ async function stored(id: number, deleted = false): Promise<Booking> {
 async function seed(direction: Direction = 'gori-tbilisi', time = '09:30'): Promise<Booking> {
   const phone = `59993${String(++sequence).padStart(4, '0')}`;
   const result = await api.post('/api/bookings', { headers: { 'Idempotency-Key': crypto.randomUUID() }, data: {
-    name: 'საიტის სატესტო მგზავრი', phone, seats: 2, direction,
-    goriAddress: `ვერხვების კოტეჯი, საიტის ტესტი ${sequence}`, requestedDate: travelDate(), requestedTime: time,
-    ...(direction === 'tbilisi-gori' ? { pickupStopId: config.stops.find(stop => stop.active)!.id } : {}),
+    name: 'საიტის სატესტო მგზავრი', phone, seats: 2, direction: 'gori-tbilisi',
+    goriAddress: `ვერხვების კოტეჯი, საიტის ტესტი ${sequence}`, requestedDate: travelDate(), requestedTime: '09:30',
   } });
   expect(result.status()).toBe(201);
   const { id } = await result.json() as { id: number };
   bookingIds.push(id);
+  if (direction !== 'gori-tbilisi' || time !== '09:30') {
+    // The inbox must still handle requests accepted before the public route and
+    // tomorrow-afternoon restrictions. Emulate those records only in its fixture.
+    const dbPath = test.info().config.metadata.fixtureDatabasePath;
+    operatorSessionPath(dbPath); // Validates that this is the isolated e2e database.
+    const directory = dirname(resolve(dbPath));
+    expect(basename(dbPath)).toBe('greentaxi.sqlite');
+    expect(dirname(directory)).toBe(resolve(tmpdir()));
+    expect(dbPath).toBe(join(directory, 'greentaxi.sqlite'));
+    const databaseUrl = process.env.E2E_DATABASE_URL ?? '';
+    if (!databaseUrl) expect(existsSync(dbPath)).toBeTruthy();
+    const database = await createDatabase({ dbPath, databaseUrl, production: false });
+    const stop = direction === 'tbilisi-gori' ? config.stops.find(item => item.active)! : null;
+    try {
+      expect((await database.prepare("UPDATE bookings SET direction=?,requested_time=?,pickup_stop_id=?,pickup_stop_name=? WHERE id=? AND source='public' AND status='waiting'")
+        .run(direction, time, stop?.id ?? null, stop?.name ?? null, id)).changes).toBe(1);
+    } finally { await database.close(); }
+  }
   return stored(id);
 }
 async function driverDay(): Promise<DriverSchedule> {

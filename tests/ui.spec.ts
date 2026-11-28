@@ -180,7 +180,7 @@ async function seedPassengerTrip(input: {
     phone: input.phone, name: input.name, seats: input.seats ?? 1,
     direction: input.pickupStopId ? 'tbilisi-gori' : 'gori-tbilisi',
     pickupStopId: input.pickupStopId ?? null, goriAddress: input.address,
-    requestedDate: futureDate(1), requestedTime: '21:00',
+    requestedDate: futureDate(1), requestedTime: input.waiting ? '13:00' : '21:00',
   } });
   expect(response.ok()).toBeTruthy();
   return await response.json() as Booking;
@@ -337,6 +337,18 @@ async function setHistoricalFixtureDate(id: number, day: string) {
   } finally { await database.close(); }
 }
 
+async function setLegacyWaitingFixtureDate(id: number, day: string) {
+  const dbPath = test.info().config.metadata.fixtureDatabasePath;
+  expect(typeof dbPath).toBe('string');
+  const directory = dirname(resolve(dbPath));
+  expect(dirname(directory)).toBe(resolve(tmpdir()));
+  expect(basename(directory)).toMatch(/^greentaxi-e2e-[^/]+$/);
+  expect(dbPath).toBe(join(directory, 'greentaxi.sqlite'));
+  const database = await createDatabase({ dbPath, databaseUrl: process.env.E2E_DATABASE_URL, production: false });
+  try { expect((await database.prepare("UPDATE bookings SET requested_date=? WHERE id=? AND source='public' AND status='waiting'").run(day, id)).changes).toBe(1); }
+  finally { await database.close(); }
+}
+
 async function seedPrintableDay(day: string, phonePrefix: string, namePrefix: string) {
   await clearScheduledFixtureDay(day);
   const expected: PrintableFixture[] = Array.from({ length: 20 }, (_, index) => {
@@ -373,60 +385,43 @@ async function seedPrintableDay(day: string, phonePrefix: string, namePrefix: st
   return { expected, excludedPhones };
 }
 
-async function expectPublicStep(page: Page, name: 'მგზავრობა' | 'მისამართი' | 'კონტაქტი') {
-  const current = page.getByRole('list', { name: 'დაჯავშნის ეტაპები', exact: true }).locator('[aria-current="step"]');
-  await expect(current).toHaveCount(1);
-  await expect(current).toContainText(name);
-}
-
 async function choosePublicSeats(page: Page, count: number) {
   const seats = page.getByRole('spinbutton', { name: 'ადგილების რაოდენობა', exact: true });
   const decrease = page.getByRole('button', { name: 'ადგილების რაოდენობის შემცირება', exact: true });
   const increase = page.getByRole('button', { name: 'ადგილების რაოდენობის გაზრდა', exact: true });
-  await expect(seats).toHaveValue('1');
-  await expect(decrease).toBeDisabled();
-  for (let value = 1; value < count; value++) await increase.click();
+  let current = Number(await seats.inputValue());
+  while (current < count) { await increase.click(); current++; }
+  while (current > count) { await decrease.click(); current--; }
   await expect(seats).toHaveValue(String(count));
-  if (count === 4) await expect(increase).toBeDisabled();
-}
-
-async function continuePublicBooking(page: Page, name: 'მისამართი' | 'კონტაქტი') {
-  await page.getByRole('button', { name: 'გაგრძელება', exact: true }).click();
-  await expectPublicStep(page, name);
+  if (count === 8) await expect(increase).toBeDisabled();
+  if (count === 1) await expect(decrease).toBeDisabled();
 }
 
 async function fillPublicForm(page: Page, input: {
-  direction: Direction; seats: number; name: string; date?: string; time?: string;
+  direction?: Direction; seats: number; name?: string; date?: string; time?: string;
 }) {
-  const day = input.date ?? futureDate();
+  const day = input.date ?? futureDate(1);
   const address = 'გორი, სატესტო ქუჩა 12';
   await page.goto('/');
-  await expectPublicStep(page, 'მგზავრობა');
-  await page.getByRole('button', { name: DIRECTION_LABELS[input.direction], exact: true }).click();
-  await page.getByLabel('მგზავრობის თარიღი', { exact: true }).fill(day);
-  await expect(page.getByRole('group', { name: 'მგზავრობის დრო', exact: true }).getByRole('button')).toHaveText(TIMES);
+  await expect(page.getByRole('heading', { name: 'დაჯავშნე მგზავრობა', exact: true })).toBeVisible();
+  await expect(page.locator('form')).toHaveCount(1);
+  await expect(page.getByRole('list', { name: 'დაჯავშნის ეტაპები', exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('სახელი და გვარი', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: DIRECTION_LABELS['tbilisi-gori'], exact: true })).toHaveCount(0);
+  await page.getByRole('group', { name: 'მგზავრობის დღე', exact: true }).getByRole('button', { name: day === futureDate(0) ? /^დღეს/ : /^ხვალ/ }).click();
+  const times = page.getByRole('group', { name: 'მგზავრობის დრო', exact: true });
+  await expect(times.getByRole('button', { name: input.time ?? '08:30', exact: true })).toBeVisible();
+  if (day === futureDate(1)) await expect(times.getByRole('button')).toHaveText(TIMES.filter(time => time <= '13:00'));
   await choosePublicSeats(page, input.seats);
-  await page.getByRole('button', { name: input.time ?? '08:30', exact: true }).click();
-  await continuePublicBooking(page, 'მისამართი');
-  if (input.direction === 'gori-tbilisi') {
-    await page.getByLabel('ჩასხდომის მისამართი გორში', { exact: true }).fill(address);
-    await expect(page.getByLabel('ჩასხდომის ადგილი თბილისში', { exact: true })).toHaveCount(0);
-    await expect(page.locator('.booking-fixed-location')).toContainText(publicConfig.didubeName);
-    await expect(page.locator('.booking-fixed-location')).toContainText(publicConfig.didubeAddress);
-  } else {
-    await page.getByLabel('ჩამოსვლის მისამართი გორში', { exact: true }).fill(address);
-    await page.getByLabel('ჩასხდომის ადგილი თბილისში', { exact: true }).selectOption(String(publicConfig.stops[0].id));
-    await expect(page.locator('.booking-fixed-location')).toHaveCount(0);
-  }
-  await continuePublicBooking(page, 'კონტაქტი');
-  await page.getByLabel('სახელი და გვარი', { exact: true }).fill(input.name);
+  await times.getByRole('button', { name: input.time ?? '08:30', exact: true }).click();
+  await page.getByLabel('აყვანის მისამართი გორში', { exact: true }).fill(address);
   await page.getByLabel('ტელეფონის ნომერი', { exact: true }).fill('+995555000123');
   return { day, address };
 }
 
 async function submitPublicForm(page: Page): Promise<number> {
   const pending = page.waitForResponse(response => response.url().endsWith('/api/bookings') && response.request().method() === 'POST');
-  await page.getByRole('button', { name: 'ჯავშნის გაგზავნა', exact: true }).click();
+  await page.getByRole('button', { name: /^(ჯავშნის გაგზავნა|გაგზავნის შემოწმება)$/ }).click();
   const response = await pending;
   expect(response.ok()).toBeTruthy();
   await expect(page.getByRole('heading', { name: 'თქვენი განაცხადი მიღებულია', exact: true })).toBeVisible();
@@ -434,93 +429,58 @@ async function submitPublicForm(page: Page): Promise<number> {
   return (await response.json() as { id: number }).id;
 }
 
-for (const direction of Object.keys(DIRECTION_LABELS) as Direction[]) {
-  for (const seats of [1, 2, 3, 4]) {
-    test(`guest booking: ${direction}, ${seats} seat(s) enters the queue with correct addresses`, async ({ page }) => {
-      const name = `სატესტო მგზავრი ${direction} ${seats}`;
-      const { day, address } = await fillPublicForm(page, { direction, seats, name });
-      if (direction === 'gori-tbilisi' && seats === 1) {
-        await page.screenshot({ path: '/tmp/greentaxi-public-desktop.png', fullPage: true });
-      }
-      const id = await submitPublicForm(page);
-      await expect(page.locator('.booking-success-summary')).toContainText(`${seats} ადგილი`);
-      const incoming = await adminApi.get('/api/admin/bookings?scope=incoming');
-      expect(incoming.ok()).toBeTruthy();
-      const saved = (await incoming.json() as { bookings: Booking[] }).bookings.find(booking => booking.id === id);
-      expect(saved).toMatchObject({
-        name, phone: '555000123', direction, seats, goriAddress: address, requestedDate: day,
-        requestedTime: '08:30', status: 'waiting', assignedDate: null, assignedTime: null,
-        pickupStopId: direction === 'tbilisi-gori' ? publicConfig.stops[0].id : null,
-        pickupStopName: direction === 'tbilisi-gori' ? publicConfig.stops[0].name : null,
-      });
-    });
-  }
+for (const seats of [1, 2, 3, 4, 5, 6, 7, 8]) {
+  test(`guest booking: gori-tbilisi, ${seats} seat(s) enters the queue with correct pickup`, async ({ page }) => {
+    const { day, address } = await fillPublicForm(page, { seats });
+    if (seats === 1) await page.screenshot({ path: '/tmp/greentaxi-public-desktop.png', fullPage: true });
+    const id = await submitPublicForm(page);
+    await expect(page.locator('.booking-success-summary')).toContainText(`${seats} ადგილი`);
+    const incoming = await adminApi.get('/api/admin/bookings?scope=incoming');
+    expect(incoming.ok()).toBeTruthy();
+    const saved = (await incoming.json() as { bookings: Booking[] }).bookings.find(booking => booking.id === id);
+    expect(saved).toMatchObject({ name: '', phone: '555000123', direction: 'gori-tbilisi', seats, goriAddress: address,
+      requestedDate: day, requestedTime: '08:30', status: 'waiting', assignedDate: null, assignedTime: null, pickupStopId: null, pickupStopName: null });
+  });
 }
 
-test('public booking validates each step and preserves every field when going back', async ({ page }) => {
-  const name = 'სატესტო ეტაპებით უკან დაბრუნებული მგზავრი';
-  const phone = '555074101';
-  const address = 'გორი, ეტაპების სატესტო მისამართი';
-  const day = futureDate(6);
+test('public booking validates one form and preserves contacts, seats and services through day and type changes', async ({ page }) => {
+  const phone = '555074101', address = 'გორი, ერთი ფორმის სატესტო მისამართი';
   const posts: string[] = [];
-  page.on('request', request => {
-    if (new URL(request.url()).pathname === '/api/bookings' && request.method() === 'POST') posts.push(request.url());
-  });
+  page.on('request', request => { if (new URL(request.url()).pathname === '/api/bookings' && request.method() === 'POST') posts.push(request.url()); });
   await page.goto('/');
-  await expectPublicStep(page, 'მგზავრობა');
-  await page.getByRole('button', { name: DIRECTION_LABELS['tbilisi-gori'], exact: true }).click();
-  await page.getByLabel('მგზავრობის თარიღი', { exact: true }).fill(day);
-  await expect(page.getByRole('group', { name: 'მგზავრობის დრო', exact: true }).getByRole('button')).toHaveText(TIMES);
-  await choosePublicSeats(page, 4);
-  await page.getByRole('button', { name: 'ადგილების რაოდენობის შემცირება', exact: true }).click();
-  await expect(page.getByRole('spinbutton', { name: 'ადგილების რაოდენობა', exact: true })).toHaveValue('3');
-  await page.getByRole('button', { name: 'გაგრძელება', exact: true }).click();
-  await expectPublicStep(page, 'მგზავრობა');
+  await page.getByRole('group', { name: 'მგზავრობის დღე', exact: true }).getByRole('button', { name: /^ხვალ/ }).click();
+  await expect(page.getByRole('group', { name: 'მგზავრობის დრო', exact: true }).getByRole('button', { name: '13:00', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'ჯავშნის გაგზავნა', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
-  expect(posts, 'Journey validation must not create an order').toHaveLength(0);
-  await page.getByRole('button', { name: '09:30', exact: true }).click();
-  await continuePublicBooking(page, 'მისამართი');
-  await page.getByRole('button', { name: 'გაგრძელება', exact: true }).click();
-  await expectPublicStep(page, 'მისამართი');
-  await expect(page.getByLabel('ჩამოსვლის მისამართი გორში', { exact: true })).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByLabel('ჩასხდომის ადგილი თბილისში', { exact: true })).toHaveAttribute('aria-invalid', 'true');
-  expect(posts, 'Address validation must not create an order').toHaveLength(0);
-  await page.getByLabel('ჩამოსვლის მისამართი გორში', { exact: true }).fill(address);
-  await page.getByLabel('ჩასხდომის ადგილი თბილისში', { exact: true }).selectOption(String(publicConfig.stops[0].id));
-  await continuePublicBooking(page, 'კონტაქტი');
-  await page.getByLabel('სახელი და გვარი', { exact: true }).fill(name);
+  await expect(page.getByLabel('აყვანის მისამართი გორში', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('ტელეფონის ნომერი', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  expect(posts).toHaveLength(0);
+  await page.getByLabel('აყვანის მისამართი გორში', { exact: true }).fill(address);
   await page.getByLabel('ტელეფონის ნომერი', { exact: true }).fill(`+995${phone}`);
   await page.getByLabel('ტელეფონის ნომერი', { exact: true }).blur();
-  await page.getByRole('button', { name: 'უკან', exact: true }).click();
-  await expectPublicStep(page, 'მისამართი');
-  await expect(page.getByLabel('ჩამოსვლის მისამართი გორში', { exact: true })).toHaveValue(address);
-  await expect(page.getByLabel('ჩასხდომის ადგილი თბილისში', { exact: true })).toHaveValue(String(publicConfig.stops[0].id));
-  await page.getByRole('button', { name: 'უკან', exact: true }).click();
-  await expectPublicStep(page, 'მგზავრობა');
-  await expect(page.getByRole('button', { name: DIRECTION_LABELS['tbilisi-gori'], exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('მგზავრობის თარიღი', { exact: true })).toHaveValue(day);
-  await expect(page.getByRole('spinbutton', { name: 'ადგილების რაოდენობა', exact: true })).toHaveValue('3');
-  await expect(page.getByRole('button', { name: '09:30', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await continuePublicBooking(page, 'მისამართი');
-  await continuePublicBooking(page, 'კონტაქტი');
-  await expect(page.getByLabel('სახელი და გვარი', { exact: true })).toHaveValue(name);
+  await choosePublicSeats(page, 8);
+  const services = page.getByRole('group', { name: 'დამატებითი სერვისები', exact: true });
+  for (const service of ['ბარგი', 'ძაღლი']) await services.getByRole('button', { name: service, exact: true }).click();
+  await services.getByRole('button', { name: 'გზავნილი', exact: true }).click();
+  await expect(page.getByRole('spinbutton', { name: 'ადგილების რაოდენობა', exact: true })).toHaveCount(0);
+  await services.getByRole('button', { name: 'მთლიანი მანქანა', exact: true }).click();
+  await expect(services.getByRole('button', { name: 'გზავნილი', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await services.getByRole('button', { name: 'მთლიანი მანქანა', exact: true }).click();
+  await expect(page.getByRole('spinbutton', { name: 'ადგილების რაოდენობა', exact: true })).toHaveValue('8');
+  await page.getByRole('group', { name: 'მგზავრობის დღე', exact: true }).getByRole('button', { name: /^დღეს/ }).click();
+  await page.getByRole('group', { name: 'მგზავრობის დღე', exact: true }).getByRole('button', { name: /^ხვალ/ }).click();
   await expect(page.getByLabel('ტელეფონის ნომერი', { exact: true })).toHaveValue('555 07 41 01');
+  await expect(page.getByLabel('აყვანის მისამართი გორში', { exact: true })).toHaveValue(address);
+  for (const service of ['ბარგი', 'ძაღლი']) await expect(services.getByRole('button', { name: service, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('group', { name: 'მგზავრობის დრო', exact: true }).getByRole('button', { name: '09:30', exact: true }).click();
   await page.getByLabel('ტელეფონის ნომერი', { exact: true }).fill('123');
   await page.getByRole('button', { name: 'ჯავშნის გაგზავნა', exact: true }).click();
-  await expectPublicStep(page, 'კონტაქტი');
-  await expect(page.getByLabel('ტელეფონის ნომერი', { exact: true })).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByRole('alert')).toBeVisible();
-  expect(posts, 'Invalid contact information must not create an order').toHaveLength(0);
+  expect(posts).toHaveLength(0);
   await page.getByLabel('ტელეფონის ნომერი', { exact: true }).fill(phone);
   const id = await submitPublicForm(page);
   expect(posts).toHaveLength(1);
-  const incoming = await adminApi.get('/api/admin/bookings?scope=incoming');
-  expect(incoming.ok()).toBeTruthy();
-  expect((await incoming.json() as { bookings: Booking[] }).bookings.find(booking => booking.id === id)).toMatchObject({
-    name, phone, direction: 'tbilisi-gori', seats: 3, goriAddress: address,
-    requestedDate: day, requestedTime: '09:30', pickupStopId: publicConfig.stops[0].id,
-    status: 'waiting', assignedDate: null, assignedTime: null,
-  });
+  const stored = (await (await adminApi.get('/api/admin/bookings?scope=incoming')).json() as { bookings: Booking[] }).bookings.find(value => value.id === id);
+  expect(stored).toMatchObject({ name: '', phone, seats: 8, bookingType: 'passenger', luggage: true, dog: true, requestedDate: futureDate(1), requestedTime: '09:30', goriAddress: address, status: 'waiting' });
 });
 
 test('public booking prevents concurrent submits and retries a lost response with the same idempotency key', async ({ page }) => {
@@ -531,7 +491,8 @@ test('public booking prevents concurrent submits and retries a lost response wit
       posts.push({ key: request.headers()['idempotency-key'], payload: request.postDataJSON() });
     }
   });
-  await fillPublicForm(page, { direction: 'gori-tbilisi', seats: 2, name, date: futureDate(7) });
+  await fillPublicForm(page, { seats: 2 });
+  await page.getByLabel('ტელეფონის ნომერი', { exact: true }).fill('555074102');
   const errorMessage = 'სატესტო პასუხი დაიკარგა — სცადეთ ხელახლა';
   await page.evaluate(message => {
     const originalFetch = window.fetch;
@@ -565,19 +526,18 @@ test('public booking prevents concurrent submits and retries a lost response wit
   expect(posts, 'Two simultaneous submit events must cause only one in-flight POST').toHaveLength(1);
   expect(posts[0].key).toMatch(/^[A-Za-z0-9._:-]{8,128}$/);
   await page.evaluate(() => (window as Window & { __releasePublicBookingResponse?: () => void }).__releasePublicBookingResponse?.());
-  await expect(page.getByRole('alert')).toContainText(errorMessage);
-  await expectPublicStep(page, 'კონტაქტი');
-  await expect(page.getByLabel('სახელი და გვარი', { exact: true })).toHaveValue(name);
-  await expect(page.getByRole('button', { name: 'ჯავშნის გაგზავნა', exact: true })).toBeEnabled();
+  await expect(page.getByRole('alert')).toContainText('იგივე განაცხადის');
+  await expect(page.getByLabel('ტელეფონის ნომერი', { exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'გაგზავნის შემოწმება', exact: true })).toBeEnabled();
   const retriedId = await submitPublicForm(page);
   expect(retriedId).toBe(firstId);
   expect(posts).toHaveLength(2);
   expect(posts[1].key).toBe(posts[0].key);
   expect(posts[1].payload).toEqual(posts[0].payload);
-  const incoming = await adminApi.get(`/api/admin/bookings?${new URLSearchParams({ scope: 'incoming', search: name })}`);
+  const incoming = await adminApi.get(`/api/admin/bookings?${new URLSearchParams({ scope: 'incoming', search: '555074102' })}`);
   expect(incoming.ok()).toBeTruthy();
   expect((await incoming.json() as { bookings: Booking[] }).bookings).toEqual([
-    expect.objectContaining({ id: firstId, name, status: 'waiting', seats: 2, phone: '555000123' }),
+    expect.objectContaining({ id: firstId, name: '', status: 'waiting', seats: 2, phone: '555074102' }),
   ]);
 });
 
@@ -650,8 +610,9 @@ test('production first-user session metadata requires an activation code before 
 test('operator confirms an incoming guest booking, deletes it and restores its data', async ({ page }) => {
   const name = 'სატესტო სრული ციკლი';
   const day = futureDate(1);
-  await fillPublicForm(page, { direction: 'gori-tbilisi', seats: 3, name, date: day, time: '09:30' });
-  const id = await submitPublicForm(page);
+  const created = await adminApi.post('/api/bookings', { data: { name, phone: '555000303', seats: 3, direction: 'gori-tbilisi', requestedDate: day, requestedTime: '09:30', goriAddress: 'გორი, სატესტო ქუჩა 12' } });
+  expect(created.ok()).toBeTruthy();
+  const id = (await created.json() as { id: number }).id;
   await login(page);
   await page.locator('[data-website-bookings-trigger]').first().click();
   const inbox = page.locator('[data-website-bookings-dialog]');
@@ -925,7 +886,7 @@ test('answered Android SIM inquiry is deduplicated, restored and converted into 
   };
   const headers = { Authorization: `Bearer ${token}` };
   const ignored = await adminApi.post('/api/integrations/android/calls', {
-    headers, data: { ...event, eventId: 'browser-missed-sim-001', kind: 'missed', durationSeconds: 0 },
+    headers, data: { ...event, eventId: 'browser-outgoing-sim-001', kind: 'outgoing', durationSeconds: 0 },
   });
   expect(ignored.ok()).toBeTruthy();
   expect(await ignored.json()).toEqual({ ignored: true });
@@ -1082,10 +1043,11 @@ test('restore waiting request succeeds when every slot on its requested day is d
   const day = futureDate(6);
   const created = await adminApi.post('/api/bookings', { data: {
     name, phone: '+995555000601', seats: 4, direction: 'gori-tbilisi',
-    requestedDate: day, requestedTime: '09:30', goriAddress: 'გორი, სატესტო ქუჩა 72',
+    requestedDate: futureDate(1), requestedTime: '09:30', goriAddress: 'გორი, სატესტო ქუჩა 72',
   } });
   expect(created.ok()).toBeTruthy();
   const { id } = await created.json() as { id: number };
+  await setLegacyWaitingFixtureDate(id, day);
   expect((await adminApi.post(`/api/admin/bookings/${id}/delete`, { data: {} })).ok()).toBeTruthy();
   expect((await adminApi.put('/api/admin/schedule/date', {
     data: { direction: 'gori-tbilisi', date: day, times: [] },
@@ -1124,36 +1086,22 @@ test('restore waiting request succeeds when every slot on its requested day is d
   await expect(page.locator('[data-website-booking-editor]')).toHaveCount(0);
 });
 
-test('public booking stays within a mobile viewport in both directions', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await page.getByLabel('მგზავრობის თარიღი', { exact: true }).fill(futureDate());
-  await expect(page.getByRole('group', { name: 'მგზავრობის დრო', exact: true }).getByRole('button')).toHaveCount(18);
-  async function expectMobileWidth() {
-    const dimensions = await page.evaluate(() => ({ viewport: window.innerWidth, html: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
-    expect(dimensions.html).toBeLessThanOrEqual(dimensions.viewport);
-    expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport);
+test('the single public form fits narrow mobile screens with every requested service', async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await page.getByRole('group', { name: 'მგზავრობის დღე', exact: true }).getByRole('button', { name: /^ხვალ/ }).click();
+    await expect(page.getByRole('group', { name: 'მგზავრობის დრო', exact: true }).getByRole('button', { name: '13:00', exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'მგზავრობის დრო', exact: true }).getByRole('button', { name: '14:00', exact: true })).toHaveCount(0);
+    await expect(page.locator('form')).toHaveCount(1);
+    const services = page.getByRole('group', { name: 'დამატებითი სერვისები', exact: true });
+    for (const service of ['ბარგი', 'ძაღლი', 'გზავნილი', 'მთლიანი მანქანა']) await expect(services.getByRole('button', { name: service, exact: true })).toBeVisible();
+    await services.getByRole('button', { name: 'მთლიანი მანქანა', exact: true }).click();
+    await expect(page.getByRole('spinbutton', { name: 'ადგილების რაოდენობა', exact: true })).toHaveCount(0);
+    const dimensions = await page.evaluate(() => ({ viewport: innerWidth, html: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+    expect(dimensions.html).toBeLessThanOrEqual(dimensions.viewport); expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport);
+    await page.screenshot({ path: `/tmp/greentaxi-public-mobile-${width}.png`, fullPage: true });
   }
-  for (const direction of Object.keys(DIRECTION_LABELS) as Direction[]) {
-    await page.getByRole('button', { name: DIRECTION_LABELS[direction], exact: true }).click();
-    await expect(page.getByRole('group', { name: 'მგზავრობის დრო', exact: true }).getByRole('button')).toHaveCount(18);
-    await expectPublicStep(page, 'მგზავრობა');
-    await expectMobileWidth();
-    await page.getByRole('button', { name: '08:30', exact: true }).click();
-    await continuePublicBooking(page, 'მისამართი');
-    await expectMobileWidth();
-    await page.getByLabel(direction === 'gori-tbilisi' ? 'ჩასხდომის მისამართი გორში' : 'ჩამოსვლის მისამართი გორში', { exact: true }).fill('გორი, მობილური სატესტო მისამართი');
-    if (direction === 'tbilisi-gori') await page.getByLabel('ჩასხდომის ადგილი თბილისში', { exact: true }).selectOption(String(publicConfig.stops[0].id));
-    await continuePublicBooking(page, 'კონტაქტი');
-    await expectMobileWidth();
-    await expect(page.getByRole('button', { name: 'ჯავშნის გაგზავნა', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'უკან', exact: true }).click();
-    await expectPublicStep(page, 'მისამართი');
-    await page.getByRole('button', { name: 'უკან', exact: true }).click();
-  }
-  await page.getByRole('button', { name: DIRECTION_LABELS['gori-tbilisi'], exact: true }).click();
-  await expect(page.getByRole('group', { name: 'მგზავრობის დრო', exact: true }).getByRole('button')).toHaveCount(18);
-  await page.screenshot({ path: '/tmp/greentaxi-public-mobile.png', fullPage: true });
 });
 
 test('passenger profile autofill accepts Georgian phone formats and keeps fresh trip fields', async ({ page }) => {
@@ -1167,7 +1115,7 @@ test('passenger profile autofill accepts Georgian phone formats and keeps fresh 
   const publicRequest = await adminApi.post('/api/bookings', { data: {
     phone: '555010101', name: 'სატესტო დაუდასტურებელი სახელი', seats: 2,
     direction: 'gori-tbilisi', goriAddress: 'გორი, სხვა დაუდასტურებელი მისამართი',
-    requestedDate: futureDate(), requestedTime: '08:30',
+    requestedDate: futureDate(1), requestedTime: '08:30',
   } });
   expect(publicRequest.ok()).toBeTruthy();
   await openAuthenticatedAdmin(page);
@@ -1610,53 +1558,27 @@ test('passenger profile autofill leaves an inactive remembered stop unselected u
 });
 
 test('public phone entry never looks up or fills trusted passenger details and cannot replace their profile', async ({ page }) => {
-  const phone = '555010505';
-  const profileName = 'სატესტო დაცული პროფილის სახელი';
-  const profileAddress = 'გორი, დაცული პროფილის მისამართი 505';
+  const phone = '555010505', profileName = 'სატესტო დაცული პროფილის სახელი', profileAddress = 'გორი, დაცული პროფილის მისამართი 505';
   const profileStop = publicConfig.stops[1];
   await seedConfirmedProfile({ phone, name: profileName, address: profileAddress, pickupStopId: profileStop.id });
   const profileRequests: string[] = [];
-  page.on('request', request => {
-    if (new URL(request.url()).pathname.includes('/passengers/profile')) profileRequests.push(request.url());
-  });
+  page.on('request', request => { if (new URL(request.url()).pathname.includes('/passengers/profile')) profileRequests.push(request.url()); });
   await page.clock.install();
-  await page.goto('/');
-  await page.getByRole('button', { name: DIRECTION_LABELS['tbilisi-gori'], exact: true }).click();
-  await page.getByLabel('მგზავრობის თარიღი', { exact: true }).fill(futureDate());
-  await expect(page.getByRole('group', { name: 'მგზავრობის დრო', exact: true }).getByRole('button')).toHaveCount(18);
-  await page.getByRole('button', { name: '08:30', exact: true }).click();
-  await continuePublicBooking(page, 'მისამართი');
-  await expect(page.getByLabel('ჩამოსვლის მისამართი გორში', { exact: true })).toHaveValue('');
-  await expect(page.getByLabel('ჩასხდომის ადგილი თბილისში', { exact: true })).toHaveValue('');
-  const manualName = 'სატესტო საჯარო განაცხადის სახელი';
+  await fillPublicForm(page, { seats: 1 });
   const manualAddress = 'გორი, საჯარო განაცხადის მისამართი 506';
-  await page.getByLabel('ჩამოსვლის მისამართი გორში', { exact: true }).fill(manualAddress);
-  await page.getByLabel('ჩასხდომის ადგილი თბილისში', { exact: true }).selectOption(String(publicConfig.stops[0].id));
-  await continuePublicBooking(page, 'კონტაქტი');
+  await page.getByLabel('აყვანის მისამართი გორში', { exact: true }).fill(manualAddress);
   await page.getByLabel('ტელეფონის ნომერი', { exact: true }).fill(`+995 ${phone}`);
   await page.getByLabel('ტელეფონის ნომერი', { exact: true }).blur();
-  // Run past the admin lookup debounce to catch accidental reuse on the public form.
   await page.clock.runFor(1_000);
   await expect(page.getByLabel('ტელეფონის ნომერი', { exact: true })).toHaveValue('555 01 05 05');
-  await expect(page.getByLabel('სახელი და გვარი', { exact: true })).toHaveValue('');
-  expect(profileRequests, 'The public form must not request a protected passenger profile').toEqual([]);
-  await page.getByRole('button', { name: 'უკან', exact: true }).click();
-  await expectPublicStep(page, 'მისამართი');
-  await expect(page.getByLabel('ჩამოსვლის მისამართი გორში', { exact: true })).toHaveValue(manualAddress);
-  await expect(page.getByLabel('ჩასხდომის ადგილი თბილისში', { exact: true })).toHaveValue(String(publicConfig.stops[0].id));
-  await continuePublicBooking(page, 'კონტაქტი');
-  await expect(page.getByLabel('სახელი და გვარი', { exact: true })).toHaveValue('');
-  await expect(page.getByLabel('ტელეფონის ნომერი', { exact: true })).toHaveValue('555 01 05 05');
-  await page.getByLabel('სახელი და გვარი', { exact: true }).fill(manualName);
+  await expect(page.getByLabel('აყვანის მისამართი გორში', { exact: true })).toHaveValue(manualAddress);
+  await expect(page.getByLabel('სახელი და გვარი', { exact: true })).toHaveCount(0);
+  expect(profileRequests).toEqual([]);
   const id = await submitPublicForm(page);
   const incoming = await adminApi.get('/api/admin/bookings?scope=incoming');
-  expect(incoming.ok()).toBeTruthy();
-  expect((await incoming.json() as { bookings: Booking[] }).bookings.find(booking => booking.id === id))
-    .toMatchObject({ phone, name: manualName, goriAddress: manualAddress, status: 'waiting' });
+  expect((await incoming.json() as { bookings: Booking[] }).bookings.find(value => value.id === id)).toMatchObject({ phone, name: '', goriAddress: manualAddress, status: 'waiting' });
   const trusted = await adminApi.get(`/api/admin/passengers/profile?phone=${phone}`);
-  expect(trusted.ok()).toBeTruthy();
-  expect((await trusted.json() as { profile: PassengerProfile | null }).profile)
-    .toMatchObject({ phone, name: profileName, goriAddress: profileAddress, pickupStopId: profileStop.id });
+  expect((await trusted.json() as { profile: PassengerProfile | null }).profile).toMatchObject({ phone, name: profileName, goriAddress: profileAddress, pickupStopId: profileStop.id });
   expect(profileRequests).toEqual([]);
 });
 

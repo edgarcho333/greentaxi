@@ -85,14 +85,21 @@ async function incoming(phone: string, phase: 'answered' | 'completed' = 'answer
   return { id: result.id, event };
 }
 async function seed(phone: string, extra: Record<string, unknown> = {}, waiting = false): Promise<Booking> {
-  const response = await adminApi.post(waiting ? '/api/bookings' : '/api/admin/bookings', { data: {
+  const payload = {
     name: waiting ? 'სატესტო დასადასტურებელი მგზავრი' : '', phone, seats: 1,
     direction: 'gori-tbilisi', goriAddress: `გორი, სატესტო მისამართი ${phone}`,
     requestedDate: day(), requestedTime: '21:00', ...extra,
+  };
+  const response = await adminApi.post(waiting ? '/api/bookings' : '/api/admin/bookings', { data: {
+    ...payload,
+    ...(waiting ? { direction: 'gori-tbilisi', requestedDate: day(), requestedTime: '09:30' } : {}),
   } });
   expect(response.ok()).toBeTruthy();
   const booking = await response.json() as Booking;
   bookingIds.push(booking.id);
+  // Legacy waiting afternoon requests must remain visible to staff, although
+  // public customers can now request tomorrow only through 13:00.
+  if (waiting) await fixtureDate(booking.id, String(payload.requestedDate), String(payload.requestedTime));
   return booking;
 }
 async function fixtureDate(id: number, date: string, time = '06:00') {
@@ -332,14 +339,17 @@ test('manual notes survive editing, deletion and restoration and appear in passe
   await print.getByRole('button', { name: 'ბეჭდვა / PDF', exact: true }).click();
   await expect.poll(async () => page.evaluate(() => (window as PrintedWindow).__callerNotesPrinted?.length || 0)).toBe(1);
   const printed = await page.evaluate(() => (window as PrintedWindow).__callerNotesPrinted![0]);
-  expect(printed.headings).toBe(7);
+  expect(printed.headings).toBe(5);
   const printedRow = printed.rows.find(cells => cells.join(' ').includes(display(contact)))!;
-  expect(printedRow).toHaveLength(7);
-  expect(printedRow[3]).toContain(display(caller));
-  expect(printedRow[5]).toBe('4');
-  expect(printedRow[6]).toContain('ბარგი');
-  expect(printedRow[6]).toContain('ადგილი: უკან');
-  expect(printedRow[6]).not.toContain('ძაღლი');
+  expect(printedRow).toHaveLength(5);
+  expect(printedRow[0]).toContain('გორი, სერვისების სატესტო მისამართი 401');
+  expect(printedRow[0]).toContain('ბარგი');
+  expect(printedRow[0]).toContain('ადგილი: უკან');
+  expect(printedRow[0]).not.toContain('ძაღლი');
+  expect(printedRow[1]).toBe('4');
+  expect(printedRow[2]).toContain(display(caller));
+  expect(printedRow[3]).toBe('09:30');
+  expect(Number(printedRow[4])).toBeGreaterThan(0);
 });
 
 test('a late contact lookup cannot replace a newer contact, address, preferred time or manually selected notes', async ({ page }) => {
