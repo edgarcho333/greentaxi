@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import pg from 'pg';
+import { callDisplayStatus } from '../shared/call-liveness.js';
+import type { CallInquiry } from '../src/api.js';
 import { createApp } from '../server/index.js';
 import { createDatabase, postgresPoolOptions, type Database } from '../server/database.js';
 
@@ -178,13 +180,13 @@ test('paged calls fetch and enrich only visible contacts, with deterministic ord
 
 test('answered conversations stay before newer calls and pagination until completion, without treating waiting rings as answered', async () => {
   await isolated(async f => {
-    const original = { eventId: 'priority-original', kind: 'incoming', phase: 'ringing', phone: '555930001', occurredAt: '2029-12-31T08:00:00.000Z', durationSeconds: 0 };
+    const original = { eventId: 'priority-original', kind: 'incoming', phase: 'ringing', phone: '555930001', occurredAt: '2029-12-31T23:05:00.000Z', durationSeconds: 0 };
     const started = await f.sendEvent(original);
     assert.equal(started.status, 201);
     const originalId = started.data.id;
     const recent: number[] = [];
     for (let index = 0; index < 18; index++) recent.push(await f.inquiry(`555931${String(index).padStart(3, '0')}`, {
-      occurredAt: `2029-12-31T09:${String(index).padStart(2, '0')}:00.000Z`,
+      occurredAt: `2029-12-31T23:${String(index + 20).padStart(2, '0')}:00.000Z`,
     }));
     const waiting = await f.request('/admin/calls?page=1&pageSize=15');
     assert.equal(waiting.status, 200);
@@ -192,14 +194,14 @@ test('answered conversations stay before newer calls and pagination until comple
     const answered = await f.sendEvent({ ...original, phase: 'answered' });
     assert.equal(answered.status, 200);
     assert.equal(answered.data.id, originalId);
-    const second = { ...original, eventId: 'priority-second-answer', phase: 'answered', phone: '555930002', occurredAt: '2029-12-31T08:30:00.000Z' };
+    const second = { ...original, eventId: 'priority-second-answer', phase: 'answered', phone: '555930002', occurredAt: '2029-12-31T23:10:00.000Z' };
     const otherAnswer = await f.sendEvent(second);
     assert.equal(otherAnswer.status, 201);
     const later = [];
     for (const [kind, phase, phone, stamp] of [
-      ['incoming', 'ringing', '555930003', '10:00'],
-      ['missed', 'completed', '555930004', '10:01'],
-      ['rejected', 'completed', '555930005', '10:02'],
+      ['incoming', 'ringing', '555930003', '23:40'],
+      ['missed', 'completed', '555930004', '23:41'],
+      ['rejected', 'completed', '555930005', '23:42'],
     ]) {
       const event = await f.sendEvent({ eventId: `priority-later-${kind}`, kind, phase, phone, occurredAt: `2029-12-31T${stamp}:00.000Z`, durationSeconds: 0 });
       assert.equal(event.status, 201); later.push(event.data.id);
@@ -211,7 +213,7 @@ test('answered conversations stay before newer calls and pagination until comple
     assert.deepEqual(all.data.calls.slice(0, 2).map((call: any) => call.callStatus), ['answered', 'answered']);
     const first = await f.request('/admin/calls?page=1&pageSize=15');
     assert.deepEqual({ total: first.data.total, page: first.data.page }, { total: expected.length, page: 1 });
-    assert.equal(first.data.activeSince, '2029-12-31T00:00:00.000Z');
+    assert.equal(first.data.activeSince, '2029-12-31T23:00:00.000Z');
     assert.deepEqual(first.data.calls.map((call: any) => call.id), expected.slice(0, 15));
     const next = await f.request('/admin/calls?page=2&pageSize=15');
     assert.deepEqual(next.data.calls.map((call: any) => call.id), expected.slice(15));
@@ -231,18 +233,18 @@ test('answered conversations stay before newer calls and pagination until comple
 
 test('priority preserves legacy answered calls, deterministic ties and search while converted/deleted history stays chronological', async () => {
   await isolated(async f => {
-    const legacy = await f.inquiry('555940001', { occurredAt: '2029-12-31T08:00:00.000Z' });
-    const ringing = await f.inquiry('555940002', { occurredAt: '2029-12-31T10:00:00.000Z' });
-    const completed = await f.inquiry('555940003', { occurredAt: '2029-12-31T11:00:00.000Z' });
-    const legacyTie = await f.inquiry('555940004', { occurredAt: '2029-12-31T08:00:00.000Z' });
+    const legacy = await f.inquiry('555940001', { occurredAt: '2029-12-31T23:05:00.000Z' });
+    const ringing = await f.inquiry('555940002', { occurredAt: '2029-12-31T23:57:00.000Z' });
+    const completed = await f.inquiry('555940003', { occurredAt: '2029-12-31T23:58:00.000Z' });
+    const legacyTie = await f.inquiry('555940004', { occurredAt: '2029-12-31T23:05:00.000Z' });
     await f.db.prepare("UPDATE call_inquiries SET phase='answered',duration_seconds=0 WHERE id IN (?,?)").run(legacy, legacyTie);
     await f.db.prepare("UPDATE call_inquiries SET phase='answered',call_status='ringing',duration_seconds=0 WHERE id=?").run(ringing);
     const bookingId = await f.order('555940005');
     const history: { scope: 'converted' | 'deleted'; expected: number[] }[] = [];
     for (const scope of ['converted', 'deleted'] as const) {
       const extra = scope === 'converted' ? { bookingId } : { deletedAt: '2030-01-01T00:00:00.000Z' };
-      const old = await f.inquiry('555940006', { ...extra, occurredAt: '2029-12-31T08:00:00.000Z' });
-      const latest = await f.inquiry('555940007', { ...extra, occurredAt: '2029-12-31T12:00:00.000Z' });
+      const old = await f.inquiry('555940006', { ...extra, occurredAt: '2029-12-31T23:05:00.000Z' });
+      const latest = await f.inquiry('555940007', { ...extra, occurredAt: '2029-12-31T23:59:00.000Z' });
       await f.db.prepare("UPDATE call_inquiries SET phase='answered',call_status='answered',duration_seconds=0 WHERE id=?").run(old);
       history.push({ scope, expected: [latest, old] });
     }
@@ -269,9 +271,9 @@ test('priority preserves legacy answered calls, deterministic ties and search wh
   });
 });
 
-test('priority ignores old incomplete history, uses server creation time and preserves calls across midnight and the exact cutoff', async () => {
+test('late or stale provisional events lose priority while recent conversations survive midnight and the exact cutoff', async () => {
   await isolated(async f => {
-    const cutoff = '2029-12-31T00:00:00.000Z';
+    const cutoff = '2029-12-31T23:00:00.000Z';
     async function answered(phone: string, occurredAt: string, createdAt: string, callStatus: 'answered' | null = 'answered') {
       const id = await f.inquiry(phone, { occurredAt, createdAt });
       await f.db.prepare("UPDATE call_inquiries SET phase='answered',call_status=?,duration_seconds=0 WHERE id=?").run(callStatus, id);
@@ -279,26 +281,55 @@ test('priority ignores old incomplete history, uses server creation time and pre
     }
     const old: number[] = [];
     for (let index = 0; index < 51; index++) old.push(await answered(`555950${String(index).padStart(3, '0')}`,
-      '2029-12-30T20:00:00.000Z', '2029-12-30T23:59:59.999Z'));
-    const outside = await answered('555951001', '2029-12-31T23:59:00.000Z', '2029-12-30T23:59:59.999Z');
+      '2029-12-30T20:00:00.000Z', '2029-12-31T22:59:59.999Z'));
+    const outside = await answered('555951001', '2029-12-31T23:59:00.000Z', '2029-12-31T22:59:59.999Z');
     const boundary = await answered('555951002', cutoff, cutoff, null);
-    // In Georgia this conversation started at 23:59 on the preceding day.
-    const midnight = await answered('555951003', '2029-12-31T19:59:00.000Z', '2029-12-31T19:59:00.000Z');
+    const midnight = await answered('555951003', '2029-12-31T23:59:00.000Z', '2029-12-31T23:59:00.000Z');
     const ring = await f.inquiry('555951004');
     await f.db.prepare("UPDATE call_inquiries SET phase='answered',call_status='ringing',duration_seconds=0 WHERE id=?").run(ring);
-    const badPhoneClock = await answered('555951005', '2029-12-01T00:00:00.000Z', '2030-01-01T00:00:00.000Z');
+    const delayedUpload = await answered('555951005', '2029-12-01T00:00:00.000Z', '2030-01-01T00:00:00.000Z');
     const snapshot = await f.db.prepare('SELECT * FROM call_inquiries ORDER BY id').all();
-    const expected = [midnight, boundary, badPhoneClock, ring, outside, ...old.reverse()];
+    const expected = [midnight, boundary, ring, outside, ...old.reverse(), delayedUpload];
     const all = await f.request('/admin/calls');
-    assert.deepEqual(Object.keys(all.data), ['calls'], 'Legacy clients retain the existing response shape');
-    assert.deepEqual(all.data.calls.map((call: any) => call.id), expected);
     const page = await f.request('/admin/calls?page=1&pageSize=15');
+    assert.equal(page.data.serverNow, '2030-01-01T00:00:00.000Z');
+    const display = (id: number) => callDisplayStatus(all.data.calls.find((call: CallInquiry) => call.id === id), Date.parse(page.data.serverNow));
+    assert.equal(display(outside), 'unconfirmed');
+    assert.equal(display(delayedUpload), 'unconfirmed');
+    assert.equal(display(boundary), 'answered');
+    assert.equal(display(ring), 'ringing');
+    assert.deepEqual(all.data.calls.map((call: any) => call.id), expected);
     assert.equal(page.data.activeSince, cutoff);
     assert.equal(page.data.total, expected.length);
     assert.deepEqual(page.data.calls.map((call: any) => call.id), expected.slice(0, 15));
     assert.equal(all.data.calls.find((call: any) => call.id === outside).callStatus, 'answered');
     assert.ok(all.data.calls.filter((call: any) => old.includes(call.id)).every((call: any) => call.callStatus === 'answered'), 'Old incomplete history loses priority, not its recorded status');
     assert.deepEqual(await f.db.prepare('SELECT * FROM call_inquiries ORDER BY id').all(), snapshot);
+  });
+});
+
+test('an unverified call stays actionable and a late device outcome settles the original inquiry', async () => {
+  await isolated(async f => {
+    const now = Date.parse('2030-01-01T00:00:00.000Z');
+    for (const phase of ['answered', 'ringing'] as const) {
+      const occurredAt = phase === 'answered' ? '2029-12-31T22:59:59.999Z' : '2029-12-31T23:56:59.999Z';
+      const kind = phase === 'answered' ? 'incoming' : 'missed';
+      const event = { eventId: `late-${phase}`, kind: 'incoming', phone: '555958017', phase, occurredAt, durationSeconds: 0 };
+      const sent = await f.sendEvent(event);
+      assert.equal(sent.status, 201);
+      const read = async () => {
+        const response = await f.request('/admin/calls?page=1&search=555958017');
+        return response.data.calls.find((call: CallInquiry) => call.id === sent.data.id) as CallInquiry;
+      };
+      const provisional = await read();
+      assert.equal(provisional.callStatus, phase);
+      assert.equal(callDisplayStatus(provisional, now), 'unconfirmed');
+      assert.equal(provisional.deletedAt, null);
+      assert.equal(provisional.bookingId, null);
+      const terminal = await f.sendEvent({ ...event, phase: 'completed', kind, durationSeconds: kind === 'incoming' ? 35 : 0 });
+      assert.equal(terminal.data.id, sent.data.id);
+      assert.equal(callDisplayStatus(await read(), now), kind === 'incoming' ? 'completed' : 'missed');
+    }
   });
 });
 
@@ -331,7 +362,7 @@ test('paged search filters and counts by caller, latest preferred contact, devic
     assert.equal(selected.data.page, 1);
     assert.deepEqual(selected.data.calls.map((call: any) => call.id), [needle]);
     const notTransitive = await f.request('/admin/calls?page=1&search=' + unrelated);
-    assert.deepEqual(notTransitive.data, { calls: [], total: 0, page: 1, pageSize: 15, activeSince: '2029-12-31T00:00:00.000Z' });
+    assert.deepEqual(notTransitive.data, { calls: [], total: 0, page: 1, pageSize: 15, serverNow: '2030-01-01T00:00:00.000Z', activeSince: '2029-12-31T23:00:00.000Z' });
     for (const [scope, id] of [['converted', converted], ['deleted', deleted]] as const) {
       const result = await f.request(`/admin/calls?page=1&scope=${scope}&search=Edgar`);
       assert.equal(result.status, 200);

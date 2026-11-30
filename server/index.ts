@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID, scrypt as scryptCallback, timingSa
 import { promisify } from 'node:util';
 import type { Analytics, Booking, CallDevice, CallInquiry, Direction, PassengerProfile, Schedule, Slot, User, WholeCarDriver } from '../src/api.js';
 import { normalizePhone, legacyPhoneKey } from '../shared/phone.js';
+import { ANSWERED_LIVENESS_MS } from '../shared/call-liveness.js';
 import { migratePassengerAddresses, migratePhoneStorage, migratePickupMemory, readPassengerProfile, readPassengerProfiles, savePassengerProfile } from './passenger-profiles.js';
 import { comparePassengerTrips, listPassengers, passengerBookings, passengerSummary } from './passengers.js';
 import { addDriverTripAssignment, readDriverSchedule, removeDriverTripAssignment } from './drivers.js';
@@ -749,13 +750,14 @@ export async function createApp(options: Options = {}) {
     const conditions = [scope === 'deleted' ? 'call_inquiries.deleted_at IS NOT NULL' : 'call_inquiries.deleted_at IS NULL'];
     if (scope === 'incoming') conditions.push('booking_id IS NULL');
     if (scope === 'converted') conditions.push('booking_id IS NOT NULL');
-    // Ringing uses the legacy phase='answered' too. Prioritize only recent,
-    // proven answers: historical incomplete inquiries must not bury today's
-    // conversations. This affects ordering only, never the stored lifecycle.
-    const activeSince = scope === 'incoming' ? new Date(now().getTime() - 24 * 60 * 60 * 1000).toISOString() : undefined;
+    const serverNow = now();
+    const activeSince = scope === 'incoming' ? new Date(serverNow.getTime() - ANSWERED_LIVENESS_MS).toISOString() : undefined;
+    // Match callDisplayStatus before slicing pages. A delayed upload of an old
+    // answer must not restart its priority window, even if it just reached us.
     const activeFirst = (prefix = '') => scope === 'incoming'
-      ? `CASE WHEN COALESCE(${prefix}call_status,${prefix}phase,'completed')='answered' AND ${prefix}created_at>=? THEN 0 ELSE 1 END,`
+      ? `CASE WHEN COALESCE(${prefix}call_status,${prefix}phase,'completed')='answered' AND ${prefix}created_at>=? AND ${prefix}occurred_at>=? THEN 0 ELSE 1 END,`
       : '';
+    const priorityArgs = activeSince ? [activeSince, activeSince] : [];
     if (req.query.page !== undefined || req.query.pageSize !== undefined) {
       const requestedPage = req.query.page === undefined ? 1 : numberId(req.query.page);
       const pageSize = req.query.pageSize === undefined ? 15 : numberId(req.query.pageSize);
@@ -813,14 +815,14 @@ export async function createApp(options: Options = {}) {
       const total = Number(counted?.total ?? 0);
       const page = Math.min(requestedPage, Math.max(1, Math.ceil(total / pageSize)));
       const rows = await db.prepare(`${query} SELECT ${columns},contact_key FROM queue_contacts${where}
-        ORDER BY ${activeFirst()}occurred_at DESC,id DESC LIMIT ? OFFSET ?`).all(...values, ...(activeSince ? [activeSince] : []), pageSize, (page - 1) * pageSize) as Row[];
+        ORDER BY ${activeFirst()}occurred_at DESC,id DESC LIMIT ? OFFSET ?`).all(...values, ...priorityArgs, pageSize, (page - 1) * pageSize) as Row[];
       const contacts = new Map(rows.flatMap(row => row.phone === null ? []
         : [[normalizePhone(row.phone) ?? row.phone, typeof row.contact_key === 'string'
           ? normalizePhone(row.contact_key) ?? row.contact_key : normalizePhone(row.phone) ?? row.phone] as [string, string]]));
-      res.json({ calls: await enrichedCalls(rows, contacts), total, page, pageSize, ...(activeSince ? { activeSince } : {}) });
+      res.json({ calls: await enrichedCalls(rows, contacts), total, page, pageSize, serverNow: serverNow.toISOString(), ...(activeSince ? { activeSince } : {}) });
       return;
     }
-    const rows = (await db.prepare(`SELECT call_inquiries.*,call_devices.name AS device_name FROM call_inquiries JOIN call_devices ON call_devices.id=call_inquiries.device_id WHERE ${conditions.join(' AND ')} ORDER BY ${activeFirst('call_inquiries.')}occurred_at DESC,call_inquiries.id DESC`).all(...(activeSince ? [activeSince] : []))) as Row[];
+    const rows = (await db.prepare(`SELECT call_inquiries.*,call_devices.name AS device_name FROM call_inquiries JOIN call_devices ON call_devices.id=call_inquiries.device_id WHERE ${conditions.join(' AND ')} ORDER BY ${activeFirst('call_inquiries.')}occurred_at DESC,call_inquiries.id DESC`).all(...priorityArgs)) as Row[];
     let calls = await enrichedCalls(rows);
     if (req.query.search) {
       const search = text(req.query.search, 'ძიება', 1, 100).toLocaleLowerCase('ka-GE');

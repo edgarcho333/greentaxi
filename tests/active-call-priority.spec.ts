@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { test as base, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { ANSWERED_LIVENESS_MS } from '../shared/call-liveness';
 import type { CallInquiry } from '../src/api';
 import { operatorSessionPath } from './helpers/operator-session';
 
@@ -18,7 +19,7 @@ let deviceId: number;
 let headers: Record<string, string>;
 let sequence = 0;
 const calls: number[] = [];
-const started = Date.now() - 120_000;
+const started = Date.now() - 15_000;
 
 test.beforeAll(async ({ playwright, baseURL }, info) => {
   const state = operatorSessionPath(info.config.metadata.fixtureDatabasePath);
@@ -115,8 +116,8 @@ test('a legacy unpaged response keeps every answered conversation above ringing 
   const expired = await incoming('answered');
   await page.route('**/api/admin/calls?**', async route => {
     const response = await route.fetch();
-    const body = await response.json() as { calls: CallInquiry[]; total?: number; page?: number; pageSize?: number; activeSince?: string };
-    delete body.total; delete body.page; delete body.pageSize; delete body.activeSince;
+    const body = await response.json() as { calls: CallInquiry[]; total?: number; page?: number; pageSize?: number; activeSince?: string; serverNow?: string };
+    delete body.total; delete body.page; delete body.pageSize; delete body.activeSince; delete body.serverNow;
     for (const call of body.calls) if (call.id === expired.id) {
       call.createdAt = '2000-01-01T00:00:00.000Z'; delete call.callStatus;
     }
@@ -124,6 +125,7 @@ test('a legacy unpaged response keeps every answered conversation above ringing 
     await route.fulfill({ response, json: body });
   });
   await open(page); await expect.poll(() => ids(page)).toEqual([older.id, expired.id, ended.id, newer.id]);
+  await expect(row(page, expired.id).locator('[data-call-status="unconfirmed"]')).toHaveText('სტატუსი დაუდასტურებელია');
   const address = row(page, older.id).getByLabel('აყვანის მისამართი გორში', { exact: true });
   await address.fill('გორი, სხვა მიმდინარე ზარის შენარჩუნებული ტექსტი'); await address.focus();
   await stage(newer, 'answered');
@@ -137,32 +139,72 @@ test('a legacy unpaged response keeps every answered conversation above ringing 
   await expect(address).toBeFocused(); await expect(address).toHaveValue('გორი, სხვა მიმდინარე ზარის შენარჩუნებული ტექსტი');
 });
 
-test('server priority cutoff overrides a wrong browser clock and uses receipt time instead of the phone clock', async ({ page }) => {
+test('server time releases an old answered or ringing call even on a skewed browser and preserves its draft on late completion', async ({ page }) => {
   const expired = await incoming('answered');
+  const oldRing = await incoming();
   const active = await incoming('answered');
   const ringing = await incoming();
-  // Leave timers and calendar constructors alone; only skew the browser's
-  // numeric clock so using a browser-derived cutoff would misclassify the tail.
-  await page.addInitScript(() => { Date.now = () => 0; });
+  // API snapshot time is authoritative even when the operator's clock is a day behind.
+  await page.addInitScript(() => { const localNow = Date.now; Date.now = () => localNow() - 86_400_000; });
   await page.route('**/api/admin/calls?**', async route => {
     const response = await route.fetch();
-    const body = await response.json() as { calls: CallInquiry[]; activeSince?: string };
-    expect(typeof body.activeSince).toBe('string');
-    const cutoff = Date.parse(body.activeSince!); expect(Number.isFinite(cutoff)).toBe(true);
+    const body = await response.json() as { calls: CallInquiry[]; serverNow: string };
+    const now = Date.parse(body.serverNow);
+    expect(Number.isFinite(now)).toBe(true);
     for (const call of body.calls) {
       if (call.id === expired.id) {
-        call.createdAt = new Date(cutoff - 1).toISOString();
-        call.occurredAt = new Date().toISOString();
+        // A delayed upload of yesterday's call, received by the server just now.
+        call.createdAt = body.serverNow;
+        call.occurredAt = new Date(now - 18 * 3_600_000).toISOString();
+      } else if (call.id === oldRing.id) {
+        call.createdAt = new Date(now - 4 * 60_000).toISOString();
+        call.occurredAt = call.createdAt;
       } else if (call.id === active.id) {
-        call.createdAt = body.activeSince!;
-        call.occurredAt = '2000-01-01T00:00:00.000Z';
+        call.createdAt = new Date(now - ANSWERED_LIVENESS_MS + 60_000).toISOString();
+        call.occurredAt = call.createdAt;
       }
     }
-    body.calls.sort((first, second) => second.occurredAt.localeCompare(first.occurredAt) || second.id - first.id);
     await route.fulfill({ response, json: body });
   });
   await open(page);
-  await expect.poll(() => ids(page)).toEqual([active.id, expired.id, ringing.id]);
+  await expect.poll(() => ids(page)).toEqual([active.id, ringing.id, oldRing.id, expired.id]);
   await expect(row(page, active.id).locator('[data-call-status="answered"]')).toBeVisible();
   await expect(row(page, ringing.id).locator('[data-call-status="ringing"]')).toBeVisible();
+  for (const call of [expired, oldRing]) {
+    await expect(row(page, call.id).locator('[data-call-status="unconfirmed"]')).toHaveText('სტატუსი დაუდასტურებელია');
+    await expect(row(page, call.id).locator('.is-live, .admin-call-status small')).toHaveCount(0);
+  }
+  const address = row(page, expired.id).getByLabel('აყვანის მისამართი გორში', { exact: true });
+  await address.fill('გორი, დარჩენილი განაცხადი');
+  await stage(expired, 'completed');
+  await expect(row(page, expired.id).locator('[data-call-status="completed"] small')).toHaveText('1:35');
+  await expect(address).toHaveValue('გორი, დარჩენილი განაცხადი');
+});
+
+test('a cached answer loses its live badge and priority while the open queue cannot reach the server', async ({ page }) => {
+  const oldAnswer = await incoming('answered');
+  const newer = await incoming('completed');
+  let offline = false;
+  let occurredAt: string | undefined;
+  await page.route('**/api/admin/calls?**', async route => {
+    if (offline) { await route.abort('internetdisconnected'); return; }
+    const response = await route.fetch();
+    const body = await response.json() as { calls: CallInquiry[]; serverNow: string };
+    occurredAt ??= new Date(Date.parse(body.serverNow) - ANSWERED_LIVENESS_MS + 8_000).toISOString();
+    const call = body.calls.find(item => item.id === oldAnswer.id)!;
+    call.occurredAt = occurredAt; call.createdAt = occurredAt;
+    await route.fulfill({ response, json: body });
+  });
+  await open(page);
+  await expect.poll(() => ids(page)).toEqual([oldAnswer.id, newer.id]);
+  const call = row(page, oldAnswer.id);
+  await expect(call.locator('[data-call-status="answered"]')).toBeVisible();
+  const address = call.getByLabel('აყვანის მისამართი გორში', { exact: true });
+  await address.fill('გორი, კავშირის აღდგენამდე'); await address.focus();
+  offline = true;
+  await expect(page.locator('.admin-calls-card > .admin-error')).toBeVisible();
+  await expect(call.locator('[data-call-status="unconfirmed"]')).toBeVisible({ timeout: 12_000 });
+  await expect.poll(() => ids(page)).toEqual([newer.id, oldAnswer.id]);
+  await expect(address).toBeFocused();
+  await expect(address).toHaveValue('გორი, კავშირის აღდგენამდე');
 });
