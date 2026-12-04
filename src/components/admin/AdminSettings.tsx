@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, CalendarDays, Check, CheckCircle2, Clock3, Copy, LoaderCircle, MapPin, Pencil, Plus, Printer, RotateCcw, Save, ShieldCheck, Smartphone, UserRoundPlus, X } from 'lucide-react';
-import { directions, request, today, type CallDevice, type Direction, type Schedule, type Stop, type User } from '../../api';
+import { addDays, directions, request, today, type CallDevice, type Direction, type Schedule, type Stop, type User } from '../../api';
 import DriverRoster from './DriverRoster';
 import DriversPrint from './DriversPrint';
 import { CallDeviceConnectionBadge, CallDeviceTelemetry, callDeviceTime, useCallDevices } from './CallPhoneStatus';
@@ -40,6 +40,9 @@ function TimeEditor({ times, onChange, id, disabled }: { times: string[]; onChan
 export default function AdminSettings({ onChange }: { onChange: () => void }) {
   const [direction, setDirection] = useState<Direction>('gori-tbilisi');
   const [date, setDate] = useState(today);
+  const [driverDate, setDriverDate] = useState(date);
+  const [todayInGeorgia, setTodayInGeorgia] = useState(date);
+  const tomorrowInGeorgia = addDays(todayInGeorgia, 1);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [baseTimes, setBaseTimes] = useState<string[]>([]);
   const [dateTimes, setDateTimes] = useState<string[]>([]);
@@ -68,6 +71,16 @@ export default function AdminSettings({ onChange }: { onChange: () => void }) {
   const [pairing, setPairing] = useState<{ device: CallDevice; token: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const callEndpoint = window.location.origin;
+
+  useEffect(() => {
+    const refreshDay = () => setTodayInGeorgia(today());
+    const timer = window.setInterval(refreshDay, 60_000);
+    window.addEventListener('focus', refreshDay);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshDay);
+    };
+  }, []);
 
   async function fetchSchedule(selectedDirection = direction, selectedDate = date) {
     const result = await request<Schedule>(`/admin/schedule?direction=${selectedDirection}&date=${selectedDate}`);
@@ -234,7 +247,12 @@ export default function AdminSettings({ onChange }: { onChange: () => void }) {
   return <div className="admin-settings">
     <section className="admin-config-card admin-config-schedule">
       <div className="admin-config-heading"><div className="admin-config-icon"><CalendarDays size={23} /></div><div><h2>მგზავრობის განრიგი</h2><p>ყოველდღიური დროები და გამონაკლისები კონკრეტული თარიღისთვის.</p></div></div>
-      <div className="admin-config-schedule-filters"><label>მიმართულება<select aria-label="მიმართულება" value={direction} onChange={event => setDirection(event.target.value as Direction)} disabled={!!scheduleBusy}>{Object.entries(directions).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><label>თარიღი<input type="date" aria-label="თარიღი" value={date} onChange={event => { if (event.target.value) setDate(event.target.value); }} disabled={!!scheduleBusy} /></label></div>
+      <div className="admin-config-schedule-filters"><label>მიმართულება<select aria-label="მიმართულება" value={direction} onChange={event => setDirection(event.target.value as Direction)} disabled={!!scheduleBusy || driverBusy}>{Object.entries(directions).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><label>თარიღი<input type="date" aria-label="თარიღი" value={date} onChange={event => {
+        const selectedDate = event.target.value;
+        if (!selectedDate) return;
+        setDate(selectedDate);
+        setDriverDate(selectedDate);
+      }} disabled={!!scheduleBusy || driverBusy} /></label></div>
       <FeedbackMessage feedback={scheduleFeedback} />
       {scheduleLoading ? <div className="admin-config-loading">{loadingIcon}განრიგი იტვირთება…</div> : schedule ? <>
         <div className="admin-config-schedule-columns">
@@ -244,8 +262,15 @@ export default function AdminSettings({ onChange }: { onChange: () => void }) {
         {disabledWithOrders.length > 0 && <div className="admin-config-warning"><AlertCircle size={18} /><span>გამორთულ დროებზე დარჩენილია ჯავშნები: {disabledWithOrders.map(slot => `${slot.time} (${slot.bookingCount})`).join(', ')}. გადაიტანეთ ისინი მოქმედ დროზე ჯავშნების გვერდიდან.</span></div>}
         <div className="admin-config-footnote"><ShieldCheck size={16} />განრიგის შეცვლა არსებულ ჯავშნებს არ წაშლის.</div>
       </> : null}
-      <div className="admin-config-driver-print"><div><h3>მძღოლების სრული სია</h3><p>ყველა მძღოლის ტელეფონის ნომერი და ტევადობა მუდმივი რიგით.</p></div><button type="button" className="admin-config-button secondary" disabled={driverBusy || !!scheduleBusy} onClick={() => setDriversPrintOpen(true)}><Printer size={23} />ყველა მძღოლის ბეჭდვა</button></div>
-      <DriverRoster direction={direction} date={date} refreshKey={driverRefresh} disabled={!!scheduleBusy} onBusyChange={setDriverBusy} onChange={onChange} />
+      <DriverRoster direction={direction} date={driverDate} refreshKey={driverRefresh} disabled={!!scheduleBusy} onBusyChange={setDriverBusy} onChange={onChange}
+        toolbarActions={<>
+          {direction === 'gori-tbilisi' && <div className="admin-config-driver-days" role="group" aria-label="მძღოლების რიგის თარიღი">
+            <button type="button" aria-pressed={driverDate === todayInGeorgia} onClick={() => setDriverDate(today())} disabled={driverBusy || !!scheduleBusy}>დღეს</button>
+            <button type="button" aria-pressed={driverDate === tomorrowInGeorgia} onClick={() => setDriverDate(addDays(today(), 1))} disabled={driverBusy || !!scheduleBusy}>ხვალ</button>
+          </div>}
+          <button type="button" className="admin-config-button secondary admin-config-driver-print-button" disabled={driverBusy || !!scheduleBusy} onClick={() => setDriversPrintOpen(true)}><Printer size={18} />ყველა მძღოლის ბეჭდვა</button>
+        </>}
+      />
     </section>
 
     <section className="admin-config-card admin-config-locations">

@@ -1,12 +1,12 @@
-.admin-settings .admin-driver-roster { border-top: 1px solid #d4e2d9; margin-top: 26px; padding-top: 25px; min-width: 0; }
-.admin-settings .admin-driver-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; min-width: 0; }
-.admin-settings .admin-driver-heading > div:nth-child(2) { min-width: 0; flex: 1; }
-.admin-settings .admin-driver-heading h3 { font-size: 21px; margin: 0 0 5px; color: #183d2b; }
-.admin-settings .admin-driver-heading p { font-size: 14px; color: #3e5b4b; }
-.admin-settings .admin-driver-heading-icon { flex: 0 0 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; color: #086039; background: #e4f3e9; }
-.admin-settings .admin-driver-refresh { display: grid; place-items: center; min-width: 52px; width: 52px; height: 52px; padding: 0; color: #28513a; background: #fff; border: 1px solid #a3bbac; border-radius: 10px; cursor: pointer; }
-.admin-settings .admin-driver-refresh:hover { background: #edf7f1; }
-.admin-settings .admin-driver-refresh:disabled { opacity: .55; cursor: default; }
+.admin-settings .admin-driver-roster { min-width: 0; margin-top: 16px; padding-top: 14px; border-top: 1px solid #d4e2d9; container: driver-roster / inline-size; }
+.admin-settings .admin-driver-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; margin-bottom: 10px; }
+.admin-settings .admin-driver-heading > div:nth-child(2) { flex: 1 0 auto; max-width: 100%; }
+.admin-settings .admin-driver-heading h3 { margin: 0; color: #183d2b; font-size: 19px; }
+.admin-settings .admin-driver-heading p { color: #3e5b4b; font-size: 14px; }
+.admin-settings .admin-driver-heading-icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 9px; color: #086039; background: #e4f3e9; }
+.admin-settings .admin-driver-refresh { display: grid; place-items: center; min-width: 48px; min-height: 48px; padding: 0; color: #28513a; background: #fff; border: 1px solid #a3bbac; border-radius: 8px; cursor: pointer; }
+.admin-settings .admin-driver-refresh:hover:not(:disabled) { background: #edf7f1; }
+.admin-settings .admin-driver-roster button:disabled { opacity: .6; cursor: default; }
 .admin-settings .admin-driver-feedback { display: flex; align-items: flex-start; gap: 9px; padding: 14px; margin-bottom: 16px; border-radius: 10px; font-size: 15px; line-height: 1.7; }
 .admin-settings .admin-driver-feedback svg { flex-shrink: 0; margin-top: 3px; }
 .admin-settings .admin-driver-feedback.success { color: #15582f; background: #e7f6ec; }
@@ -14,88 +14,56 @@
 .admin-settings .admin-driver-feedback > span { min-width: 0; flex: 1; }
 .admin-settings .admin-driver-feedback button { min-height: 52px; padding: 10px 13px; color: inherit; background: #fff; border: 1px solid #c48680; border-radius: 8px; font: inherit; cursor: pointer; }
 .admin-settings .admin-driver-loading { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 30px 0; color: #375a44; font-size: 15px; }
-.admin-settings .admin-driver-cycle-info { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 28px; padding: 16px; border: 1px solid #bad5c5; border-radius: 10px; background: #edf7f0; }
-.admin-settings .admin-driver-cycle-info > div:not(.admin-driver-counts) { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.admin-settings .admin-driver-cycle-info > div > span { color: #385a47; font-size: 14px; }
-.admin-settings .admin-driver-cycle-info strong { color: #174b2d; font-size: 19px; overflow-wrap: anywhere; }
-.admin-settings .admin-driver-cycle-info .admin-driver-counts { display: flex; flex-wrap: wrap; gap: 7px; margin-left: auto; }
-.admin-settings .admin-driver-counts span { display: inline-flex; align-items: center; gap: 5px; padding: 7px 10px; background: #fff; border: 1px solid #c4d9cc; border-radius: 7px; }
-.admin-settings p.admin-driver-explanation, .admin-settings p.admin-driver-footnote { margin-top: 14px; font-size: 14px; line-height: 1.8; color: #3d5c49; }
-.admin-settings .admin-driver-direction-note, .admin-settings .admin-driver-empty-times { display: flex; align-items: flex-start; gap: 10px; padding: 16px; border: 1px solid #d2e0d7; border-radius: 10px; color: #3b5b46; background: #f4f8f5; font-size: 15px; line-height: 1.7; }
+
+.admin-settings .admin-driver-direction-note, .admin-settings .admin-driver-empty { display: flex; align-items: center; gap: 9px; margin: 0; padding: 12px; color: #365541; background: #f4f8f5; border-radius: 8px; font-size: 16px; line-height: 1.5; }
+.admin-settings .admin-driver-empty { flex-wrap: wrap; }
+.admin-settings .admin-driver-empty button { padding: 6px 12px; border: 1px solid #abc3b5; color: #215b3b; background: #fff; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; }
 .admin-settings .admin-driver-direction-note p { color: inherit; font-size: inherit; }
-.admin-settings .admin-driver-direction-note svg, .admin-settings .admin-driver-empty-times svg { flex-shrink: 0; margin-top: 2px; }
-.admin-settings .admin-driver-empty-times { margin-top: 16px; }
-.admin-settings .admin-driver-table-wrap { margin-top: 20px; border: 1px solid #c5d8cb; border-radius: 12px; overflow: hidden; min-width: 0; }
-.admin-settings .admin-driver-table { border-collapse: collapse; width: 100%; table-layout: fixed; }
-.admin-settings .admin-driver-table th { color: #35533f; background: #eef5f0; text-align: left; padding: 14px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #c5d8cb; }
-.admin-settings .admin-driver-table th:first-child { width: 75px; }
-.admin-settings .admin-driver-table th:nth-child(3) { width: 125px; }
-.admin-settings .admin-driver-table th:last-child { width: 225px; }
-.admin-settings .admin-driver-table td { padding: 16px 14px; vertical-align: middle; border-top: 1px solid #d5e2d9; font-size: 16px; min-width: 0; }
-.admin-settings .admin-driver-table tr:first-child td { border-top: 0; }
-.admin-settings .admin-driver-table tbody tr:nth-child(even) { background: #f7fbf8; }
-.admin-settings .admin-driver-table tr.declined { background: #f5f5f5; }
-.admin-settings .admin-driver-position > span { display: grid; place-items: center; width: 42px; height: 42px; background: #dff0e5; color: #205638; border-radius: 9px; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.admin-settings .declined .admin-driver-position > span { color: #4e5a53; background: #e7ebe8; }
-.admin-settings .admin-driver-name strong { color: #183f29; font-size: 19px; overflow-wrap: anywhere; }
-.admin-settings .declined .admin-driver-name strong { color: #525e56; }
-.admin-settings .admin-driver-name small { display: block; color: #345f43; margin-top: 5px; font-size: 13px; line-height: 1.6; }
-.admin-settings p.admin-driver-phone-note { display: flex; align-items: flex-start; gap: 10px; padding: 14px; margin-top: 14px; border: 1px solid #b7cebf; border-radius: 10px; color: #244e35; background: #f0f8f2; font-size: 16px; line-height: 1.8; }
-.admin-settings .admin-driver-phone-note svg { flex-shrink: 0; margin-top: 4px; }
-.admin-settings .admin-driver-phone-editor { margin-top: 17px; min-width: 0; }
-.admin-settings .admin-driver-phone-editor label { display: block; margin-bottom: 7px; color: #244e35; font-size: 16px; font-weight: 600; line-height: 1.6; }
-.admin-settings .admin-driver-phone-controls { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; min-width: 0; }
-.admin-shell .admin-settings .admin-driver-phone-controls input { flex: 1 1 180px; width: 100%; min-width: 0; min-height: 58px; padding: 12px 10px; border: 2px solid #a0bda9; border-radius: 10px; color: #173f29; background: #fff; font-size: 20px; font-variant-numeric: tabular-nums; }
-.admin-settings .admin-driver-phone-controls input::placeholder { color: #627d6c; font-size: 18px; }
-.admin-settings .admin-driver-phone-controls input[aria-invalid=true] { border-color: #b7433b; }
-.admin-settings .admin-driver-phone-editor .admin-driver-phone-save { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; min-width: 0; min-height: 58px; padding: 11px 12px; border: 2px solid #2b784b; border-radius: 10px; background: #096b3b; color: #fff; font: inherit; font-size: 18px; font-weight: 600; line-height: 1.6; cursor: pointer; }
-.admin-settings .admin-driver-phone-editor .admin-driver-phone-save svg { flex-shrink: 0; }
-.admin-settings .admin-driver-phone-editor .admin-driver-phone-save:hover:not(:disabled) { background: #07552e; }
-.admin-settings .admin-driver-phone-editor .admin-driver-phone-save:disabled { cursor: default; background: #e1eae4; border-color: #b4c5b9; color: #45624f; opacity: 1; }
-.admin-settings p.admin-driver-phone-feedback { margin: 10px 0 0; padding: 10px; border: 1px solid #a8c8b3; border-radius: 8px; color: #205735; background: #edf7f0; font-size: 16px; line-height: 1.8; overflow-wrap: anywhere; }
-.admin-settings p.admin-driver-phone-feedback.error { color: #8e2e27; background: #fff0ed; border-color: #ca948b; }
-.admin-settings .admin-driver-capacity > span { display: inline-flex; align-items: center; gap: 6px; color: #385b44; font-size: 15px; white-space: nowrap; }
-.admin-settings .admin-driver-attendance { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 56px; padding: 12px; background: #e1f3e7; color: #13572e; border: 2px solid #7ab58d; border-radius: 10px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
-.admin-settings .admin-driver-attendance svg { flex-shrink: 0; }
-.admin-settings .admin-driver-attendance:hover { background: #ccebd7; }
-.admin-settings .admin-driver-attendance.declined { color: #8b342d; background: #fff1ef; border-color: #cc938c; }
-.admin-settings .admin-driver-attendance.declined:hover { background: #ffe2dd; }
-.admin-settings .admin-driver-attendance:disabled { opacity: .6; cursor: default; }
-.admin-settings .admin-driver-attendance:focus-visible, .admin-settings .admin-driver-refresh:focus-visible { outline: 3px solid #1446a0; outline-offset: 3px; }
-@media (max-width: 1100px) {
-  .admin-settings .admin-driver-table, .admin-settings .admin-driver-table tbody { display: block; }
-  .admin-settings .admin-driver-table thead { display: none; }
-  .admin-settings .admin-driver-table tbody { padding: 12px; }
-  .admin-settings .admin-driver-table tbody tr { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 12px; padding: 16px; background: #fff; border: 1px solid #bfd5c6; border-left: 4px solid #237548; border-radius: 11px; }
-  .admin-settings .admin-driver-table tbody tr + tr { margin-top: 12px; }
-  .admin-settings .admin-driver-table tbody tr.declined { background: #f7f7f7; border-left-color: #8b9890; }
-  .admin-settings .admin-driver-table td { display: block; border: 0; padding: 0; min-width: 0; }
-  .admin-settings .admin-driver-position { grid-column: 1; grid-row: 1 / 3; }
-  .admin-settings .admin-driver-name { grid-column: 2; }
-  .admin-settings .admin-driver-capacity { grid-column: 2; }
-  .admin-settings .admin-driver-participation { grid-column: 1 / -1; }
-  .admin-settings .admin-driver-table-wrap { background: #f2f7f4; }
+.admin-settings .admin-driver-direction-note svg { flex-shrink: 0; }
+
+.admin-settings .admin-driver-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.admin-settings .admin-driver-search { position: relative; display: flex; justify-content: center; flex: 1 1 210px; min-width: 0; }
+.admin-settings .admin-driver-search svg { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #42624f; }
+.admin-settings .admin-driver-search input { width: 100%; min-height: 48px; padding-inline: 39px 9px; font-size: 16px; border-color: #abc3b5; }
+.admin-settings .admin-driver-search input::placeholder { color: #526b5d; font-size: inherit; }
+.admin-settings .admin-driver-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.admin-settings .admin-driver-filters button, .admin-settings .admin-driver-add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 6px 12px; border: 1px solid #acc4b5; border-radius: 8px; color: #284a38; background: #fff; font: inherit; font-size: 16px; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.admin-settings .admin-driver-filters button:hover:not(:disabled) { background: #ecf5ee; }
+.admin-settings .admin-driver-filters button[aria-pressed=true] { color: #fff; background: #294b39; border-color: #294b39; }
+.admin-settings .admin-driver-filters button[data-filter=working][aria-pressed=true], .admin-settings .admin-driver-add { color: #fff; background: #0a6c3f; border-color: #0a6c3f; }
+.admin-settings .admin-driver-filters button[data-filter=off][aria-pressed=true] { color: #fff; background: #993c35; border-color: #993c35; }
+.admin-settings .admin-driver-filters button[aria-pressed=true]:hover:not(:disabled), .admin-settings .admin-driver-add:hover:not(:disabled) { background: #254331; }
+.admin-settings .admin-driver-filters button[data-filter=off][aria-pressed=true]:hover:not(:disabled) { background: #7a2c26; }
+.admin-settings .admin-driver-add svg { flex-shrink: 0; }
+
+.admin-settings .admin-driver-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.admin-settings .admin-driver-card { min-width: 0; --card-ink: #175638; --card-fill: #e5f4e9; --card-hover: #d6ecd9; --card-line: #92bca2; }
+.admin-settings .admin-driver-card[data-working=false] { --card-ink: #862e28; --card-fill: #fce9e6; --card-hover: #f9dbd6; --card-line: #d7a299; }
+.admin-settings .admin-driver-card-edit {
+  width: 100%; height: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border: 1px solid var(--card-line); border-radius: 9px; background: var(--card-fill); color: var(--card-ink);
+  font: inherit; font-size: 17px; font-weight: 700; line-height: 1.4; text-align: start; cursor: pointer;
 }
-@media (max-width: 560px) {
-  .admin-settings .admin-driver-roster { margin-top: 22px; padding-top: 21px; }
-  .admin-settings .admin-driver-heading { gap: 9px; }
+.admin-settings .admin-driver-card-edit:hover:not(:disabled) { border-color: var(--card-ink); background: var(--card-hover); }
+.admin-settings .admin-driver-card-name { min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: 17px; }
+.admin-settings .admin-driver-card-edit > svg { flex-shrink: 0; }
+.admin-settings .admin-driver-card-edit::before { content: ''; flex: 0 0 9px; width: 9px; height: 5px; border-inline-start: 2px solid; border-bottom: 2px solid; transform: translateY(-1px) rotate(-45deg); }
+.admin-settings .admin-driver-card[data-working=false] .admin-driver-card-edit::before { height: 0; border-inline-start: 0; transform: none; }
+.admin-settings .admin-driver-roster :is(button, input):focus-visible { outline: 3px solid #1645a0; outline-offset: 2px; }
+
+@container driver-roster (max-width: 680px) {
+  .admin-settings .admin-driver-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container driver-roster (max-width: 420px) {
   .admin-settings .admin-driver-heading-icon { display: none; }
-  .admin-settings .admin-driver-heading h3 { font-size: 20px; }
-  .admin-settings .admin-driver-cycle-info { padding: 13px; gap: 14px; }
-  .admin-settings .admin-driver-cycle-info .admin-driver-counts { margin-left: 0; width: 100%; }
-  .admin-settings .admin-driver-table tbody { padding: 8px; }
-  .admin-settings .admin-driver-table tbody tr { padding: 13px 10px; gap: 10px; }
-  .admin-settings .admin-driver-name strong { font-size: 18px; }
+  .admin-settings .admin-driver-card-edit { padding-inline: 8px; gap: 6px; }
+  .admin-settings .admin-driver-filters { width: 100%; }
+  .admin-settings .admin-driver-filters button { flex: 1 1 auto; gap: 4px; padding-inline: 5px; }
+}
+@container driver-roster (max-width: 300px) {
+  .admin-settings .admin-driver-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-.admin-settings .admin-driver-management-toolbar { display: flex; margin-top: 18px; }
-.admin-settings .admin-driver-management-toolbar .admin-driver-add { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 12px 18px; border: 2px solid #267246; border-radius: 10px; color: #fff; background: #096b3b; font: inherit; font-size: 19px; font-weight: 600; line-height: 1.6; cursor: pointer; }
-.admin-settings .admin-driver-row-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 15px; }
-.admin-settings .admin-driver-row-actions :is(.admin-driver-edit, .admin-driver-delete) { display: inline-flex; flex: 1 1 150px; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 58px; padding: 11px 12px; border: 2px solid #8aaf98; border-radius: 10px; color: #215b37; background: #eff8f2; font: inherit; font-size: 18px; font-weight: 600; line-height: 1.6; cursor: pointer; }
-.admin-settings .admin-driver-row-actions .admin-driver-delete { color: #942e29; background: #fff2ef; border-color: #c88b82; }
-.admin-settings .admin-driver-management-toolbar button:disabled, .admin-settings .admin-driver-row-actions button:disabled { opacity: .6; cursor: default; }
-.admin-settings .admin-driver-row-actions button svg, .admin-settings .admin-driver-add svg { flex-shrink: 0; }
-.admin-settings .admin-driver-row-actions button:focus-visible, .admin-settings .admin-driver-add:focus-visible { outline: 3px solid #1645a0; outline-offset: 3px; }
 .admin-driver-editor-overlay { padding: 20px; }
 .admin-driver-editor-dialog.admin-dialog { width: min(680px, 100%); max-width: 680px; min-width: 0; max-height: calc(100dvh - 40px); color: #173f29; font-family: var(--font-body); }
 .admin-driver-editor-dialog.admin-dialog > header { align-items: flex-start; gap: 14px; padding: 24px; }
@@ -113,10 +81,19 @@
 .admin-driver-editor-dialog .admin-driver-editor-capacity button { min-width: 0; min-height: 60px; padding: 10px 5px; border: 2px solid #a0bfa9; border-radius: 10px; color: #28583a; background: #f2f8f4; font: inherit; font-size: 21px; font-weight: 700; }
 .admin-driver-editor-dialog .admin-driver-editor-capacity button[aria-pressed=true] { color: #fff; background: #096b3b; border-color: #096b3b; }
 .admin-driver-editor-dialog .admin-driver-editor-capacity p { margin: 10px 0 0; color: #45654e; font-size: 16px; }
+.admin-driver-editor-dialog .admin-driver-editor-attendance { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+.admin-driver-editor-dialog .admin-driver-editor-attendance legend { margin-bottom: 8px; font-size: 18px; font-weight: 600; color: #284e36; }
+.admin-driver-editor-dialog .admin-driver-editor-attendance > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-driver-editor-dialog .admin-driver-editor-attendance button { flex: 1 1 115px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 8px; background: #fff; border: 1px solid #a9beb1; border-radius: 8px; color: #314e3d; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.admin-driver-editor-dialog .admin-driver-editor-attendance button[aria-pressed=true] { background: #0a6c3f; color: #fff; border-color: #0a6c3f; }
+.admin-driver-editor-dialog .admin-driver-editor-attendance button[data-working=false][aria-pressed=true] { background: #993c35; border-color: #993c35; }
+.admin-driver-editor-dialog .admin-dialog-footer .admin-driver-delete { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #c47e74; border-radius: 8px; color: #912e26; background: #fff1ed; font: inherit; font-weight: 600; cursor: pointer; }
+.admin-driver-editor-dialog .admin-dialog-footer .admin-driver-delete:hover:not(:disabled) { background: #f9dbd6; }
 .admin-driver-editor-dialog .admin-driver-delete-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 17px; margin-bottom: 20px; border: 1px solid #d0a29a; border-radius: 11px; color: #8c332b; background: #fff4f1; }
 .admin-driver-editor-dialog .admin-driver-delete-summary strong { color: #44221c; font-size: 25px; overflow-wrap: anywhere; max-width: 100%; }
 .admin-driver-editor-dialog .admin-driver-delete-summary span, .admin-driver-editor-dialog .admin-driver-delete-summary p { margin: 0; color: #64372d; font-size: 18px; line-height: 1.8; overflow-wrap: anywhere; }
 .admin-driver-editor-dialog .admin-driver-editor-feedback, .admin-driver-editor-dialog .admin-driver-editor-conflict { padding: 14px; margin: 16px 0; border: 1px solid #cea298; border-radius: 10px; color: #8a2f27; background: #fff1ed; font-size: 17px; line-height: 1.8; overflow-wrap: anywhere; }
+.admin-driver-editor-dialog .admin-driver-editor-feedback.success { color: #175638; background: #e5f4e9; border-color: #92bca2; }
 .admin-driver-editor-dialog .admin-driver-editor-feedback.pending { color: #6e4c1d; border-color: #c5aa72; background: #fff7e8; }
 .admin-driver-editor-dialog .admin-driver-editor-conflict p { margin: 0 0 12px; color: inherit; font-size: inherit; line-height: inherit; }
 .admin-driver-editor-dialog .admin-driver-editor-conflict button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; max-width: 100%; min-height: 58px; padding: 11px 12px; border: 2px solid #ad8074; border-radius: 9px; color: #673a2e; background: #fff; font: inherit; font-size: 17px; font-weight: 600; }
@@ -125,8 +102,6 @@
 .admin-driver-editor-dialog :is(button, input):focus-visible { outline: 3px solid #1645a0; outline-offset: 3px; }
 .admin-driver-editor-dialog button:disabled { opacity: .6; cursor: default; }
 @media (max-width: 600px) {
-  .admin-settings .admin-driver-management-toolbar .admin-driver-add { width: 100%; padding-inline: 10px; font-size: 18px; }
-  .admin-settings .admin-driver-row-actions :is(.admin-driver-edit, .admin-driver-delete) { flex-basis: 100%; font-size: 18px; }
   .admin-driver-editor-overlay { padding: 12px; }
   .admin-driver-editor-dialog.admin-dialog { max-height: calc(100dvh - 24px); }
   .admin-driver-editor-dialog.admin-dialog > header { padding: 19px 16px; gap: 10px; }
@@ -135,5 +110,6 @@
   .admin-driver-editor-dialog.admin-dialog .admin-icon-button { flex-basis: 50px; width: 50px; height: 50px; }
   .admin-driver-editor-dialog .admin-driver-editor-form { padding: 18px 16px 0; }
   .admin-driver-editor-dialog .admin-driver-editor-capacity > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .admin-driver-editor-dialog.admin-dialog .admin-dialog-footer { margin-inline: -16px; padding-inline: 16px; }
+  .admin-driver-editor-dialog.admin-dialog .admin-dialog-footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: -16px; padding-inline: 16px; }
+  .admin-driver-editor-dialog .admin-driver-delete { grid-column: 1 / -1; }
 }

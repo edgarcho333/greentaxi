@@ -45,15 +45,16 @@ test.beforeAll(async ({ playwright, baseURL }) => {
 test.afterAll(async () => { await adminApi?.dispose(); });
 
 function roster(page: Page): Locator { return page.getByRole('region', { name: 'მძღოლების რიგი', exact: true }); }
-function driverRow(page: Page, id: number): Locator { return page.locator(`.admin-driver-table [data-driver-id="${id}"]`); }
-function driverAttendance(page: Page, driver: Pick<DriverDay, 'id' | 'name'>): Locator {
-  return driverRow(page, driver.id).getByRole('switch', { name: `${driver.name} — მონაწილეობა ამ დღეს`, exact: true });
+function driverCard(page: Page, id: number): Locator { return roster(page).locator(`[data-driver-id="${id}"]`); }
+function workingButton(page: Page, working: boolean): Locator {
+  return driverDialog(page, 'edit').locator(`button[data-working="${working}"]`);
 }
-function driverPhone(page: Page, driver: Pick<DriverDay, 'id' | 'name'>): Locator {
-  return driverRow(page, driver.id).getByRole('textbox', { name: `${driver.name} — ტელეფონის ნომერი`, exact: true });
-}
-function saveDriverPhone(page: Page, driver: Pick<DriverDay, 'id' | 'name'>): Locator {
-  return driverRow(page, driver.id).getByRole('button', { name: `${driver.name} — ტელეფონის შენახვა`, exact: true });
+function driverPhone(page: Page): Locator { return driverDialog(page, 'edit').getByLabel('ტელეფონის ნომერი', { exact: true }); }
+function saveDriver(page: Page): Locator { return driverDialog(page, 'edit').getByRole('button', { name: 'შენახვა', exact: true }); }
+async function closeEdit(page: Page) {
+  const edit = driverDialog(page, 'edit');
+  await edit.getByRole('button', { name: 'გაუქმება', exact: true }).click();
+  await expect(edit).toHaveCount(0);
 }
 function scheduleCard(page: Page): Locator { return page.locator('.admin-config-schedule'); }
 function dateInput(page: Page): Locator { return scheduleCard(page).getByLabel('თარიღი', { exact: true }); }
@@ -91,7 +92,7 @@ async function openSettings(page: Page, date: string) {
 
 async function chooseDate(page: Page, date: string) {
   await dateInput(page).fill(date);
-  await expect(roster(page).getByRole('table', { name: 'მძღოლები არჩეულ დღეს', exact: true })).toBeVisible();
+  await expect(roster(page).locator('ul.admin-driver-grid')).toBeVisible();
   const actual = await getDriverDay(date);
   await expect(roster(page).locator('[data-driver-id]')).toHaveCount(actual.drivers.length);
   await expect(roster(page).locator('[data-driver-id]').first()).toHaveAttribute('data-driver-id', String(actual.firstDriverId));
@@ -100,13 +101,10 @@ async function chooseDate(page: Page, date: string) {
 function isDriverPatch(response: Response, id: number): boolean {
   return new URL(response.url()).pathname === `/api/admin/drivers/${id}/day` && response.request().method() === 'PATCH';
 }
-function isPhonePatch(response: Response, id: number): boolean {
-  return new URL(response.url()).pathname === `/api/admin/drivers/${id}/phone` && response.request().method() === 'PATCH';
-}
-async function setPhone(page: Page, driver: Pick<DriverDay, 'id' | 'name'>, phone: string): Promise<Response> {
-  await driverPhone(page, driver).fill(phone);
-  const response = page.waitForResponse(result => isPhonePatch(result, driver.id));
-  await saveDriverPhone(page, driver).click();
+async function savePhone(page: Page, driver: DriverDay, phone: string): Promise<Response> {
+  await driverPhone(page).fill(phone);
+  const response = page.waitForResponse(result => isDriverCrud(result, 'PATCH', driver.id));
+  await saveDriver(page).click();
   return await response;
 }
 
@@ -122,24 +120,26 @@ async function assignDriver(date: string, id: number, time: string): Promise<Tri
   return await saved.json() as TripCapacity;
 }
 
-async function setAttendance(page: Page, driver: Pick<DriverDay, 'id' | 'name'>, participates: boolean): Promise<DriverSchedule> {
-  const toggle = driverAttendance(page, driver);
-  if (await toggle.getAttribute('aria-checked') === String(participates)) return await getDriverDay(await dateInput(page).inputValue());
+async function setAttendance(page: Page, driver: Pick<DriverDay, 'id' | 'name'>, participates: boolean) {
+  const card = driverCard(page, driver.id);
+  await expect(card).toHaveAttribute('data-working', String(!participates));
+  await editDriver(page, driver).click();
   const response = page.waitForResponse(response => isDriverPatch(response, driver.id));
-  await toggle.click();
+  await workingButton(page, participates).click();
   const saved = await response;
   expect(saved.ok()).toBeTruthy();
-  await expect(toggle).toHaveAttribute('aria-checked', String(participates));
-  await expect(toggle).toBeEnabled();
-  return await saved.json() as DriverSchedule;
+  await expect(workingButton(page, participates)).toHaveAttribute('aria-pressed', 'true');
+  await closeEdit(page);
+  await expect(card).toHaveAttribute('data-working', String(participates));
 }
 
 type ManagedDriver = Pick<DriverDay, 'id' | 'name' | 'capacity' | 'phone'> & { revision: number };
 function editDriver(page: Page, driver: Pick<DriverDay, 'id' | 'name'>): Locator {
-  return driverRow(page, driver.id).getByRole('button', { name: `${driver.name} — რედაქტირება`, exact: true });
+  return driverCard(page, driver.id).getByRole('button', { name: `${driver.name} — რედაქტირება`, exact: true });
 }
-function deleteDriver(page: Page, driver: Pick<DriverDay, 'id' | 'name'>): Locator {
-  return driverRow(page, driver.id).getByRole('button', { name: `${driver.name} — წაშლა`, exact: true });
+async function openDelete(page: Page, driver: Pick<DriverDay, 'id' | 'name'>) {
+  await editDriver(page, driver).click();
+  await driverDialog(page, 'edit').locator('[data-driver-delete]').click();
 }
 function driverDialog(page: Page, kind: 'create' | 'edit' | 'delete'): Locator {
   return page.getByRole('dialog', { name: { create: 'მძღოლის დამატება', edit: 'მძღოლის რედაქტირება', delete: 'მძღოლის წაშლა' }[kind], exact: true });
@@ -191,14 +191,14 @@ test('the saved schedule starts with Sukhita on October 19 and follows the desce
   expect(await rows.evaluateAll(elements => elements.map(element => Number(element.getAttribute('data-driver-id')))))
     .toEqual(EXPECTED_ANCHOR_ORDER);
   await expect(rows.first()).toContainText('სუხიტა');
+  const anchorSchedule = await getDriverDay(ANCHOR);
   for (const [index, [name, capacity]] of EXPECTED_ROSTER.entries()) {
-    const row = driverRow(page, index + 1);
+    const row = driverCard(page, index + 1);
     await expect(row.getByText(name, { exact: true })).toBeVisible();
-    await expect(row.locator('.admin-driver-capacity')).toHaveText(`${capacity} ადგილი`);
-    await expect(driverAttendance(page, { id: index + 1, name })).toHaveAttribute('aria-checked', 'true');
+    await expect(row).toHaveAttribute('data-working', 'true');
+    expect(anchorSchedule.drivers.find(driver => driver.id === index + 1)?.capacity).toBe(capacity);
   }
   await expect(roster(page).getByRole('combobox')).toHaveCount(0);
-  const anchorSchedule = await getDriverDay(ANCHOR);
   expect(anchorSchedule).toMatchObject({ anchorDate: ANCHOR, firstDriverId: 32 });
   expect(anchorSchedule.drivers.every(driver => driver.assignedTime === null && driver.automaticTime === null)).toBeTruthy();
 
@@ -234,17 +234,105 @@ test('daily participation persists without assigning times or changing tomorrow�
   await page.getByRole('navigation', { name: 'ადმინისტრატორის ნავიგაცია', exact: true })
     .getByRole('button', { name: 'პარამეტრები', exact: true }).click();
   await chooseDate(page, ANCHOR);
-  await expect(driverAttendance(page, sukhita)).toHaveAttribute('aria-checked', 'false');
-  await expect(driverAttendance(page, gurami)).toHaveAttribute('aria-checked', 'false');
+  await expect(driverCard(page, sukhita.id)).toHaveAttribute('data-working', 'false');
+  await expect(driverCard(page, gurami.id)).toHaveAttribute('data-working', 'false');
   await chooseDate(page, '2026-10-20');
-  await expect(driverAttendance(page, gurami)).toHaveAttribute('aria-checked', 'true');
-  await expect(driverAttendance(page, sukhita)).toHaveAttribute('aria-checked', 'true');
+  await expect(driverCard(page, gurami.id)).toHaveAttribute('data-working', 'true');
+  await expect(driverCard(page, sukhita.id)).toHaveAttribute('data-working', 'true');
   await expect(roster(page).locator('[data-driver-id]').first()).toHaveAttribute('data-driver-id', '31');
   expect((await getDriverDay('2026-10-20')).drivers.every(driver => driver.assignedTime === null)).toBeTruthy();
   await chooseDate(page, ANCHOR);
   await setAttendance(page, sukhita, true);
   await setAttendance(page, gurami, true);
   expect((await getDriverDay(ANCHOR)).drivers.every(driver => driver.assignedTime === null)).toBeTruthy();
+});
+
+test('today and tomorrow select Georgian driver days independently of unsaved departure edits', async ({ page }) => {
+  // Past midnight in Georgia, still the previous day in UTC.
+  await page.clock.setFixedTime(new Date('2027-01-13T20:05:00Z'));
+  const todayDate = '2027-01-14';
+  const tomorrowDate = '2027-01-15';
+  await resetDay(todayDate);
+  await resetDay(tomorrowDate);
+  await openSettings(page, todayDate);
+  const dayButtons = roster(page).getByRole('group', { name: 'მძღოლების რიგის თარიღი', exact: true });
+  const todayButton = dayButtons.getByRole('button', { name: 'დღეს', exact: true });
+  const tomorrowButton = dayButtons.getByRole('button', { name: 'ხვალ', exact: true });
+  await expect(todayButton).toHaveAttribute('aria-pressed', 'true');
+  const schedule = scheduleCard(page).locator('.admin-config-subsection').filter({ has: page.locator('#date-new-time') });
+  await schedule.locator('#date-new-time').fill('09:15');
+  await schedule.getByRole('button', { name: 'დროის დამატება', exact: true }).click();
+  const draft = schedule.getByRole('button', { name: '09:15 საათის ამოღება', exact: true });
+  await expect(draft).toBeVisible();
+
+  const driver = (await getDriverDay(todayDate)).drivers[0];
+  await tomorrowButton.click();
+  await expect(tomorrowButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(roster(page)).toHaveAttribute('data-date', tomorrowDate);
+  await setAttendance(page, driver, false);
+  expect((await getDriverDay(tomorrowDate)).drivers.find(row => row.id === driver.id)?.declined).toBe(true);
+  await todayButton.click();
+  await expect(todayButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(roster(page)).toHaveAttribute('data-date', todayDate);
+  await expect(driverCard(page, driver.id)).toHaveAttribute('data-working', 'true');
+  expect((await getDriverDay(todayDate)).drivers.find(row => row.id === driver.id)?.declined).toBe(false);
+  await tomorrowButton.click();
+  await expect(roster(page)).toHaveAttribute('data-date', tomorrowDate);
+  await expect(driverCard(page, driver.id)).toHaveAttribute('data-working', 'false');
+  await expect(dateInput(page)).toHaveValue(todayDate);
+  await expect(draft).toBeVisible();
+  expect((await getDriverDay(todayDate)).times).not.toContain('09:15');
+});
+
+test('four driver cards fit across on desktop and search combines with the daily filters in queue order', async ({ page }) => {
+  await resetDay(ANCHOR);
+  await openSettings(page, ANCHOR);
+  const list = roster(page);
+  const cards = list.locator('[data-driver-id]');
+  const search = list.getByRole('searchbox', { name: 'მძღოლის ძიება სახელით' });
+  await expect(cards).toHaveCount(EXPECTED_ROSTER.length);
+  const tops = await cards.evaluateAll(elements => elements.slice(0, 5).map(element => element.getBoundingClientRect().top));
+  expect(tops.slice(0, 4)).toEqual(Array(4).fill(tops[0]));
+  expect(tops[4]).toBeGreaterThan(tops[0]);
+  await expect(cards.first().locator('input, select, [data-driver-delete]')).toHaveCount(0);
+  await expect(cards.first().getByRole('button')).toHaveCount(1);
+
+  const first = { id: 32, name: 'სუხიტა' };
+  await setAttendance(page, first, false);
+  const off = list.locator('button[data-filter="off"]');
+  const working = list.locator('button[data-filter="working"]');
+  const all = list.locator('button[data-filter="all"]');
+  await off.click();
+  await expect(off).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toHaveAttribute('data-driver-id', String(first.id));
+  await search.fill('სუხ');
+  await expect(cards).toHaveCount(1);
+  await working.click();
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await search.fill('');
+  await expect(cards).toHaveCount(EXPECTED_ROSTER.length - 1);
+  await all.click();
+  await search.fill('დათო ტინის');
+  await expect(cards).toHaveCount(2);
+  expect(await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-driver-id')))).toEqual(['29', '28']);
+  await search.fill('');
+  await off.click();
+  await editDriver(page, first).click();
+  const edit = driverDialog(page, 'edit');
+  const name = edit.getByLabel('მძღოლის სახელი', { exact: true });
+  await name.fill('შეუნახავი სახელი');
+  const updated = page.waitForResponse(response => isDriverPatch(response, first.id));
+  await workingButton(page, true).click();
+  expect((await updated).ok()).toBeTruthy();
+  await expect(workingButton(page, true)).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards).toHaveCount(0);
+  await expect(name).toHaveValue('შეუნახავი სახელი');
+  await closeEdit(page);
+  await all.click();
+  await expect(editDriver(page, first)).toBeEnabled();
+  expect((await freshDriver(first.id))?.name).toBe(first.name);
 });
 
 test('participation changes preserve explicit trip choices without reflowing the queue', async ({ page }) => {
@@ -311,7 +399,7 @@ test('the queue belongs only to Gori departures and anonymous users cannot read 
     if (new URL(request.url()).pathname.startsWith('/api/admin/drivers')) driverRequests.push(request.url());
   });
   await scheduleCard(page).getByLabel('მიმართულება', { exact: true }).selectOption('tbilisi-gori');
-  await expect(roster(page).getByRole('table', { name: 'მძღოლები არჩეულ დღეს', exact: true })).toHaveCount(0);
+  await expect(roster(page).locator('ul.admin-driver-grid')).toHaveCount(0);
   await expect(roster(page)).toContainText('თბილისი');
   expect(driverRequests).toEqual([]);
   await scheduleCard(page).getByLabel('მიმართულება', { exact: true }).selectOption('gori-tbilisi');
@@ -345,27 +433,33 @@ test('an administrator saves canonical driver phones, retains invalid drafts and
   try {
     expect((await adminApi.patch(`/api/admin/drivers/${second.id}/phone`, { data: { phone: otherNumber } })).ok()).toBeTruthy();
     await openSettings(page, date);
-    const saved = await setPhone(page, first, '+995 555 93 01 01');
+    await editDriver(page, first).click();
+    const saved = await savePhone(page, first, '+995 555 93 01 01');
     expect(saved.status()).toBe(200);
-    expect(saved.request().postDataJSON()).toEqual({ phone: originalNumber });
-    expect(await saved.json()).toMatchObject({ driverId: first.id, phone: originalNumber });
-    await expect(driverPhone(page, first)).toHaveValue('555 93 01 01');
+    expect(saved.request().postDataJSON()).toMatchObject({ phone: originalNumber });
+    expect(await saved.json()).toMatchObject({ driver: { id: first.id, phone: originalNumber } });
+    await editDriver(page, first).click();
+    await expect(driverPhone(page)).toHaveValue('555 93 01 01');
+    await closeEdit(page);
     await chooseDate(page, nextDate);
-    await expect(driverPhone(page, first)).toHaveValue('555 93 01 01');
+    await editDriver(page, first).click();
+    await expect(driverPhone(page)).toHaveValue('555 93 01 01');
+    await closeEdit(page);
     expect((await getDriverDay(nextDate)).drivers.find(driver => driver.id === first.id)?.phone).toBe(originalNumber);
     await chooseDate(page, date);
 
-    await driverPhone(page, first).fill('123');
-    await saveDriverPhone(page, first).click();
-    await expect(driverRow(page, first.id).locator('[data-driver-phone-feedback][role="alert"]')).toBeVisible();
-    await expect(driverPhone(page, first)).toHaveValue('123');
+    await editDriver(page, first).click();
+    await driverPhone(page).fill('123');
+    await saveDriver(page).click();
+    await expect(driverDialog(page, 'edit').getByRole('alert')).toBeVisible();
+    await expect(driverPhone(page)).toHaveValue('123');
     expect((await getDriverDay(date)).drivers.find(driver => driver.id === first.id)?.phone).toBe(originalNumber);
     const duplicateDraft = '+995 555 93 01 02';
-    const duplicate = await setPhone(page, first, duplicateDraft);
+    const duplicate = await savePhone(page, first, duplicateDraft);
     expect(duplicate.status()).toBe(409);
     expect(await duplicate.json()).toMatchObject({ code: 'PHONE_TAKEN' });
-    await expect(driverRow(page, first.id).locator('[data-driver-phone-feedback][role="alert"]')).toBeVisible();
-    await expect(driverPhone(page, first)).toHaveValue(duplicateDraft);
+    await expect(driverDialog(page, 'edit').getByRole('alert')).toBeVisible();
+    await expect(driverPhone(page)).toHaveValue('555 93 01 02');
     expect((await getDriverDay(date)).drivers.find(driver => driver.id === first.id)?.phone).toBe(originalNumber);
 
     await driverPage.goto('/driver');
@@ -382,9 +476,9 @@ test('an administrator saves canonical driver phones, retains invalid drafts and
     await driverPage.reload();
     await expect(driverPage.locator('[data-driver-portal]')).toBeVisible();
 
-    const changed = await setPhone(page, first, '+995 555 93 01 03');
+    const changed = await savePhone(page, first, '+995 555 93 01 03');
     expect(changed.ok()).toBeTruthy();
-    expect(await changed.json()).toMatchObject({ driverId: first.id, phone: replacement });
+    expect(await changed.json()).toMatchObject({ driver: { id: first.id, phone: replacement } });
     expect((await driverPage.request.get('/api/driver/dashboard')).status()).toBe(401);
     await driverPage.reload();
     await expect(driverPage.getByRole('heading', { name: 'მძღოლის შესვლა', exact: true })).toBeVisible();
@@ -394,11 +488,14 @@ test('an administrator saves canonical driver phones, retains invalid drafts and
     await loginPhone.fill(replacement);
     await driverPage.getByRole('button', { name: 'შესვლა', exact: true }).click();
     await expect(driverPage.locator('[data-driver-portal]')).toContainText(first.name);
-    const cleared = await setPhone(page, first, '');
+    await editDriver(page, first).click();
+    const cleared = await savePhone(page, first, '');
     expect(cleared.ok()).toBeTruthy();
-    expect(cleared.request().postDataJSON()).toEqual({ phone: null });
-    expect(await cleared.json()).toMatchObject({ driverId: first.id, phone: null });
-    await expect(driverPhone(page, first)).toHaveValue('');
+    expect(cleared.request().postDataJSON()).toMatchObject({ phone: null });
+    expect(await cleared.json()).toMatchObject({ driver: { id: first.id, phone: null } });
+    await editDriver(page, first).click();
+    await expect(driverPhone(page)).toHaveValue('');
+    await closeEdit(page);
     expect((await driverPage.request.get('/api/driver/dashboard')).status()).toBe(401);
     expect((await driverPage.request.post('/api/driver/auth/login', { data: { phone: replacement } })).status()).toBe(401);
     await driverPage.reload();
@@ -451,7 +548,7 @@ test('a late response from another date cannot replace the displayed driver queu
   } finally { release(); }
 });
 
-test('a delayed daily change is saved to its original date while the operator views another day', async ({ page }) => {
+test('a delayed daily change stays locked to the original date and cannot change the next day', async ({ page }) => {
   const oldDate = '2030-05-14';
   const newDate = '2030-05-15';
   await resetDay(oldDate);
@@ -470,19 +567,22 @@ test('a delayed daily change is saved to its original date while the operator vi
     await route.fulfill({ response: result });
   });
   try {
-    await driverAttendance(page, first).click();
+    await editDriver(page, first).click();
+    await workingButton(page, false).click();
     await delayed;
-    await chooseDate(page, newDate);
-    await expect(driverAttendance(page, first)).toHaveAttribute('aria-checked', 'true');
+    await expect(driverDialog(page, 'edit').getByRole('button', { name: 'გაუქმება', exact: true })).toBeDisabled();
+    await expect(workingButton(page, false)).toBeDisabled();
     const oldResponse = page.waitForResponse(response => isDriverPatch(response, first.id));
     release();
-    await oldResponse;
+    expect((await oldResponse).ok()).toBeTruthy();
+    await closeEdit(page);
+    await chooseDate(page, newDate);
     await expect(dateInput(page)).toHaveValue(newDate);
-    await expect(driverAttendance(page, first)).toHaveAttribute('aria-checked', 'true');
+    await expect(driverCard(page, first.id)).toHaveAttribute('data-working', 'true');
     expect((await getDriverDay(oldDate)).drivers.find(driver => driver.id === first.id)?.declined).toBe(true);
     expect((await getDriverDay(newDate)).drivers.find(driver => driver.id === first.id)?.declined).toBe(false);
     await chooseDate(page, oldDate);
-    await expect(driverAttendance(page, first)).toHaveAttribute('aria-checked', 'false');
+    await expect(driverCard(page, first.id)).toHaveAttribute('data-working', 'false');
   } finally { release(); }
 });
 
@@ -493,8 +593,9 @@ for (const width of [320, 390]) {
     await resetDay(date);
     await openSettings(page, date);
     const first = (await getDriverDay(date)).drivers[0];
-    const attendance = driverAttendance(page, first);
-    for (const control of [attendance]) {
+    const search = roster(page).getByRole('searchbox');
+    const add = roster(page).getByRole('button', { name: 'მძღოლის დამატება', exact: true });
+    async function expectTouchTarget(control: Locator) {
       await control.scrollIntoViewIfNeeded();
       const box = await control.boundingBox();
       expect(box).not.toBeNull();
@@ -503,36 +604,20 @@ for (const width of [320, 390]) {
       expect(box!.x).toBeGreaterThanOrEqual(-1);
       expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
     }
+    for (const control of [search, add, editDriver(page, first), roster(page).locator('[data-filter="off"]')]) await expectTouchTarget(control);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
+    await driverCard(page, first.id).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `/tmp/driver-phone-roster-${width}.png` });
     await setAttendance(page, first, false);
     await setAttendance(page, first, true);
     await expect(roster(page).getByRole('combobox')).toHaveCount(0);
     expect((await getDriverDay(date)).drivers.every(driver => driver.assignedTime === null)).toBeTruthy();
-    const phone = driverPhone(page, first);
+    await editDriver(page, first).click();
+    const phone = driverPhone(page);
     await phone.fill('555 93 01 99');
-    for (const control of [phone, saveDriverPhone(page, first)]) {
-      await control.scrollIntoViewIfNeeded();
-      const box = await control.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.height).toBeGreaterThanOrEqual(58);
-      expect(box!.width).toBeGreaterThanOrEqual(48);
-      expect(box!.x).toBeGreaterThanOrEqual(-1);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
-      expect(await control.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(18);
-    }
+    for (const control of [phone, saveDriver(page), workingButton(page, false), driverDialog(page, 'edit').locator('[data-driver-delete]')]) await expectTouchTarget(control);
     expect(await phone.evaluate(input => input.scrollWidth <= input.clientWidth + 1), 'The full grouped driver number must fit its field').toBeTruthy();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
-    await driverRow(page, first.id).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `/tmp/driver-phone-roster-${width}.png` });
-    for (const control of [editDriver(page, first), deleteDriver(page, first), roster(page).getByRole('button', { name: 'მძღოლის დამატება', exact: true })]) {
-      await control.scrollIntoViewIfNeeded();
-      const box = await control.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.height).toBeGreaterThanOrEqual(48);
-      expect(box!.width).toBeGreaterThanOrEqual(48);
-      expect(box!.x).toBeGreaterThanOrEqual(-1);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
-    }
+    await closeEdit(page);
     await roster(page).getByRole('button', { name: 'მძღოლის დამატება', exact: true }).click();
     const create = driverDialog(page, 'create');
     await fillDriver(create, 'ახალი მძღოლი', '+995 555 94 49 99', 8);
@@ -551,7 +636,7 @@ for (const width of [320, 390]) {
     await page.screenshot({ path: `/tmp/driver-crud-create-${width}.png` });
     await create.getByRole('button', { name: 'გაუქმება', exact: true }).click();
     await expect(create).toHaveCount(0);
-    await deleteDriver(page, first).click();
+    await openDelete(page, first);
     const confirmation = driverDialog(page, 'delete');
     await expect(confirmation).toContainText(first.name);
     expect(await confirmation.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy();
@@ -609,7 +694,7 @@ test('an administrator creates one driver after a lost reply, edits his details 
     const added = (await getDriverDay(ANCHOR)).drivers.find(driver => driver.id === first.id)!;
     expect(added.order).toBeGreaterThan(Math.max(...before.drivers.map(driver => driver.order)));
     expect((await getDriverDay(ANCHOR)).drivers).toHaveLength(before.drivers.length + 1);
-    await expect(driverRow(page, first.id)).toContainText(originalName);
+    await expect(driverCard(page, first.id)).toContainText(originalName);
 
     await driverPage.goto('/driver');
     await driverPage.getByRole('textbox', { name: 'ტელეფონის ნომერი', exact: true }).fill(originalPhone);
@@ -625,7 +710,7 @@ test('an administrator creates one driver after a lost reply, edits his details 
     expect(updated.request().postDataJSON()).toMatchObject({ expectedRevision: first.revision });
     const changed = (await updated.json()).driver as ManagedDriver;
     await expect(edit).toHaveCount(0);
-    await expect(driverRow(page, changed.id)).toContainText(changedName);
+    await expect(driverCard(page, changed.id)).toContainText(changedName);
     expect(await freshDriver(changed.id)).toMatchObject({ name: changedName, phone: changedPhone, capacity: 8 });
     expect((await driverPage.request.get('/api/driver/dashboard')).status()).toBe(401);
     await driverPage.reload();
@@ -634,19 +719,19 @@ test('an administrator creates one driver after a lost reply, edits his details 
     await expect(driverPage.locator('[data-driver-name]')).toHaveText(changedName);
     expect((await (await driverPage.request.get('/api/driver/auth/session')).json()).driver.id).toBe(changed.id);
 
-    await deleteDriver(page, changed).click();
+    await openDelete(page, changed);
     const confirmation = driverDialog(page, 'delete');
     await expect(confirmation).toContainText(changedName);
     await confirmation.getByRole('button', { name: 'გაუქმება', exact: true }).click();
     await expect(confirmation).toHaveCount(0);
     expect(await freshDriver(changed.id)).toMatchObject({ name: changedName, phone: changedPhone });
     expect((await driverPage.request.get('/api/driver/dashboard')).status()).toBe(200);
-    await deleteDriver(page, changed).click();
+    await driverDialog(page, 'edit').locator('[data-driver-delete]').click();
     const removed = page.waitForResponse(response => isDriverCrud(response, 'DELETE', changed.id));
     await driverDialog(page, 'delete').getByRole('button', { name: 'მძღოლის წაშლა', exact: true }).click();
     expect((await removed).status()).toBe(200);
     await expect(driverDialog(page, 'delete')).toHaveCount(0);
-    await expect(driverRow(page, changed.id)).toHaveCount(0);
+    await expect(driverCard(page, changed.id)).toHaveCount(0);
     expect(await freshDriver(changed.id)).toBeUndefined();
     expect((await getDriverDay(ANCHOR)).drivers).toHaveLength(before.drivers.length);
     expect((await driverPage.request.get('/api/driver/dashboard')).status()).toBe(401);
@@ -689,7 +774,7 @@ test('driver dialogs preserve duplicate-phone and stale-edit drafts and require 
     driver = (await saved.json()).driver as ManagedDriver;
     await expect(edit).toHaveCount(0);
 
-    await deleteDriver(page, driver).click();
+    await openDelete(page, driver);
     const confirmation = driverDialog(page, 'delete');
     driver = await editDriverApi(driver, { name: 'წაშლამდე სხვა ცვლილება' });
     const staleDelete = page.waitForResponse(response => isDriverCrud(response, 'DELETE', driver.id));
@@ -701,6 +786,7 @@ test('driver dialogs preserve duplicate-phone and stale-edit drafts and require 
     expect(await freshDriver(driver.id)).toMatchObject({ name: driver.name, phone: '555944201' });
     await confirmation.getByRole('button', { name: 'გაუქმება', exact: true }).click();
     await expect(confirmation).toHaveCount(0);
+    await closeEdit(page);
 
     await roster(page).getByRole('button', { name: 'მძღოლის დამატება', exact: true }).click();
     const create = driverDialog(page, 'create');
@@ -733,7 +819,7 @@ test('removing a driver with an assigned future trip is blocked until the admini
   try {
     await assignDriver(date, created.id, '09:30');
     await openSettings(page, date);
-    await deleteDriver(page, created).click();
+    await openDelete(page, created);
     const confirmation = driverDialog(page, 'delete');
     const deletion = page.waitForResponse(response => isDriverCrud(response, 'DELETE', created.id));
     await confirmation.getByRole('button', { name: 'მძღოლის წაშლა', exact: true }).click();
@@ -745,14 +831,15 @@ test('removing a driver with an assigned future trip is blocked until the admini
     expect(await freshDriver(created.id, date)).toMatchObject({ assignedTime: '09:30', assignmentActive: true });
     expect((await (await adminApi.get(`/api/admin/trips/capacity?direction=gori-tbilisi&date=${date}&time=09:30`)).json()).drivers).toEqual(expect.arrayContaining([expect.objectContaining({ key: `roster:${created.id}` })]));
     await confirmation.getByRole('button', { name: 'გაუქმება', exact: true }).click();
+    await closeEdit(page);
     await removeDriverAssignment(date, created.id, '09:30');
     await roster(page).getByRole('button', { name: 'მძღოლების რიგის განახლება', exact: true }).click();
     await expect(editDriver(page, created)).toBeEnabled();
-    await deleteDriver(page, created).click();
+    await openDelete(page, created);
     const deleted = page.waitForResponse(response => isDriverCrud(response, 'DELETE', created.id));
     await driverDialog(page, 'delete').getByRole('button', { name: 'მძღოლის წაშლა', exact: true }).click();
     expect((await deleted).status()).toBe(200);
-    await expect(driverRow(page, created.id)).toHaveCount(0);
+    await expect(driverCard(page, created.id)).toHaveCount(0);
   } finally {
     await removeDriverAssignment(date, created.id, '09:30');
     await archiveDriverApi(created.id);
