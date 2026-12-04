@@ -15,7 +15,7 @@ export type PublicBookingManagement = {
     id: number; phone: string; direction: Direction; bookingType: BookingType; seats: number;
     luggage: boolean; dog: boolean; goriAddress: string; pickupStopName: string | null;
     didubeName: string; didubeAddress: string; date: string; time: string;
-    status: 'waiting' | 'confirmed' | 'cancelled';
+    status: 'waiting' | 'confirmed' | 'cancelled'; staffDecision?: 'rejected';
   };
   cancellation: { allowed: boolean; reason: 'ALREADY_CANCELLED' | 'DEPARTURE_TOO_CLOSE' | null; deadline: string | null };
   serverNow: string;

@@ -126,7 +126,8 @@ test('incoming counts exclude converted/deleted calls and deleted/confirmed orde
     assert.equal(f.reads.length, 2); // One session lookup and one scalar aggregate.
     assert.equal(f.reads[1].count, 1);
     assert.ok(f.reads[1].sql.includes('COUNT(*)'));
-    assert.ok(!f.reads.some(read => /passenger_|SELECT\s+\*/i.test(read.sql)));
+    // An indexed existence check can trigger a pending push retry. No subscription or passenger contact is loaded.
+    assert.ok(!f.reads.some(read => /passenger_(?!push_subscriptions)|endpoint|p256dh|auth_secret|SELECT\s+\*/i.test(read.sql)));
     assert.equal((await f.request('/admin/incoming-counts', 'GET', undefined, false)).status, 401);
   });
 });

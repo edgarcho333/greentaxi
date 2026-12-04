@@ -5,6 +5,34 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#073f32" />
     <meta name="description" content="GreenTaxi — დაჯავშნეთ მგზავრობა გორიდან თბილისში დღეს ან ხვალ: ადგილები, გზავნილი ან მთლიანი მანქანა." />
+    <script>
+      if (location.pathname === '/' || /^\/booking(?:\/|$)/.test(location.pathname)) {
+        // Chrome may offer installation before React or the booking form has loaded.
+        const install = window.greenTaxiPassengerInstall = { prompt: null, installed: false };
+        window.addEventListener('beforeinstallprompt', event => {
+          if (!/Android/i.test(navigator.userAgent)) return;
+          event.preventDefault();
+          install.prompt = event;
+        });
+        window.addEventListener('appinstalled', () => {
+          install.prompt = null;
+          install.installed = true;
+        });
+        const add = (tag, attributes) => {
+          const element = document.createElement(tag);
+          for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+          document.head.append(element);
+        };
+        add('link', { rel: 'manifest', href: '/passenger.webmanifest' });
+        add('link', { rel: 'apple-touch-icon', href: '/driver-icons/apple-touch-icon.png', sizes: '180x180' });
+        add('meta', { name: 'mobile-web-app-capable', content: 'yes' });
+        add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+        add('meta', { name: 'apple-mobile-web-app-title', content: 'GreenTaxi' });
+        if (window.isSecureContext && 'serviceWorker' in navigator) {
+          navigator.serviceWorker.register('/passenger-sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {});
+        }
+      }
+    </script>
     <title>GreenTaxi — გორი → თბილისი</title>
   </head>
   <body>

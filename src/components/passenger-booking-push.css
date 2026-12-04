@@ -1,0 +1,10 @@
+.passenger-booking-push, .passenger-booking-import { width: 100%; margin: 18px 0; padding: 18px; border: 1px solid #c1d9c6; border-radius: 11px; background: #f2f7ef; color: #234c30; text-align: left; }
+.passenger-booking-push h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-family: var(--font-body); font-size: 17px; }
+.passenger-booking-push p, .passenger-booking-import p { margin: 0; font-size: 14px; line-height: 1.65; }
+.passenger-booking-push button, .passenger-booking-import button { min-height: 46px; padding: 9px 15px; margin-top: 10px; border: 1px solid #09663c; border-radius: 8px; background: #09663c; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.passenger-booking-push button:disabled { opacity: .6; cursor: default; }
+.passenger-booking-push a { color: #09683e; text-decoration: underline; }
+.passenger-booking-import summary { cursor: pointer; font-weight: 650; line-height: 1.7; }
+.passenger-booking-import label { display: block; margin: 12px 0 6px; }
+.passenger-booking-import input { width: 100%; padding: 10px; min-height: 46px; border: 1px solid #8daa93; border-radius: 7px; font-size: 16px; }
+.passenger-booking-import p[role=alert] { color: #9c302f; }

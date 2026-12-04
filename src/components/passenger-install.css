@@ -1,0 +1,20 @@
+.passenger-install-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; padding: 6px 0; color: #08633e; background: transparent; border: 0; font-size: 14px; font-weight: 700; }
+.passenger-install-dialog { position: fixed; inset: auto 0 0; width: min(100%, 440px); max-width: 100%; max-height: calc(100dvh - 20px); margin: 0 auto; padding: 22px 22px max(22px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; border: 1px solid #cadbd0; border-radius: 24px 24px 0 0; background: #fff; color: #15382e; box-shadow: 0 -7px 35px #0d352e24; font-family: var(--font-body); }
+.passenger-install-dialog::backdrop { background: #092b23a8; }
+.passenger-install-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 15px; }
+.passenger-install-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; color: #076e44; background: #e2f2e8; }
+.passenger-install-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-color: #d7e2da; }
+.passenger-install-dialog h2 { margin: 0 0 8px; font: 700 22px/1.4 var(--font-body); }
+.passenger-install-dialog p, .passenger-install-steps { margin: 0; color: #40594d; font-size: 15px; line-height: 1.65; }
+.passenger-install-dialog .passenger-install-steps { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: #edf5ee; }
+.passenger-install-dialog ol.passenger-install-steps { padding-inline-start: 32px; }
+.passenger-install-steps li + li, .passenger-install-steps p + p { margin-top: 6px; }
+.passenger-install-dialog .passenger-install-version { margin-top: 9px; color: #52675a; font-size: 13px; }
+.passenger-install-steps svg { vertical-align: text-bottom; color: #087345; }
+.passenger-install-actions { display: grid; gap: 8px; margin-top: 20px; }
+.passenger-install-actions button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 10px; font-size: 15px; font-weight: 700; }
+.passenger-install-primary { background: #086b44; color: #fff; border-color: #086b44; }
+.passenger-install-later { background: #fff; color: #244d37; border-color: #c4d6c8; }
+@media (min-width: 600px) {
+  .passenger-install-dialog { inset: 0; margin: auto; border-radius: 22px; }
+}

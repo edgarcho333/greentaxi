@@ -92,7 +92,7 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
 
         for (let attempt = 0; attempt < 2; attempt++) {
           database = await createDatabase({ dbPath, databaseUrl, production: false });
-          assert.equal((await database.prepare('SELECT COUNT(*) AS count FROM schema_versions').get())?.count, 21);
+          assert.equal((await database.prepare('SELECT COUNT(*) AS count FROM schema_versions').get())?.count, 22);
           for (const table of tables) assert.equal(JSON.stringify(await database.prepare(query(table)).all()), snapshots.get(table), `${table} changed during additive status migration`);
           const calls = await database.prepare('SELECT id,call_status,ringing_hash FROM call_inquiries ORDER BY id').all();
           assert.deepEqual(calls.map(row => ({ ...row })), [

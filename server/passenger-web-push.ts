@@ -1,0 +1,89 @@
+import { createECDH, ECDH } from 'node:crypto';
+import { generateRequestDetails } from 'web-push';
+
+export type BrowserPushSubscription = { endpoint: string; keys: { p256dh: string; auth: string } };
+export type BookingPushResult = 'sent' | 'gone' | 'invalid' | 'retry';
+
+function pushEndpoint(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 4096 || /[\s\\]/.test(value)) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.port || url.username || url.password || url.hash || url.pathname === '/') return null;
+    const host = url.hostname;
+    const google = host === 'fcm.googleapis.com' && /^\/(?:fcm\/send|wp)\/.+/.test(url.pathname);
+    const apple = host.endsWith('.push.apple.com');
+    const firefox = host === 'updates.push.services.mozilla.com' && url.pathname.startsWith('/wpush/');
+    return google || apple || firefox ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function keyBytes(value: unknown, length: number): Buffer | null {
+  if (typeof value !== 'string' || value.length !== Math.ceil(length * 4 / 3)) return null;
+  const bytes = Buffer.from(value, 'base64url');
+  return bytes.length === length && bytes.toString('base64url') === value ? bytes : null;
+}
+
+// Accept the standard PushSubscription.toJSON() shape and retain only delivery fields.
+export function validateBrowserPushSubscription(raw: unknown): BrowserPushSubscription | null {
+  if (!raw || typeof raw !== 'object' || !('endpoint' in raw) || !('keys' in raw)) return null;
+  const endpoint = pushEndpoint(raw.endpoint);
+  const keys = raw.keys;
+  if (!endpoint || !keys || typeof keys !== 'object' || !('p256dh' in keys) || !('auth' in keys)) return null;
+  const publicKey = keyBytes(keys.p256dh, 65);
+  const auth = keyBytes(keys.auth, 16);
+  if (publicKey?.[0] !== 4 || !auth) return null;
+  try {
+    ECDH.convertKey(publicKey, 'prime256v1');
+    return { endpoint, keys: { p256dh: publicKey.toString('base64url'), auth: auth.toString('base64url') } };
+  } catch {
+    return null;
+  }
+}
+
+function vapidDetails() {
+  const publicKey = process.env.PASSENGER_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.PASSENGER_VAPID_PRIVATE_KEY;
+  const secret = keyBytes(privateKey, 32);
+  if (!publicKey || !privateKey || !secret || !keyBytes(publicKey, 65)) return null;
+  try {
+    const key = createECDH('prime256v1');
+    key.setPrivateKey(secret);
+    if (key.getPublicKey().toString('base64url') !== publicKey) return null;
+    return { subject: 'https://green-taxi.ge/', publicKey, privateKey };
+  } catch {
+    return null;
+  }
+}
+
+export function getPublicPushKey(): string | null {
+  return vapidDetails()?.publicKey ?? null;
+}
+
+export async function sendBookingPush(subscription: BrowserPushSubscription, notification: {
+  bookingId: number; decision: 'confirmed' | 'rejected';
+}): Promise<BookingPushResult> {
+  // Also validate persisted subscriptions when an outbox worker picks them up.
+  const destination = validateBrowserPushSubscription(subscription);
+  if (!destination) return 'invalid';
+  const vapid = vapidDetails();
+  if (!vapid) return 'retry';
+  try {
+    const encrypted = generateRequestDetails(destination, JSON.stringify({
+      bookingId: notification.bookingId, decision: notification.decision,
+    }), { vapidDetails: vapid, TTL: 24 * 60 * 60, urgency: 'high' });
+    const response = await fetch(destination.endpoint, {
+      method: 'POST', headers: encrypted.headers, body: new Uint8Array(encrypted.body),
+      redirect: 'manual', signal: AbortSignal.timeout(5_000),
+    });
+    await response.body?.cancel();
+    if (response.ok) return 'sent';
+    if (response.status === 404 || response.status === 410) return 'gone';
+    // A failed authorization, throttling or a provider outage does not revoke the subscription.
+    return 'retry';
+  } catch {
+    // Provider responses and library errors can contain the subscription capability URL.
+    return 'retry';
+  }
+}

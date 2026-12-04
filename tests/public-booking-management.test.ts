@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createECDH, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -8,12 +8,14 @@ import test from 'node:test';
 import pg from 'pg';
 import { createDatabase, postgresPoolOptions, type Database } from '../server/database.js';
 import { createApp } from '../server/index.js';
+import { drainPassengerPush } from '../server/passenger-push-queue.js';
+import type { sendBookingPush } from '../server/passenger-web-push.js';
 
 const DAY = '2030-01-02';
 const key = () => ({ 'Idempotency-Key': randomUUID() });
 type Owner = { id: number; token: string; managementUrl: string };
 
-async function fixture() {
+async function fixture(deliverPush?: typeof sendBookingPush) {
   const directory = mkdtempSync(join(tmpdir(), 'greentaxi-public-management-'));
   let pool: pg.Pool | undefined, schema: string | undefined, databaseUrl = '';
   if (process.env.TEST_DATABASE_URL) {
@@ -30,7 +32,7 @@ async function fixture() {
   const measured: Database = { prepare: sql => db.prepare(sql), exec: sql => db.exec(sql), close: () => db.close(),
     transaction: async operation => { transactions++; return db.transaction(operation); },
   };
-  const service = await createApp({ database: measured, production: false, now: () => clock, deferPhoneMigration: false });
+  const service = await createApp({ deliverPush, database: measured, production: false, now: () => clock, deferPhoneMigration: false });
   const server = await new Promise<Server>(resolve => { const listener = service.app.listen(0, '127.0.0.1', () => resolve(listener)); });
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const base = `http://127.0.0.1:${address.port}/api`;
@@ -218,4 +220,72 @@ test('website creation high-water survives cancellation and restoration while th
     counts = await f.ok('/admin/incoming-counts');
     assert.equal(counts.website, 1); assert.equal(counts.lastWebsiteId, first.id); assert.equal(counts.lastCreatedWebsiteId, latest.id);
   });
+});
+
+test('private push subscriptions are bounded per booking, replayable and only notify a committed staff decision', async () => {
+  const vapid = createECDH('prime256v1');
+  const original = [process.env.PASSENGER_VAPID_PUBLIC_KEY, process.env.PASSENGER_VAPID_PRIVATE_KEY];
+  process.env.PASSENGER_VAPID_PUBLIC_KEY = vapid.generateKeys().toString('base64url');
+  process.env.PASSENGER_VAPID_PRIVATE_KEY = Buffer.from(vapid.getPrivateKey().toString('hex').padStart(64, '0'), 'hex').toString('base64url');
+  const sent: Array<{ bookingId: number; decision: string }> = [];
+  const f = await fixture(async (_device, notification) => { sent.push(notification); return 'retry'; });
+  try {
+    const owner = await create(f), other = await create(f);
+    const path = `/public/bookings/${owner.id}/push`;
+    const headers = { Authorization: `Bearer ${owner.token}` };
+    const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', keys: {
+      auth: randomBytes(16).toString('base64url'), p256dh: createECDH('prime256v1').generateKeys().toString('base64url'),
+    } };
+    assert.equal((await f.request(path, 'PUT', subscription, { Authorization: `Bearer ${other.token}` })).status, 404);
+    assert.equal((await f.request(path, 'PUT', {...subscription,endpoint:'https://green-taxi.ge/api/admin'}, headers)).status, 400);
+    assert.equal((await f.request(path, 'PUT', subscription, headers)).status, 200);
+    assert.equal((await f.request(path, 'PUT', subscription, headers)).status, 200);
+    for (const suffix of [2, 3, 4]) await f.ok(path, 'PUT', {...subscription, endpoint: subscription.endpoint+suffix}, headers);
+    assert.equal((await f.request(path, 'PUT', {...subscription,endpoint:subscription.endpoint+'5'}, headers)).data.code, 'DEVICE_LIMIT');
+    const revoke = { endpoint: subscription.endpoint + '2' };
+    assert.equal((await f.request(path, 'DELETE', revoke, { Authorization: `Bearer ${other.token}` })).status, 404);
+    await f.ok(path, 'DELETE', revoke, headers);
+    assert.deepEqual(await f.ok(path, 'DELETE', revoke, headers), { subscribed: false });
+    await f.ok(path, 'PUT', { ...subscription, endpoint: subscription.endpoint+'5' }, headers);
+    assert.equal(sent.length, 0);
+    const item = await row(f, owner), decisionPath = `/admin/website-bookings/${owner.id}/reject`;
+    const decisionKey = key(), decisionBody = {expectedUpdatedAt:item.updatedAt};
+    await f.ok(decisionPath, 'POST', decisionBody, decisionKey);
+    assert.equal((await f.request(path, 'PUT', subscription, headers)).data.code,'BOOKING_DECIDED');
+    assert.deepEqual(sent, Array(4).fill({bookingId:owner.id,decision:'rejected'}));
+    assert.equal((await manage(f, owner)).data.booking.staffDecision, 'rejected');
+    await f.ok(decisionPath,'POST',decisionBody,decisionKey);
+    assert.equal(sent.length,4);
+
+    // Simultaneous workers claim a due delivery only once. Simulate a missing subscription for one browser.
+    const delivered: string[] = [];
+    const retryClock = () => new Date('2030-01-01T04:02:00Z');
+    const deliver: typeof sendBookingPush = async device => {
+      delivered.push(device.endpoint);
+      return device.endpoint.endsWith('4') ? 'gone' : 'sent';
+    };
+    await Promise.all([drainPassengerPush(f.db, retryClock, deliver), drainPassengerPush(f.db, retryClock, deliver)]);
+    assert.equal(new Set(delivered).size,4); assert.equal(delivered.length,4);
+    assert.equal(await drainPassengerPush(f.db, retryClock, deliver),0);
+    assert.equal((await f.db.prepare('SELECT COUNT(*) AS count FROM passenger_push_subscriptions WHERE booking_id=?').get(owner.id))!.count,3);
+    await f.ok(`/admin/bookings/${owner.id}/restore`,'POST',{});
+    assert.equal((await manage(f, owner)).data.booking.status, 'waiting');
+    assert.equal((await manage(f, owner, 'POST')).data.booking.staffDecision, undefined);
+    assert.equal((await manage(f, owner)).data.booking.staffDecision, undefined);
+    assert.equal(await drainPassengerPush(f.db,retryClock,deliver),0);
+    // A failed business transaction cannot leak a queued notification.
+    const second = {...headers, Authorization:`Bearer ${other.token}`};
+    await f.ok(`/public/bookings/${other.id}/push`, 'PUT', subscription, second);
+    const stale = await f.request(`/admin/website-bookings/${other.id}/confirm`, 'POST', {expectedUpdatedAt:'2001-01-01T00:00:00.000Z'}, key());
+    assert.equal(stale.status,409); assert.equal(sent.length,4);
+    await confirm(f, other);
+    assert.deepEqual(sent.at(-1),{bookingId:other.id,decision:'confirmed'});
+    assert.equal((await f.request('/internal/passenger-push/drain','GET',undefined,{},false)).status,401);
+  } finally {
+    for (const [index,key] of ['PASSENGER_VAPID_PUBLIC_KEY','PASSENGER_VAPID_PRIVATE_KEY'].entries()) {
+      if (original[index] === undefined) delete process.env[key];
+      else process.env[key]=original[index];
+    }
+    await f.close();
+  }
 });

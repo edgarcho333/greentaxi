@@ -63,9 +63,9 @@ test('driver install metadata and worker have a driver scope and never cache API
     return { scope: new URL(registration.scope).pathname, caches: await caches.keys() };
   });
   expect(worker).toEqual({ scope: '/driver', caches: [] });
-  // The ordinary booking page does not advertise the driver app.
+  // The passenger and driver apps have distinct identities on the same origin.
   await page.goto('/');
-  await expect(page.locator('head link[rel="manifest"]')).toHaveCount(0);
+  await expect(page.locator('head link[rel="manifest"]')).toHaveAttribute('href', '/passenger.webmanifest');
 });
 
 test('dismissal survives reload, instructions can be reopened, and the offer returns after a week', async ({ page }) => {

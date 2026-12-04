@@ -19,13 +19,16 @@ import { assignTravelGroup } from './travel-groups.js';
 import { PUBLIC_BOOKING_DIRECTION, publicBookingWindow, type PublicBookingWindow } from '../shared/public-booking.js';
 import { issuePublicBookingAccess, mountPublicBookingManagement } from './public-booking-management.js';
 
+import { clearPassengerDecision, drainPassengerPush, pushDueSql, queuePassengerDecision } from './passenger-push-queue.js';
+import { getPublicPushKey, type sendBookingPush } from './passenger-web-push.js';
+
 const scrypt = promisify(scryptCallback);
 const DIRECTIONS: Direction[] = ['gori-tbilisi', 'tbilisi-gori'];
 const SESSION_LIFETIME = 7 * 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = 'greentaxi_session';
 type Row = Record<string, any>;
 type ContextRequest = Request & { employee?: User };
-type Options = { database?: Database; databaseUrl?: string; dbPath?: string; production?: boolean; setupToken?: string; now?: () => Date; deferPhoneMigration?: boolean };
+type Options = { database?: Database; databaseUrl?: string; dbPath?: string; production?: boolean; setupToken?: string; now?: () => Date; deferPhoneMigration?: boolean; deliverPush?: typeof sendBookingPush };
 
 class HttpError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message); }
@@ -159,6 +162,12 @@ export async function createApp(options: Options = {}) {
   const db = options.database ?? await createDatabase({ dbPath: options.dbPath ?? process.env.DB_PATH, databaseUrl: options.databaseUrl ?? process.env.DATABASE_URL, production });
   const now = options.now ?? (() => new Date());
   const setupToken = options.setupToken ?? process.env.ADMIN_SETUP_TOKEN;
+  // This is awaited before ending the serverless response, after the booking commits.
+  // If delivery or acknowledgement is interrupted, the durable lease expires for retry.
+  const flushPassengerPush = async (bookingId?: number) => {
+    try { await drainPassengerPush(db, now, options.deliverPush, bookingId); }
+    catch { /* Delivery retries independently of the operator's successful decision. */ }
+  };
   const app = express();
   app.disable('x-powered-by');
   if (production) app.set('trust proxy', 1);
@@ -428,9 +437,9 @@ export async function createApp(options: Options = {}) {
     }
     return inputs;
   }
-  async function idempotent(req: ContextRequest, res: Response, scope: string, operation: () => Promise<unknown>, status = 201) {
+  async function idempotent(req: ContextRequest, res: Response, scope: string, operation: () => Promise<unknown>, status = 201, afterCommit?: () => Promise<void>) {
     const key = req.get('Idempotency-Key');
-    if (!key) { const response = await transaction(operation); res.status(status).json(response); return; }
+    if (!key) { const response = await transaction(operation); await afterCommit?.(); res.status(status).json(response); return; }
     if (!/^[A-Za-z0-9._:-]{8,128}$/.test(key)) reject(400, 'მოთხოვნის იდენტიფიკატორი არასწორია.', 'VALIDATION');
     const requestHash = digest(JSON.stringify(req.body));
     const output = await transaction(async () => {
@@ -443,6 +452,7 @@ export async function createApp(options: Options = {}) {
       (await db.prepare('INSERT INTO idempotency(scope,key,request_hash,status,response,created_at) VALUES (?,?,?,?,?,?)').run(scope, key, requestHash, status, JSON.stringify(response), now().getTime()));
       return { status, response };
     });
+    await afterCommit?.();
     const response = output.response;
     // Preserve the original raw-body idempotency hash while presenting legacy booking snapshots consistently.
     res.status(output.status).json(response && typeof response === 'object' && 'phone' in response && typeof response.phone === 'string'
@@ -511,6 +521,17 @@ export async function createApp(options: Options = {}) {
       return { id: created.id, managementUrl };
     });
   });
+  app.get('/api/public/push/config', (_req, res) => {
+    res.json({ publicKey: getPublicPushKey() });
+  });
+  app.get('/api/internal/passenger-push/drain', async (req, res) => {
+    const secret = process.env.CRON_SECRET;
+    if (!secret || !timingSafeEqual(Buffer.from(digest(req.get('Authorization') ?? '')), Buffer.from(digest('Bearer ' + secret)))) reject(401, 'წვდომა აკრძალულია.', 'UNAUTHORIZED');
+    // Expired subscriptions contain provider capabilities and should be removed.
+    await db.prepare('DELETE FROM passenger_push_subscriptions WHERE expires_at<=?').run(now().getTime());
+    const processed = await drainPassengerPush(db, now, options.deliverPush);
+    res.json({ processed });
+  });
   mountPublicBookingManagement(app, { database: db, now, reject, rateLimit,
     audit: (action, bookingId, details) => audit(action, undefined, bookingId, details),
   });
@@ -540,10 +561,12 @@ export async function createApp(options: Options = {}) {
     // deleted orders, so restoring an older order never generates another alert.
     // Both maxima share one snapshot. An idle poll touches only indexed keys.
     const pending = after === null ? 'NULL' : `(SELECT MAX(id) FROM bookings WHERE id>? AND ${pendingWebsite})`;
-    const args = after === null ? [tokenHash] : [after, tokenHash];
-    const row = await db.prepare(`SELECT (SELECT MAX(id) FROM bookings) AS cursor, ${pending} AS latest
+    const stamp = now().getTime();
+    const args = [...(after === null ? [] : [after]), stamp, stamp, tokenHash];
+    const row = await db.prepare(`SELECT (SELECT MAX(id) FROM bookings) AS cursor, ${pending} AS latest, ${pushDueSql} AS push_due
       FROM call_devices WHERE token_hash=? AND active=1`).get(...args);
     if (!row) reject(401, 'მოწყობილობის წვდომა გაუქმებულია ან კოდი არასწორია.', 'DEVICE_UNAUTHORIZED');
+    if (row.push_due) await flushPassengerPush();
     res.json({ cursor: Number(row.cursor ?? 0), latestPendingId: row.latest == null ? null : Number(row.latest) });
   });
   app.get('/api/integrations/android/website-bookings', async (req, res) => {
@@ -734,12 +757,15 @@ export async function createApp(options: Options = {}) {
   });
   app.get('/api/admin/incoming-counts', async (_req, res) => {
     // Header polling needs counts, not every call's passenger history and address.
+    const stamp = now().getTime();
     const row = await db.prepare(`SELECT
+      ${pushDueSql} AS push_due,
       (SELECT COUNT(*) FROM call_inquiries WHERE deleted_at IS NULL AND booking_id IS NULL) AS calls,
       (SELECT COUNT(*) FROM bookings WHERE deleted_at IS NULL AND status='waiting') AS bookings,
       (SELECT COUNT(*) FROM bookings WHERE deleted_at IS NULL AND status='waiting' AND source='public') AS website,
       (SELECT MAX(id) FROM bookings WHERE deleted_at IS NULL AND status='waiting' AND source='public') AS last_website_id,
-      (SELECT MAX(id) FROM bookings WHERE source='public') AS last_created_website_id`).get();
+      (SELECT MAX(id) FROM bookings WHERE source='public') AS last_created_website_id`).get(stamp, stamp);
+    if (row?.push_due) await flushPassengerPush();
     const calls = Number(row?.calls ?? 0);
     const bookings = Number(row?.bookings ?? 0);
     res.json({ calls, bookings, total: calls + bookings, website: Number(row?.website ?? 0), lastWebsiteId: row?.last_website_id == null ? null : Number(row.last_website_id), lastCreatedWebsiteId: row?.last_created_website_id == null ? null : Number(row.last_created_website_id) });
@@ -992,10 +1018,11 @@ export async function createApp(options: Options = {}) {
         .run(day, slotTime, websiteUpdatedAt(row), row.id);
       if (row.booking_type === 'whole_car') await protectWholeCars(day);
       await audit('website.confirm', req.employee, row.id, { date: day, time: slotTime });
+      await queuePassengerDecision(db, row.id, 'confirmed', now());
       const confirmed = await getBooking(row.id);
       await saveProfile(confirmed);
       return booking(confirmed);
-    }, 200);
+    }, 200, () => flushPassengerPush(numberId(req.params.id)));
   });
   app.post('/api/admin/website-bookings/:id/reject', async (req: ContextRequest, res) => {
     requireWebsiteKey(req);
@@ -1004,8 +1031,9 @@ export async function createApp(options: Options = {}) {
       const stamp = websiteUpdatedAt(row);
       await db.prepare('UPDATE bookings SET deleted_at=?,updated_at=? WHERE id=?').run(stamp, stamp, row.id);
       await audit('website.reject', req.employee, row.id);
+      await queuePassengerDecision(db, row.id, 'rejected', now());
       return booking(await getBooking(row.id));
-    }, 200);
+    }, 200, () => flushPassengerPush(numberId(req.params.id)));
   });
   app.get('/api/admin/bookings', async (req, res) => {
     const scope = req.query.scope ?? 'all';
@@ -1078,10 +1106,11 @@ export async function createApp(options: Options = {}) {
       (await db.prepare("UPDATE bookings SET assigned_date=?,assigned_time=?,status='confirmed',updated_at=? WHERE id=?").run(day, slotTime, now().toISOString(), row.id));
       if (row.booking_type === 'whole_car') await protectWholeCars(day);
       (await audit('confirm', req.employee, row.id, { date: day, time: slotTime }));
+      if (row.source === 'public') await queuePassengerDecision(db, row.id, 'confirmed', now());
       const confirmed = await getBooking(row.id);
       await saveProfile(confirmed);
       return booking(confirmed);
-    }, 200));
+    }, 200, () => flushPassengerPush(numberId(req.params.id))));
   });
   app.post('/api/admin/bookings/:id/move', async (req: ContextRequest, res) => {
     const result = await transaction(async () => {
@@ -1106,9 +1135,14 @@ export async function createApp(options: Options = {}) {
         const stamp = now().toISOString();
         (await db.prepare('UPDATE bookings SET deleted_at=?,updated_at=? WHERE id=?').run(stamp, stamp, row.id));
         (await audit('delete', req.employee, row.id));
+        if (row.source === 'public') {
+          if (row.status === 'waiting') await queuePassengerDecision(db, row.id, 'rejected', now());
+          else await clearPassengerDecision(db, row.id);
+        }
       }
       return booking((await getBooking(row.id)));
     });
+    if (result.source === 'public') await flushPassengerPush(result.id);
     res.json(result);
   });
   app.post('/api/admin/bookings/:id/restore', async (req: ContextRequest, res) => {
@@ -1127,6 +1161,7 @@ export async function createApp(options: Options = {}) {
       }
       (await db.prepare('UPDATE bookings SET deleted_at=NULL,assigned_date=?,assigned_time=?,updated_at=? WHERE id=?').run(day, slotTime, now().toISOString(), row.id));
       if (row.booking_type === 'whole_car' && row.status === 'confirmed') await protectWholeCars(day!);
+      if (row.source === 'public') await clearPassengerDecision(db, row.id);
       (await audit('restore', req.employee, row.id, { date: day, time: slotTime }));
       return booking((await getBooking(row.id)));
     });

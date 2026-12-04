@@ -5,6 +5,9 @@ import { PUBLIC_BOOKING_OFFICE_PHONE } from '../shared/public-booking.js';
 import { normalizePhone } from '../shared/phone.js';
 import type { Database, DatabaseRow } from './database.js';
 
+import { clearPassengerDecision, storePassengerSubscription } from './passenger-push-queue.js';
+import { getPublicPushKey, validateBrowserPushSubscription } from './passenger-web-push.js';
+
 const tokenPattern = /^gtbooking_[A-Za-z0-9_-]{43}$/;
 const cancellationLeadTime = 60 * 60 * 1_000;
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -30,6 +33,7 @@ function management(row: DatabaseRow, now: Date): PublicBookingManagement {
     : confirmed && (deadline === null || now.getTime() > deadline) ? 'DEPARTURE_TOO_CLOSE' : null;
   return {
     booking: {
+      ...(cancelled && !confirmed && ['delete', 'website.reject'].includes(row.last_disposition) ? { staffDecision: 'rejected' as const } : {}),
       id: row.id, phone: normalizePhone(row.phone) ?? row.phone, direction: row.direction,
       bookingType: row.booking_type ?? 'passenger', seats: row.seats,
       luggage: Boolean(row.luggage), dog: Boolean(row.dog), goriAddress: row.gori_address,
@@ -60,7 +64,11 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
   const requireFormat: RequestHandler = (req, _res, next) => { credentials(String(req.params.id), req.get('Authorization')); next(); };
   async function owned(rawId: string, authorization: string | undefined): Promise<DatabaseRow> {
     const { id, token } = credentials(rawId, authorization);
-    const row = await database.prepare(`SELECT bookings.* FROM bookings
+    const row = await database.prepare(`SELECT bookings.*,
+      CASE WHEN bookings.deleted_at IS NOT NULL AND bookings.status='waiting' THEN
+        (SELECT action FROM audit_log WHERE booking_id=bookings.id
+          AND action IN ('website.reject','delete','public.cancel','restore') ORDER BY id DESC LIMIT 1)
+      END AS last_disposition FROM bookings
       JOIN public_booking_access access ON access.booking_id=bookings.id
       WHERE bookings.id=? AND bookings.source='public' AND access.token_hash=?`).get(id, tokenHash(token));
     return row ?? unavailable();
@@ -69,6 +77,26 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
   app.get('/api/public/bookings/:id', requireFormat, rateLimit('public-booking-management-read', 600, 15 * 60 * 1_000), async (req, res) => {
     const row = await owned(String(req.params.id), req.get('Authorization'));
     res.json(management(row, now()));
+  });
+  app.put('/api/public/bookings/:id/push', requireFormat, rateLimit('public-booking-push', 60, 15 * 60 * 1_000), async (req, res) => {
+    await owned(String(req.params.id), req.get('Authorization'));
+    const subscription = validateBrowserPushSubscription(req.body);
+    if (!subscription) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
+    if (!getPublicPushKey()) reject(503, 'შეტყობინებები დროებით მიუწვდომელია.', 'PUSH_UNAVAILABLE');
+    await database.transaction(async () => {
+      const row = await owned(String(req.params.id), req.get('Authorization'));
+      if (row.status !== 'waiting' || row.deleted_at !== null) reject(409, 'განაცხადი უკვე დამუშავებულია.', 'BOOKING_DECIDED');
+      if (!await storePassengerSubscription(database, row.id, subscription!, now())) reject(409, 'ამ ჯავშნისთვის მოწყობილობების ლიმიტი შევსებულია.', 'DEVICE_LIMIT');
+    });
+    res.json({ subscribed: true });
+  });
+  app.delete('/api/public/bookings/:id/push', requireFormat, rateLimit('public-booking-push', 60, 15 * 60 * 1_000), async (req, res) => {
+    const row = await owned(String(req.params.id), req.get('Authorization'));
+    const endpoint = req.body.endpoint;
+    if (typeof endpoint !== 'string' || !endpoint.length || endpoint.length > 4096) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
+    await database.prepare('DELETE FROM passenger_push_subscriptions WHERE booking_id=? AND endpoint_hash=?')
+      .run(row.id, createHash('sha256').update(endpoint).digest('hex'));
+    res.json({ subscribed: false });
   });
   app.post('/api/public/bookings/:id/cancel', requireFormat, rateLimit('public-booking-cancel', 40, 15 * 60 * 1_000), async (req, res) => {
     // Reject unauthorized callers before competing for the global booking lock.
@@ -85,6 +113,7 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
         'რეისამდე ერთ საათზე ნაკლებია დარჩენილი. მგზავრობის საფასური გადასახდელია; დაუკავშირდით ოფისს.', 'DEPARTURE_TOO_CLOSE');
       const stamp = new Date(Math.max(at.getTime(), new Date(row.updated_at).getTime() + 1)).toISOString();
       await database.prepare('UPDATE bookings SET deleted_at=?,updated_at=? WHERE id=?').run(stamp, stamp, row.id);
+      await clearPassengerDecision(database, row.id);
       await audit('public.cancel', row.id, { source: 'public', previousStatus: row.status });
       return management({ ...row, deleted_at: stamp, updated_at: stamp }, at);
     });

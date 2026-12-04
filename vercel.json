@@ -10,6 +10,7 @@
       "includeFiles": "server/migrations/**"
     }
   },
+  "crons": [{ "path": "/api/internal/passenger-push/drain", "schedule": "17 8 * * *" }],
   "redirects": [
     { "source": "/downloads/GreenTaxi-Phone-Pilot.apk", "destination": "/downloads/GreenTaxi-Samsung-2.apk", "permanent": false },
     { "source": "/downloads/phone-pilot-release.json", "destination": "/downloads/samsung-v2-release.json", "permanent": false }
