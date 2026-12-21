@@ -8,7 +8,7 @@ import {
   Keyboard,
   type TextStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   FadeInDown,
   FadeOutUp,
@@ -57,6 +57,8 @@ export default function Home() {
   const showToast = useToast();
   const reduce = useReducedMotion();
   const { small, u, w } = useSize();
+  const insets = useSafeAreaInsets();
+  const [androidKbdPad, setAndroidKbdPad] = useState(0);
   const [reverse, direction] = useState(false);
   const [focused, focus] = useState(false);
   const ka = lang === 'ka';
@@ -99,6 +101,22 @@ export default function Home() {
   const [confirmedId, confirm] = useState<number | null>(null);
   const goTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      // On Android edge-to-edge, tabBarHideOnKeyboard hides the tab bar even when
+      // a hardware keyboard or minimal IME bar is active, so ensure the sticky CTA
+      // always clears the system navigation bar.
+      const kbdH = e.endCoordinates?.height ?? 0;
+      setAndroidKbdPad(kbdH > insets.bottom + 80 ? 0 : Math.max(insets.bottom, 16));
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setAndroidKbdPad(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [insets.bottom]);
+
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -865,7 +883,8 @@ export default function Home() {
           <View
             style={{
               paddingHorizontal: Math.max(14, 16 * u),
-              paddingVertical: 10,
+              paddingTop: 10,
+              paddingBottom: 10 + androidKbdPad,
               backgroundColor: '#ffffff',
               borderTopWidth: 1,
               borderTopColor: line,

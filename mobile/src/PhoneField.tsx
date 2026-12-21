@@ -1,5 +1,6 @@
 import { useState, type Ref } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { Check, ChevronDown } from 'lucide-react-native';
 import { normalizePhone } from '../../shared/phone';
@@ -67,6 +68,7 @@ export function PhoneField({
 }) {
   const { index, label, t } = useLanguage();
   const { u, small } = useSize();
+  const insets = useSafeAreaInsets();
   const [show, choose] = useState(false);
   const [focused, focus] = useState(false);
   const shake = useShake(shakeKey);
@@ -138,7 +140,14 @@ export function PhoneField({
           color: ink,
         }}
       />
-      <Modal transparent visible={show} animationType="fade" onRequestClose={() => choose(false)}>
+      <Modal
+        transparent
+        statusBarTranslucent
+        navigationBarTranslucent
+        visible={show}
+        animationType="fade"
+        onRequestClose={() => choose(false)}
+      >
         <Pressable
           accessibilityLabel={label('close')}
           style={{ flex: 1, backgroundColor: '#07241566' }}
@@ -149,7 +158,9 @@ export function PhoneField({
             backgroundColor: '#ffffff',
             borderTopLeftRadius: 26,
             borderTopRightRadius: 26,
-            padding: 20,
+            paddingTop: 20,
+            paddingHorizontal: 20,
+            paddingBottom: Math.max(20, insets.bottom + 10),
             maxHeight: '78%',
             borderTopWidth: 1,
             borderColor: line,

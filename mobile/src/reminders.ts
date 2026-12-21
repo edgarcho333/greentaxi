@@ -17,6 +17,12 @@ export async function syncReminders(snapshots: Snapshot[]) {
   if (!canSchedule) return;
   try {
     const Notifications = await import('expo-notifications');
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('bookings', {
+        name: 'ჯავშნები',
+        importance: Notifications.AndroidImportance.HIGH,
+      });
+    }
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted) return;
 
