@@ -56,13 +56,13 @@ export async function syncReminders(snapshots: Snapshot[]) {
           id: key1h(b.id),
           at: departureMs - 60 * 60_000,
           title: 'Green Taxi · 1 საათში',
-          body: `რეისი ${b.time} (${routeText}) 1 საათში გადის — უფასო გაუქმების ბოლო ვადა ახლოვდება.`,
+          body: `რეისი ${b.time} (${routeText}) 1 საათში გადის.`,
         },
         {
           id: key15m(b.id),
           at: departureMs - 15 * 60_000,
           title: 'Green Taxi · 15 წუთში',
-          body: `მზად იყავით — გასვლა ${b.time}-ზე (${pickupText}).`,
+          body: `მზად იყავით, გასვლა ${b.time}-ზე (${pickupText}).`,
         },
       ];
 

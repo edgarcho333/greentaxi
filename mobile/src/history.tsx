@@ -70,7 +70,12 @@ export const summary = (b: Booking, { label, t }: Copy) =>
       ? label('car')
       : b.bookingType === 'parcel'
         ? label('parcel')
-        : b.seats + t(' ადგილი', b.seats === 1 ? ' seat' : ' seats', ' мест.'),
+        : b.seats +
+          t(
+            ' ადგილი',
+            b.seats === 1 ? ' seat' : ' seats',
+            b.seats === 1 ? ' место' : b.seats < 5 ? ' места' : ' мест',
+          ),
     b.luggage && label('bag'),
     b.dog && label('pet'),
   ]
@@ -115,9 +120,11 @@ function LiveDot({ color }: { color: string }) {
   );
 }
 
-export function Badge({ b }: { b: Booking }) {
+export function Badge({ b, ended = false }: { b: Booking; ended?: boolean }) {
   const theme = status(b, useLanguage());
-  const live = b.staffDecision !== 'rejected' && (b.status === 'waiting' || b.status === 'confirmed');
+  // A trip that has already left is no longer live, even if it was never confirmed.
+  const live =
+    !ended && b.staffDecision !== 'rejected' && (b.status === 'waiting' || b.status === 'confirmed');
   const Icon = b.status === 'waiting' ? ClockIcon : b.status === 'confirmed' ? CheckCircleIcon : XCircleIcon;
   return (
     <View
@@ -316,7 +323,7 @@ export function History({ alerts = false }: { alerts?: boolean }) {
                           <T style={s.title}>
                             {dayLabel(b.date, lang)} {b.date.slice(0, 4)} · {b.time}
                           </T>
-                          <Badge b={b} />
+                          <Badge b={b} ended={!!data && !isActive({ id, data })} />
                           {!alerts && (
                             <T style={s.text}>
                               {summary(b, language)} · {stops(b)[0]}

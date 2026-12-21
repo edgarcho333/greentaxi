@@ -249,7 +249,7 @@ function Ticket({ id }: { id: number }) {
               </View>
             </View>
             <View style={{ padding: 18, gap: 16 }}>
-              <Badge b={b} />
+              <Badge b={b} ended={!!departed} />
               <View style={{ gap: 13 }}>
                 {stops(b).map((name, i) => (
                   <View style={[s.row, { gap: 12 }]} key={i}>

@@ -15,6 +15,7 @@ import { ArrowIcon, PhoneIcon } from './Icons';
 import { useLanguage } from './language';
 import { office, officeLabel } from './api';
 import { hapticImpact, hapticSelect } from './haptics';
+import { useToast } from './Toast';
 
 // Flagship Green Taxi mobile palette: botanical emerald + crisp alabaster surfaces
 export const green = '#0a6334',
@@ -113,8 +114,24 @@ export function Button({
   );
 }
 
+/** Opens a phone number or web link, and says so when the device cannot (iPad, simulator, no dialer). */
+export function useOpenLink() {
+  const showToast = useToast();
+  const { t } = useLanguage();
+  return (url: string, shown = url.replace(/^tel:/, '')) =>
+    void Linking.openURL(url).catch(() =>
+      showToast(
+        url.startsWith('tel:')
+          ? t('ზარი ვერ დაიწყო. ნომერი ' + shown, 'Could not start the call. Number ' + shown, 'Не удалось позвонить. Номер ' + shown)
+          : t('ბმული ვერ გაიხსნა.', 'Could not open the link.', 'Не удалось открыть ссылку.'),
+        'error',
+      ),
+    );
+}
+
 export function PhoneButton() {
-  return <Button title={officeLabel} call press={() => void Linking.openURL(office)} />;
+  const openLink = useOpenLink();
+  return <Button title={officeLabel} call press={() => openLink(office, '+995 ' + officeLabel)} />;
 }
 
 export function Page({

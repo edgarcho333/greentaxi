@@ -1,12 +1,13 @@
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { ExternalLink } from 'lucide-react-native';
 import { ChevronRightIcon, DocIcon, PhoneIcon, ShieldIcon, SupportIcon } from '../Icons';
-import { Page, T, Tap, s, green, gray, ink, line } from '../ui';
+import { Page, T, Tap, s, green, gray, ink, line, useOpenLink } from '../ui';
 import { useLanguage } from '../language';
 import { office, officeLabel } from '../api';
 import { PUBLIC_TOMORROW_MAX_TIME } from '../../../shared/public-booking';
 
 export default function Help() {
+  const openLink = useOpenLink();
   const { lang, label, t } = useLanguage();
   const lines = [
     { name: label('mobile'), tel: office, number: '+995 ' + officeLabel },
@@ -34,7 +35,7 @@ export default function Help() {
       {lines.map(({ name, tel, number }) => (
         <Tap
           key={tel}
-          onPress={() => void Linking.openURL(tel)}
+          onPress={() => openLink(tel, number)}
           accessibilityLabel={name + ' ' + number}
           style={[s.card, s.row]}
         >
@@ -60,7 +61,7 @@ export default function Help() {
         </Tap>
       ))}
       <T style={s.text}>
-        Green Taxi · {label('gori')} — {label('tbilisi')}
+        Green Taxi · {label('gori')} - {label('tbilisi')}
       </T>
       <View style={s.card}>
         <T weight="title">{t('როგორ დავჯავშნო?', 'How to book', 'Как оформить заказ')}</T>
@@ -102,7 +103,7 @@ export default function Help() {
             key={url}
             accessibilityRole="link"
             accessibilityLabel={title}
-            onPress={() => void Linking.openURL(url)}
+            onPress={() => openLink(url)}
             style={[
               s.row,
               {
