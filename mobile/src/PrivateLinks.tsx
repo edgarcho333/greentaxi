@@ -50,7 +50,7 @@ export function ImportLink() {
     }
   }
   return (
-    <View style={[s.card, { backgroundColor: '#ebf6f0' }]}>
+    <View style={[s.card, { backgroundColor: '#f0f6ee', borderColor: '#d7e4d1' }]}>
       <Tap
         style={s.split}
         accessibilityState={{ expanded }}
@@ -91,7 +91,9 @@ export function ImportLink() {
             }}
             editable={!busy}
             style={{
-              borderRadius: 12,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: '#cbd9ce',
               backgroundColor: 'white',
               color: ink,
               fontFamily: 'FiraGO',
@@ -148,7 +150,17 @@ export function CopyLink({ id }: { id: number }) {
         )}
       </T>
       <Tap
-        style={[s.row, { minHeight: 44, justifyContent: 'center', borderRadius: 12, backgroundColor: 'white' }]}
+        style={[
+          s.row,
+          {
+            minHeight: 44,
+            justifyContent: 'center',
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: '#cbd9ce',
+            backgroundColor: '#f5f8f3',
+          },
+        ]}
         onPress={copy}
       >
         <Copy size={18} color={green} />

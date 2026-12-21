@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OrdersProvider } from '../orders';
 import { LanguageProvider, useLanguage } from '../language';
 import { useSize } from '../Journey';
+import { green, gray, line, selected } from '../ui';
 
 function tab(title: string, Icon: LucideIcon, flex = 1) {
   return {
@@ -15,7 +16,7 @@ function tab(title: string, Icon: LucideIcon, flex = 1) {
     tabBarAccessibilityLabel: title,
     tabBarItemStyle: { flex },
     tabBarIcon: function IconView({ focused }: { focused: boolean }) {
-      const color = focused ? '#0a751b' : '#656964';
+      const color = focused ? green : gray;
       return (
         <View style={{ alignItems: 'center', justifyContent: 'center' }}>
           {focused && (
@@ -23,9 +24,9 @@ function tab(title: string, Icon: LucideIcon, flex = 1) {
               style={{
                 height: 3,
                 width: 34,
-                backgroundColor: '#369e1a',
-                borderBottomLeftRadius: 4,
-                borderBottomRightRadius: 4,
+                backgroundColor: green,
+                borderBottomLeftRadius: 3,
+                borderBottomRightRadius: 3,
                 position: 'absolute',
                 top: -7,
               }}
@@ -34,8 +35,8 @@ function tab(title: string, Icon: LucideIcon, flex = 1) {
           <Icon
             color={color}
             size={21}
-            strokeWidth={focused ? 2.2 : 1.9}
-            fill={focused ? '#dcf4bc' : 'none'}
+            strokeWidth={focused ? 2.2 : 1.8}
+            fill={focused ? selected : 'none'}
             style={{ transform: [{ rotate: Icon === Ticket ? '-10deg' : '0deg' }] }}
           />
         </View>
@@ -77,18 +78,19 @@ function Navigation() {
         screenOptions={{
           headerShown: false,
           tabBarHideOnKeyboard: true,
-          tabBarActiveTintColor: '#0a751b',
-          tabBarInactiveTintColor: '#656964',
+          tabBarActiveTintColor: green,
+          tabBarInactiveTintColor: gray,
           tabBarLabelPosition: 'below-icon',
           tabBarStyle: {
             alignSelf: 'center',
             width: w,
-            height: 61 + insets.bottom,
+            height: 60 + insets.bottom,
             paddingBottom: insets.bottom + 5,
             paddingHorizontal: 6 * u,
-            backgroundColor: '#fffcf8',
-            borderTopColor: 'white',
-            boxShadow: '0px -4px 14px rgba(68,37,2,0.06)',
+            backgroundColor: '#ffffff',
+            borderTopWidth: 1,
+            borderTopColor: line,
+            boxShadow: '0px -4px 16px rgba(18, 59, 33, 0.05)',
           },
           tabBarLabel: ({ children, color }) => (
             <Text
@@ -96,11 +98,10 @@ function Navigation() {
               adjustsFontSizeToFit
               maxFontSizeMultiplier={1.12}
               style={{
-                fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
-                fontSize: lang === 'ka' ? Math.max(10, 11.5 * u) : 12,
+                fontFamily: lang === 'ka' ? 'FiraGOSemi' : 'InterBold',
+                fontSize: lang === 'ka' ? 11.5 : 12,
                 color,
                 textAlign: 'center',
-                letterSpacing: -0.18,
               }}
             >
               {children}
@@ -110,7 +111,7 @@ function Navigation() {
         }}
       >
         <Tabs.Screen name="index" options={tab(label('home'), CarTaxiFront)} />
-        <Tabs.Screen name="bookings" options={tab(label('trips'), Ticket, 1.42)} />
+        <Tabs.Screen name="bookings" options={tab(label('trips'), Ticket, 1.35)} />
         <Tabs.Screen name="help" options={tab(label('contacts'), PhoneCall)} />
         <Tabs.Screen name="alerts" options={{ href: null, title: label('alerts') }} />
         <Tabs.Screen name="booking" options={{ href: null, title: label('booking') }} />

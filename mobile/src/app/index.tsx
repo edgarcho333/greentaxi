@@ -11,24 +11,33 @@ import {
   type TextStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowRight, MapPin, Plus, Minus, History, ChevronDown, ChevronUp } from 'lucide-react-native';
+import {
+  ArrowRight,
+  MapPin,
+  Plus,
+  Minus,
+  History,
+  ChevronDown,
+  ChevronUp,
+  Info,
+} from 'lucide-react-native';
 import { randomUUID } from 'expo-crypto';
 import { normalizePhone } from '../../../shared/phone';
 import { ApiError, createOrder, livePreview, type Service, type Attempt } from '../api';
 import { save, pending, stage } from '../vault';
 import { dayLabel, useSchedule } from '../schedule';
-import { Button, PhoneButton, T, Tap, s, green } from '../ui';
+import { Button, PhoneButton, T, Tap, s, green, pine, ink, gray, line, cardBorder } from '../ui';
 import { useOrders } from '../orders';
 import { enablePush } from '../push';
 import { useLanguage } from '../language';
-import { BookButton, Choice, Cover, Gradient, Tick, center, lift, paper, row, useSize } from '../Journey';
+import { BookButton, Choice, Cover, Tick, center, paper, row, useSize } from '../Journey';
 import { PhoneField, parsePhone, phoneValue } from '../PhoneField';
 import { Services } from '../ServiceArt';
 
 export default function Home() {
   const q = useSchedule();
   const { lang, label, t } = useLanguage();
-  const { small, u, w } = useSize();
+  const { u, w } = useSize();
   const [reverse, direction] = useState(false);
   const [focused, focus] = useState(false);
   const ka = lang === 'ka';
@@ -71,12 +80,14 @@ export default function Home() {
       })
       .catch(() => fail(true));
   }, []);
+
   function reuse() {
     if (!previous) return;
     if (!phone.digits) setPhone(parsePhone(previous.phone));
     if (!address.trim()) setAddress(previous.goriAddress);
     report('');
   }
+
   async function send() {
     if (reverse || livePreview || lock.current || !ready) return;
     report('');
@@ -183,38 +194,27 @@ export default function Home() {
     }
   }
 
-  const font: TextStyle = {
-    fontFamily: ka ? 'BPG' : 'InterBold',
-    color: '#191c18',
-    letterSpacing: ka ? 0 : -0.15,
-    includeFontPadding: false,
+  const labelStyle: TextStyle = {
+    fontFamily: ka ? 'FiraGOSemi' : 'InterBold',
+    color: '#203a2c',
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 7,
   };
-  const section = Math.max(11, 12 * u);
-  const fieldHeight = Math.max(44, 46 * u);
-  function heading(text: string, large = false) {
+
+  function heading(text: string) {
     return (
-      <Text
-        accessibilityRole="header"
-        maxFontSizeMultiplier={1.25}
-        style={[
-          font,
-          {
-            fontSize: ka ? Math.max(12.5, (large ? 14.5 : 14) * u) : Math.max(13.5, (large ? 16 : 15.5) * u),
-            lineHeight: Math.max(17, 19 * u),
-            marginLeft: 3 * u,
-            marginBottom: Math.max(6, 7 * u),
-          },
-        ]}
-      >
+      <Text accessibilityRole="header" maxFontSizeMultiplier={1.25} style={labelStyle}>
         {text}
       </Text>
     );
   }
+
   const noTrips = !q.error && !q.checking && !q.times.length;
-  const routeHeight = Math.max(40, 43 * u);
   const showOrder = !reverse && (!retry || busy);
+
   return (
-    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: '#e7efe1' }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: paper }}>
       <KeyboardAvoidingView
         style={{ flex: 1, width: w, alignSelf: 'center', backgroundColor: paper }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -224,20 +224,51 @@ export default function Home() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator
-          contentContainerStyle={{ flexGrow: 1, backgroundColor: '#91d6fd' }}
+          contentContainerStyle={{ flexGrow: 1, backgroundColor: paper, paddingBottom: 18 }}
         >
           <Cover />
-          <View
-            style={{
-              flexGrow: 1,
-              backgroundColor: paper,
-              borderTopLeftRadius: 33 * u,
-              borderTopRightRadius: 33 * u,
-              paddingTop: Math.max(12, 14 * u),
-              paddingHorizontal: (small ? 17 : 21) * u,
-              paddingBottom: 6,
-            }}
-          >
+
+          {/* Hero banner matching .public-hero on https://green-taxi.ge */}
+          <View style={{ paddingHorizontal: 18, paddingTop: 18, paddingBottom: 14 }}>
+            <Text style={{ fontFamily: 'FiraGOSemi', fontSize: 12.5, color: '#597360', marginBottom: 4 }}>
+              {t('საქალაქთაშორისო რეისი · მინივენი', 'Intercity transfer · Minivan', 'Междугородний рейс · Минивэн')}
+            </Text>
+            <View style={[row, { gap: 10 }]}>
+              <Text
+                style={{
+                  fontFamily: ka ? 'FiraGOBold' : 'InterBold',
+                  fontSize: 25,
+                  lineHeight: 33,
+                  letterSpacing: -0.5,
+                  color: pine,
+                }}
+              >
+                {label(reverse ? 'tbilisi' : 'gori')}
+              </Text>
+              <ArrowRight size={22} color="#6ca63b" strokeWidth={2.5} />
+              <Text
+                style={{
+                  fontFamily: ka ? 'FiraGOBold' : 'InterBold',
+                  fontSize: 25,
+                  lineHeight: 33,
+                  letterSpacing: -0.5,
+                  color: pine,
+                }}
+              >
+                {label(reverse ? 'gori' : 'tbilisi')}
+              </Text>
+            </View>
+            <Text style={{ fontFamily: 'FiraGO', fontSize: 13.5, lineHeight: 20, color: gray, marginTop: 4 }}>
+              {t(
+                'აირჩიეთ დღე და დრო — ოპერატორი დაგიდასტურებთ ჯავშანს.',
+                'Choose a date and time — an operator will confirm your trip.',
+                'Выберите дату и время — оператор подтвердит ваш заказ.',
+              )}
+            </Text>
+          </View>
+
+          {/* Main Booking Card matching .booking-card on https://green-taxi.ge */}
+          <View style={{ paddingHorizontal: 14 }}>
             {retry && !busy ? (
               <View style={s.card}>
                 <T weight="title">{t('გასაგზავნი განაცხადი', 'Pending request', 'Заявка в ожидании')}</T>
@@ -260,71 +291,100 @@ export default function Home() {
                 <Button title={label('retry')} disabled={livePreview || !ready} press={send} />
               </View>
             ) : (
-              <View pointerEvents={busy ? 'none' : 'auto'}>
-                {heading(label('route'), true)}
-                <View style={[row, { gap: 6 * u, marginHorizontal: u }]}>
-                  {[false, true].map((back) => {
-                    const active = reverse === back;
-                    const color = active ? 'white' : '#0b0b0b';
-                    const style: TextStyle = {
-                      ...font,
-                      color,
-                      fontSize: Math.max(ka ? 11 : 13, (ka ? 13.1 : 15) * u),
-                    };
-                    return (
-                      <Choice
-                        key={String(back)}
-                        active={active}
-                        accessibilityLabel={label(back ? 'fromTbilisi' : 'fromGori')}
-                        onPress={() => {
-                          direction(back);
-                          report('');
-                          Keyboard.dismiss();
-                        }}
-                        style={{
-                          flex: active ? 1.035 : 1,
-                          height: routeHeight,
-                          gap: 4 * u,
-                          paddingRight: active ? 24 * u : 0,
-                        }}
-                      >
-                        <Text style={style} maxFontSizeMultiplier={1.05} numberOfLines={1} adjustsFontSizeToFit>
-                          {label(back ? 'tbilisi' : 'gori')}
-                        </Text>
-                        <View>
-                          <ArrowRight size={16 * u} strokeWidth={2.35} color={color} />
-                        </View>
-                        <Text style={style} maxFontSizeMultiplier={1.05} numberOfLines={1} adjustsFontSizeToFit>
-                          {label(back ? 'gori' : 'tbilisi')}
-                        </Text>
-                        {active && (
-                          <View style={{ position: 'absolute', right: 7 * u }}>
-                            <Tick u={u} white size={21} />
-                          </View>
-                        )}
-                      </Choice>
-                    );
-                  })}
+              <View
+                pointerEvents={busy ? 'none' : 'auto'}
+                style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: 17,
+                  borderWidth: 1,
+                  borderColor: cardBorder,
+                  padding: 16,
+                  gap: 18,
+                  boxShadow: '0px 10px 26px rgba(18, 59, 33, 0.06)',
+                }}
+              >
+                {/* Route selector matching .booking-route */}
+                <View>
+                  {heading(label('route'))}
+                  <View
+                    style={[
+                      row,
+                      {
+                        gap: 8,
+                        padding: 6,
+                        backgroundColor: '#f0f6ee',
+                        borderWidth: 1,
+                        borderColor: '#d7e4d1',
+                        borderRadius: 12,
+                      },
+                    ]}
+                  >
+                    {[false, true].map((back) => {
+                      const active = reverse === back;
+                      const color = active ? '#ffffff' : ink;
+                      const style: TextStyle = {
+                        fontFamily: ka ? 'FiraGOSemi' : 'InterBold',
+                        color,
+                        fontSize: 13.5,
+                      };
+                      return (
+                        <Choice
+                          key={String(back)}
+                          active={active}
+                          accessibilityLabel={label(back ? 'fromTbilisi' : 'fromGori')}
+                          onPress={() => {
+                            direction(back);
+                            report('');
+                            Keyboard.dismiss();
+                          }}
+                          style={{
+                            flex: 1,
+                            minHeight: 42,
+                            borderRadius: 9,
+                            gap: 4,
+                            paddingHorizontal: 8,
+                            borderWidth: active ? 1 : 0,
+                            backgroundColor: active ? green : 'transparent',
+                          }}
+                        >
+                          <Text style={style} maxFontSizeMultiplier={1.08} numberOfLines={1} adjustsFontSizeToFit>
+                            {label(back ? 'tbilisi' : 'gori')}
+                          </Text>
+                          <ArrowRight size={14} strokeWidth={2.3} color={active ? '#d9f0df' : '#6d956b'} />
+                          <Text style={style} maxFontSizeMultiplier={1.08} numberOfLines={1} adjustsFontSizeToFit>
+                            {label(back ? 'gori' : 'tbilisi')}
+                          </Text>
+                          {active && <Tick u={u} white size={17} />}
+                        </Choice>
+                      );
+                    })}
+                  </View>
                 </View>
+
                 {reverse ? (
-                  <View style={[s.card, { marginTop: 16, backgroundColor: '#fffdfa' }]}>
+                  <View
+                    style={{
+                      backgroundColor: '#f5f8f3',
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: line,
+                      padding: 16,
+                      gap: 12,
+                    }}
+                  >
                     <T weight="title">
                       {label('tbilisi')} → {label('gori')}
                     </T>
-                    <T>{label('toBook')}</T>
+                    <T style={s.text}>{label('toBook')}</T>
                     <PhoneButton />
                   </View>
                 ) : (
                   <>
-                    <View
-                      style={[
-                        row,
-                        { alignItems: 'flex-start', marginHorizontal: u, marginTop: section, gap: 11 * u },
-                      ]}
-                    >
-                      <View style={{ width: '56.9%' }}>
+                    {/* Day & Passengers row matching .booking-day-and-seats */}
+                    <View style={[row, { alignItems: 'flex-start', gap: 12 }]}>
+                      <View style={{ flex: 1.35 }}>
                         {heading(label('date'))}
-                        <View style={[row, { gap: 6 * u }]}>
+                        <View style={[row, { gap: 8 }]}>
                           {(['today', 'tomorrow'] as const).map((day) => {
                             const date = q.days?.[day];
                             const active = date ? date === q.date : day === 'today';
@@ -340,44 +400,58 @@ export default function Home() {
                                   report('');
                                 }}
                                 style={{
-                                  flex: active ? (ka ? 0.91 : 1.1) : 1,
-                                  height: routeHeight,
-                                  paddingRight: active ? 23 * u : 0,
+                                  flex: 1,
+                                  minHeight: 56,
+                                  borderRadius: 10,
+                                  flexDirection: 'column',
+                                  paddingVertical: 6,
+                                  paddingHorizontal: 6,
+                                  gap: 2,
                                 }}
                               >
                                 <Text
-                                  maxFontSizeMultiplier={1.07}
+                                  maxFontSizeMultiplier={1.08}
                                   numberOfLines={1}
                                   adjustsFontSizeToFit
-                                  style={[
-                                    font,
-                                    { fontSize: Math.max(11.5, (ka ? 13.4 : lang === 'ru' ? 13.2 : 14) * u) },
-                                  ]}
+                                  style={{
+                                    fontFamily: ka ? 'FiraGOBold' : 'InterBold',
+                                    fontSize: 14.5,
+                                    color: active ? green : ink,
+                                  }}
                                 >
                                   {label(day)}
                                 </Text>
-                                {active && (
-                                  <View style={{ position: 'absolute', right: 7 * u }}>
-                                    <Tick u={u} />
-                                  </View>
+                                {date && (
+                                  <Text
+                                    maxFontSizeMultiplier={1.05}
+                                    numberOfLines={1}
+                                    style={{
+                                      fontFamily: 'FiraGO',
+                                      fontSize: 11.5,
+                                      color: active ? '#256b54' : gray,
+                                    }}
+                                  >
+                                    {dayLabel(date, lang)}
+                                  </Text>
                                 )}
                               </Choice>
                             );
                           })}
                         </View>
                       </View>
-                      <View
-                        style={{ flex: 1, paddingLeft: 14 * u, borderLeftWidth: 1, borderColor: '#d5ceca' }}
-                      >
+
+                      <View style={{ flex: 0.9 }}>
                         {heading(label('passengers'))}
                         <View
                           style={[
                             row,
-                            lift,
                             {
-                              justifyContent: 'space-between',
-                              height: routeHeight,
-                              paddingHorizontal: 9 * u,
+                              height: 56,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              borderColor: '#cbd9ce',
+                              backgroundColor: '#ffffff',
+                              overflow: 'hidden',
                             },
                           ]}
                         >
@@ -387,50 +461,71 @@ export default function Home() {
                                 style={[
                                   center,
                                   {
-                                    borderRadius: 20,
-                                    backgroundColor: '#f6f3f2',
-                                    width: Math.max(27, 30 * u),
-                                    height: Math.max(27, 30 * u),
-                                    borderWidth: 0.7,
-                                    borderColor: '#26190015',
+                                    flex: 1,
+                                    height: '100%',
+                                    backgroundColor: '#f8fbf6',
                                   },
                                 ]}
-                                hitSlop={6}
+                                hitSlop={4}
                                 accessibilityLabel={label('less')}
                                 disabled={seats === 1}
                                 onPress={() => count(seats - 1)}
                               >
-                                <Minus size={16 * u} color="#111" />
+                                <Minus size={16} color="#146342" strokeWidth={2.4} />
                               </Tap>
-                              <Text
-                                accessibilityLiveRegion="polite"
-                                maxFontSizeMultiplier={1.2}
-                                style={{
-                                  fontFamily: 'InterBold',
-                                  color: '#111',
-                                  fontSize: Math.max(17, 20 * u),
-                                }}
+                              <View
+                                style={[
+                                  center,
+                                  {
+                                    flex: 1,
+                                    height: '100%',
+                                    borderLeftWidth: 1,
+                                    borderRightWidth: 1,
+                                    borderColor: '#dbe5da',
+                                  },
+                                ]}
                               >
-                                {seats}
-                              </Text>
+                                <Text
+                                  accessibilityLiveRegion="polite"
+                                  maxFontSizeMultiplier={1.2}
+                                  style={{
+                                    fontFamily: 'InterBold',
+                                    color: ink,
+                                    fontSize: 19,
+                                  }}
+                                >
+                                  {seats}
+                                </Text>
+                              </View>
                               <Tap
-                                style={[center, { width: Math.max(27, 30 * u), height: Math.max(27, 30 * u) }]}
-                                hitSlop={6}
+                                style={[
+                                  center,
+                                  {
+                                    flex: 1,
+                                    height: '100%',
+                                    backgroundColor: '#f8fbf6',
+                                  },
+                                ]}
+                                hitSlop={4}
                                 accessibilityLabel={label('more')}
                                 disabled={seats === 8}
                                 onPress={() => count(seats + 1)}
                               >
-                                <Gradient tone="pale" />
-                                <View>
-                                  <Plus size={17 * u} color="#08700a" />
-                                </View>
+                                <Plus size={16} color="#146342" strokeWidth={2.4} />
                               </Tap>
                             </>
                           ) : (
                             <Text
                               numberOfLines={1}
                               adjustsFontSizeToFit
-                              style={[font, { flex: 1, fontSize: Math.max(10, 11.4 * u), textAlign: 'center' }]}
+                              style={{
+                                flex: 1,
+                                fontFamily: ka ? 'FiraGOSemi' : 'InterBold',
+                                fontSize: 12.5,
+                                color: green,
+                                textAlign: 'center',
+                                paddingHorizontal: 6,
+                              }}
                             >
                               {label(kind === 'parcel' ? 'parcel' : 'car')}
                             </Text>
@@ -438,41 +533,49 @@ export default function Home() {
                         </View>
                       </View>
                     </View>
-                    <View style={{ marginTop: section }}>
+
+                    {/* Time slots grid matching .booking-times */}
+                    <View>
                       {heading(label('time'))}
-                      <View
-                        style={[row, { flexWrap: 'wrap', columnGap: '2%', rowGap: 8, paddingHorizontal: u }]}
-                      >
-                        {q.times.map((time) => (
-                          <Choice
-                            key={time}
-                            accessibilityLabel={time}
-                            active={time === q.time}
-                            disabled={q.checking}
-                            tone="hour"
-                            onPress={() => {
-                              q.setTime(time);
-                              report('');
-                            }}
-                            style={{ width: '23.48%', height: Math.max(36, 38 * u) }}
-                          >
-                            <Text
-                              maxFontSizeMultiplier={1.2}
+                      <View style={[row, { flexWrap: 'wrap', columnGap: '2%', rowGap: 8 }]}>
+                        {q.times.map((time) => {
+                          const active = time === q.time;
+                          return (
+                            <Choice
+                              key={time}
+                              accessibilityLabel={time}
+                              active={active}
+                              disabled={q.checking}
+                              tone="hour"
+                              onPress={() => {
+                                q.setTime(time);
+                                report('');
+                              }}
                               style={{
-                                fontFamily: 'InterBold',
-                                color: time === q.time ? 'white' : '#111',
-                                fontSize: Math.max(13.5, 15 * u),
-                                letterSpacing: -0.2,
+                                width: '23.48%',
+                                height: 42,
+                                borderRadius: 9,
+                                borderColor: active ? green : '#cfdbd0',
                               }}
                             >
-                              {time}
-                            </Text>
-                          </Choice>
-                        ))}
+                              <Text
+                                maxFontSizeMultiplier={1.15}
+                                style={{
+                                  fontFamily: 'InterBold',
+                                  color: active ? '#ffffff' : '#20432d',
+                                  fontSize: 15,
+                                  fontVariant: ['tabular-nums'],
+                                }}
+                              >
+                                {time}
+                              </Text>
+                            </Choice>
+                          );
+                        })}
                       </View>
-                      {q.loading && <ActivityIndicator color={green} />}
+                      {q.loading && <ActivityIndicator color={green} style={{ marginTop: 10 }} />}
                       {!!q.notice && (
-                        <T accessibilityRole="alert" style={s.text}>
+                        <T accessibilityRole="alert" style={[s.text, { marginTop: 8, fontSize: 13 }]}>
                           {t(
                             q.notice,
                             'The schedule changed. Choose a time again.',
@@ -481,7 +584,19 @@ export default function Home() {
                         </T>
                       )}
                       {!!q.error && (
-                        <Tap accessibilityLabel={label('schedule')} onPress={q.refresh} style={s.card}>
+                        <Tap
+                          accessibilityLabel={label('schedule')}
+                          onPress={q.refresh}
+                          style={{
+                            marginTop: 8,
+                            padding: 12,
+                            borderRadius: 10,
+                            backgroundColor: '#fff1ec',
+                            borderWidth: 1,
+                            borderColor: '#edc7b9',
+                            gap: 6,
+                          }}
+                        >
                           <T accessibilityRole="alert" style={s.error}>
                             {t(
                               q.error,
@@ -493,8 +608,16 @@ export default function Home() {
                         </Tap>
                       )}
                       {noTrips && (
-                        <>
-                          <T style={s.text}>
+                        <View
+                          style={{
+                            marginTop: 8,
+                            padding: 14,
+                            borderRadius: 10,
+                            backgroundColor: '#f4f8f0',
+                            gap: 10,
+                          }}
+                        >
+                          <T style={[s.text, { textAlign: 'center' }]}>
                             {t(
                               'ამ დღისთვის თავისუფალი რეისი აღარ არის.',
                               'No more departures on this date.',
@@ -502,20 +625,34 @@ export default function Home() {
                             )}
                           </T>
                           <PhoneButton />
-                        </>
+                        </View>
                       )}
                     </View>
+
                     {previous && (!phone.digits || !address.trim()) && (
                       <Tap
                         accessibilityLabel={label('previous')}
                         onPress={reuse}
-                        style={[row, { gap: 6, minHeight: 39, marginTop: 6 }]}
+                        style={[
+                          row,
+                          {
+                            gap: 7,
+                            paddingHorizontal: 12,
+                            paddingVertical: 10,
+                            borderRadius: 10,
+                            backgroundColor: '#f0f6ee',
+                            borderWidth: 1,
+                            borderColor: '#d7e4d1',
+                          },
+                        ]}
                       >
-                        <History size={17} color={green} />
+                        <History size={16} color={green} />
                         <T style={s.link}>{label('previous')}</T>
                       </Tap>
                     )}
-                    <View style={{ marginTop: section }}>
+
+                    {/* Phone field */}
+                    <View>
                       {heading(label('phone'))}
                       <PhoneField
                         value={phone}
@@ -527,41 +664,32 @@ export default function Home() {
                         next={() => addressInput.current?.focus()}
                       />
                     </View>
-                    <View style={{ marginTop: section }}>
+
+                    {/* Address field matching .booking-input-icon */}
+                    <View>
                       {heading(label('address'))}
                       <View
                         style={[
                           row,
-                          lift,
                           {
-                            height: fieldHeight,
-                            borderRadius: 16 * u,
-                            borderColor: focused ? green : '#fff9',
-                            paddingHorizontal: (small ? 12 : 19) * u,
-                            gap: 15 * u,
+                            height: 50,
+                            borderRadius: 10,
+                            backgroundColor: '#ffffff',
+                            borderWidth: focused ? 1.5 : 1,
+                            borderColor: focused ? '#167b4b' : '#cbd9ce',
+                            paddingHorizontal: 13,
+                            gap: 10,
                           },
                         ]}
                       >
-                        <MapPin size={22 * u} fill="#747373" color="#747373" />
-                        <View
-                          pointerEvents="none"
-                          style={{
-                            position: 'absolute',
-                            left: (small ? 20 : 27) * u,
-                            top: '36%',
-                            width: 6 * u,
-                            height: 6 * u,
-                            borderRadius: 6,
-                            backgroundColor: 'white',
-                          }}
-                        />
+                        <MapPin size={19} color="#799381" strokeWidth={2.1} />
                         <TextInput
                           ref={addressInput}
                           accessibilityLabel={label('address')}
                           placeholder={label('addressHint')}
                           onFocus={() => focus(true)}
                           onBlur={() => focus(false)}
-                          placeholderTextColor="#716e6e"
+                          placeholderTextColor="#8a9a90"
                           selectionColor={green}
                           value={address}
                           onChangeText={(v) => {
@@ -575,46 +703,71 @@ export default function Home() {
                             flex: 1,
                             height: '100%',
                             paddingVertical: 0,
-                            color: '#171717',
-                            fontFamily: ka && !address ? 'BPG' : 'FiraGO',
-                            fontSize: ka && !address ? Math.max(12, 14 * u) : 16,
+                            color: '#17392a',
+                            fontFamily: 'FiraGO',
+                            fontSize: 15.5,
                           }}
                         />
                       </View>
                     </View>
-                    <View style={{ marginTop: section }}>
-                      {heading(label('extras'), true)}
+
+                    {/* Extra services matching .booking-service-options */}
+                    <View>
+                      {heading(label('extras'))}
                       <Services {...{ luggage, dog, kind, bag, pet, type }} />
                     </View>
 
-                    <Tap
-                      accessibilityState={{ expanded: policy }}
-                      onPress={() => showPolicy(!policy)}
-                      style={[row, center, { gap: 5, minHeight: 40, marginTop: 4 }]}
-                    >
-                      <T style={[s.link, { fontSize: 13 }]}>{label('policy')}</T>
-                      {policy ? <ChevronUp size={14} color={green} /> : <ChevronDown size={14} color={green} />}
-                    </Tap>
-                    {policy && <T style={[s.text, { fontSize: 13 }]}>{label('policyText')}</T>}
+                    {/* Cancellation policy note */}
+                    <View style={{ borderTopWidth: 1, borderColor: '#e2ebe0', paddingTop: 10 }}>
+                      <Tap
+                        accessibilityState={{ expanded: policy }}
+                        onPress={() => showPolicy(!policy)}
+                        style={[row, { justifyContent: 'space-between', minHeight: 36 }]}
+                      >
+                        <View style={[row, { gap: 7 }]}>
+                          <Info size={15} color={green} />
+                          <T style={[s.link, { fontSize: 13 }]}>{label('policy')}</T>
+                        </View>
+                        {policy ? <ChevronUp size={16} color={green} /> : <ChevronDown size={16} color={green} />}
+                      </Tap>
+                      {policy && (
+                        <T style={[s.text, { fontSize: 13, marginTop: 6 }]}>{label('policyText')}</T>
+                      )}
+                    </View>
                   </>
                 )}
               </View>
             )}
           </View>
         </ScrollView>
+
         {showOrder && (
           <View
             style={{
-              paddingHorizontal: Math.max(12, 16 * u),
-              paddingVertical: 8,
-              backgroundColor: paper,
-              boxShadow: '0px -5px 10px rgba(52, 32, 16, 0.06)',
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              backgroundColor: '#ffffff',
+              borderTopWidth: 1,
+              borderTopColor: line,
+              boxShadow: '0px -4px 14px rgba(18, 59, 33, 0.05)',
             }}
           >
             {(!!error || storageFailed) && (
-              <T accessibilityRole="alert" style={[s.error, { marginBottom: 6, textAlign: 'center' }]}>
-                {storageFailed ? storageError : error}
-              </T>
+              <View
+                style={{
+                  marginBottom: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 9,
+                  backgroundColor: '#fff1ec',
+                  borderWidth: 1,
+                  borderColor: '#edc7b9',
+                }}
+              >
+                <T accessibilityRole="alert" style={[s.error, { fontSize: 13.5, textAlign: 'center' }]}>
+                  {storageFailed ? storageError : error}
+                </T>
+              </View>
             )}
             <BookButton
               busy={busy}

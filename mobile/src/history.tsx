@@ -165,7 +165,7 @@ export function History({ alerts = false }: { alerts?: boolean }) {
                   <Tap
                     key={id}
                     onPress={() => open(id)}
-                    style={[s.card, { borderWidth: 1, borderColor: '#dce9e2', backgroundColor: 'white' }]}
+                    style={[s.card, { borderWidth: 1, borderColor: '#ccdccc', backgroundColor: '#ffffff' }]}
                   >
                     <View style={s.split}>
                       <T weight="title" style={{ fontSize: 17 }}>

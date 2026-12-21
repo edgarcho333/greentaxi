@@ -1,16 +1,17 @@
-import { artwork } from './artwork';
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Briefcase, CarFront, Check, Dog, Package } from 'lucide-react-native';
 import { type Service } from './api';
 import { useLanguage } from './language';
-import { Tick, lift, row, useSize } from './Journey';
-import { Tap } from './ui';
+import { row } from './Journey';
+import { Tap, green } from './ui';
 
 const services = [
-  { name: 'bag', asset: artwork.bag, height: 61, scale: 1.15 },
-  { name: 'pet', asset: artwork.pet, height: 57, scale: 1 },
-  { name: 'parcel', asset: artwork.parcel, height: 56, scale: 1.06 },
-  { name: 'car', asset: artwork.car, height: 58, scale: 1 },
+  { name: 'bag', Icon: Briefcase },
+  { name: 'pet', Icon: Dog },
+  { name: 'parcel', Icon: Package },
+  { name: 'car', Icon: CarFront },
 ] as const;
+
 export function Services({
   luggage,
   dog,
@@ -27,11 +28,10 @@ export function Services({
   type: (v: Service) => void;
 }) {
   const { lang, label } = useLanguage();
-  const { u, small } = useSize();
   const active = { bag: luggage, pet: dog, parcel: kind === 'parcel', car: kind === 'whole_car' };
   return (
     <View style={[row, { flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 }]}>
-      {services.map(({ name, asset, height, scale }) => {
+      {services.map(({ name, Icon }) => {
         const on = active[name];
         const car = name === 'car';
         function toggle() {
@@ -46,61 +46,36 @@ export function Services({
             accessibilityState={{ selected: on }}
             onPress={toggle}
             style={[
-              lift,
               row,
               {
-                width: '49%',
-                borderRadius: 15 * u,
-                height: Math.max(58, 69 * u),
-                borderWidth: 1.1,
-                backgroundColor: on ? '#f1ffde' : '#fcf9f8',
-                borderColor: on ? '#259809' : '#fff8',
+                width: '48.8%',
+                minHeight: 54,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 10,
+                borderWidth: on ? 1.5 : 1,
+                backgroundColor: on ? '#e8f3e5' : '#fafcf8',
+                borderColor: on ? '#00533e' : '#d1ddd1',
+                gap: 8,
               },
             ]}
           >
-            <Image
-              source={asset}
-              resizeMode="contain"
-              style={{
-                width: (car ? 76 : 68) * u,
-                height: height * u,
-                marginLeft: (car ? 5 : 6) * u,
-                transform: [{ scaleX: scale }],
-              }}
-            />
+            <Icon size={18} color={on ? green : '#4a6551'} strokeWidth={2} />
             <Text
-              numberOfLines={car ? 2 : 1}
+              numberOfLines={2}
               adjustsFontSizeToFit
-              maxFontSizeMultiplier={1.1}
+              maxFontSizeMultiplier={1.12}
               style={{
                 flex: 1,
-                fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
-                fontSize: Math.max(11.5, (lang === 'ka' ? 13.2 : lang === 'ru' ? 13.7 : 14.6) * u),
-                letterSpacing: -0.24,
-                lineHeight: Math.max(15, 17 * u),
-                includeFontPadding: false,
-                marginLeft: (car ? 5 : small ? 2 : 4) * u,
-                marginRight: (car ? 21 : 8) * u,
-                color: '#0b0b0b',
+                fontFamily: lang === 'ka' ? 'FiraGOSemi' : 'InterBold',
+                fontSize: 13.5,
+                lineHeight: 18,
+                color: on ? '#075c36' : '#425f49',
               }}
             >
-              {car ? label(name).replace(' ', '\n') : label(name)}
+              {label(name)}
             </Text>
-            <View style={{ position: 'absolute', right: 7 * u, top: 7 * u }}>
-              {on ? (
-                <Tick u={u} size={19} />
-              ) : (
-                <View
-                  style={{
-                    width: 16 * u,
-                    height: 16 * u,
-                    borderRadius: 4 * u,
-                    borderWidth: 1.3,
-                    borderColor: '#bcb9ba',
-                  }}
-                />
-              )}
-            </View>
+            {on && <Check size={16} color={green} strokeWidth={2.5} />}
           </Tap>
         );
       })}
