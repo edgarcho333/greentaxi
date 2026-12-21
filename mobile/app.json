@@ -12,7 +12,8 @@
       "bundleIdentifier": "ge.greentaxi.passenger",
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "buildNumber": "2"
     },
     "android": {
       "package": "ge.greentaxi.passenger",

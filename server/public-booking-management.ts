@@ -6,7 +6,7 @@ import { normalizePhone } from '../shared/phone.js';
 import type { Database, DatabaseRow } from './database.js';
 
 import { clearPassengerDecision, storePassengerSubscription } from './passenger-push-queue.js';
-import { getPublicPushKey, validateBrowserPushSubscription } from './passenger-web-push.js';
+import { getPublicPushKey, validateBrowserPushSubscription, validateExpoPushToken } from './passenger-web-push.js';
 
 const tokenPattern = /^gtbooking_[A-Za-z0-9_-]{43}$/;
 const cancellationLeadTime = 60 * 60 * 1_000;
@@ -96,6 +96,39 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
     if (typeof endpoint !== 'string' || !endpoint.length || endpoint.length > 4096) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
     await database.prepare('DELETE FROM passenger_push_subscriptions WHERE booking_id=? AND endpoint_hash=?')
       .run(row.id, createHash('sha256').update(endpoint).digest('hex'));
+    res.json({ subscribed: false });
+  });
+  app.put('/api/public/bookings/:id/native-push', requireFormat, rateLimit('public-booking-push', 60, 15 * 60 * 1_000), async (req, res) => {
+    await owned(String(req.params.id), req.get('Authorization'));
+    const token = validateExpoPushToken(req.body?.token);
+    if (!token) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
+    const rawPrevious = req.body?.previousToken;
+    const previousToken = rawPrevious === undefined || rawPrevious === null || rawPrevious === ''
+      ? null
+      : validateExpoPushToken(rawPrevious);
+    if (rawPrevious !== undefined && rawPrevious !== null && rawPrevious !== '' && !previousToken) {
+      reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
+    }
+    await database.transaction(async () => {
+      const row = await owned(String(req.params.id), req.get('Authorization'));
+      if (row.status !== 'waiting' || row.deleted_at !== null) reject(409, 'განაცხადი უკვე დამუშავებულია.', 'BOOKING_DECIDED');
+      if (previousToken && previousToken !== token) {
+        await database.prepare('DELETE FROM passenger_push_subscriptions WHERE booking_id=? AND endpoint_hash=?')
+          .run(row.id, createHash('sha256').update(previousToken).digest('hex'));
+      }
+      const subscription = { endpoint: token!, keys: { p256dh: 'expo', auth: 'expo' } };
+      if (!await storePassengerSubscription(database, row.id, subscription, now())) {
+        reject(409, 'ამ ჯავშნისთვის მოწყობილობების ლიმიტი შევსებულია.', 'DEVICE_LIMIT');
+      }
+    });
+    res.json({ subscribed: true });
+  });
+  app.delete('/api/public/bookings/:id/native-push', requireFormat, rateLimit('public-booking-push', 60, 15 * 60 * 1_000), async (req, res) => {
+    const row = await owned(String(req.params.id), req.get('Authorization'));
+    const token = validateExpoPushToken(req.body?.token);
+    if (!token) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
+    await database.prepare('DELETE FROM passenger_push_subscriptions WHERE booking_id=? AND endpoint_hash=?')
+      .run(row.id, createHash('sha256').update(token!).digest('hex'));
     res.json({ subscribed: false });
   });
   app.post('/api/public/bookings/:id/cancel', requireFormat, rateLimit('public-booking-cancel', 40, 15 * 60 * 1_000), async (req, res) => {

@@ -4,6 +4,16 @@ import { generateRequestDetails } from 'web-push';
 export type BrowserPushSubscription = { endpoint: string; keys: { p256dh: string; auth: string } };
 export type BookingPushResult = 'sent' | 'gone' | 'invalid' | 'retry';
 
+const expoTokenPattern = /^Expo(?:nent)?PushToken\[[A-Za-z0-9._-]{16,128}\]$/;
+
+export function validateExpoPushToken(value: unknown): string | null {
+  return typeof value === 'string' && expoTokenPattern.test(value) ? value : null;
+}
+
+function isExpoSubscription(subscription: BrowserPushSubscription): boolean {
+  return subscription.keys?.p256dh === 'expo' && subscription.keys?.auth === 'expo';
+}
+
 function pushEndpoint(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 4096 || /[\s\\]/.test(value)) return null;
   try {
@@ -61,9 +71,56 @@ export function getPublicPushKey(): string | null {
   return vapidDetails()?.publicKey ?? null;
 }
 
+async function sendExpoBookingPush(token: string, notification: {
+  bookingId: number; decision: 'confirmed' | 'rejected';
+}): Promise<BookingPushResult> {
+  const validToken = validateExpoPushToken(token);
+  if (!validToken) return 'invalid';
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  };
+  const accessToken = process.env.EXPO_ACCESS_TOKEN?.trim();
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const body = notification.decision === 'confirmed'
+    ? 'თქვენი ჯავშანი დადასტურებულია.'
+    : 'თქვენი განაცხადი ვერ დადასტურდა. გახსენით აპი დეტალებისთვის.';
+  try {
+    const response = await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        to: validToken,
+        sound: 'default',
+        priority: 'high',
+        channelId: 'bookings',
+        title: 'Green Taxi',
+        body,
+        data: { bookingId: notification.bookingId, decision: notification.decision },
+      }),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return response.status === 400 ? 'invalid' : 'retry';
+    }
+    const payload = await response.json().catch(() => null) as {
+      data?: { status?: string; details?: { error?: string } } | Array<{ status?: string; details?: { error?: string } }>;
+    } | null;
+    const ticket = Array.isArray(payload?.data) ? payload?.data[0] : payload?.data;
+    if (ticket?.status === 'ok') return 'sent';
+    if (ticket?.status === 'error' && ticket.details?.error === 'DeviceNotRegistered') return 'gone';
+    return 'retry';
+  } catch {
+    return 'retry';
+  }
+}
+
 export async function sendBookingPush(subscription: BrowserPushSubscription, notification: {
   bookingId: number; decision: 'confirmed' | 'rejected';
 }): Promise<BookingPushResult> {
+  if (isExpoSubscription(subscription)) return sendExpoBookingPush(subscription.endpoint, notification);
   // Also validate persisted subscriptions when an outbox worker picks them up.
   const destination = validateBrowserPushSubscription(subscription);
   if (!destination) return 'invalid';

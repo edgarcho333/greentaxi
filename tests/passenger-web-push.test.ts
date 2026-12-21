@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { generateVAPIDKeys } from 'web-push';
-import { getPublicPushKey, sendBookingPush, validateBrowserPushSubscription } from '../server/passenger-web-push.js';
+import { getPublicPushKey, sendBookingPush, validateBrowserPushSubscription, validateExpoPushToken } from '../server/passenger-web-push.js';
 
 const browserKey = generateVAPIDKeys().publicKey;
 const subscription = {
@@ -69,4 +69,35 @@ test('passenger VAPID configuration matches public and private keys; provider re
   assert.equal(await sendBookingPush(subscription, decision), 'sent');
   for (status of [404, 410]) assert.equal(await sendBookingPush(subscription, decision), 'gone');
   for (status of [0, 307, 401, 403, 429, 503]) assert.equal(await sendBookingPush(subscription, decision), 'retry');
+});
+
+test('native Expo push validates token format and delivers booking decisions via Expo Push API', async t => {
+  const validToken = 'ExponentPushToken[abcdefghijklmnop123456]';
+  assert.equal(validateExpoPushToken(validToken), validToken);
+  assert.equal(validateExpoPushToken('ExpoPushToken[1234567890abcdef_.-]'), 'ExpoPushToken[1234567890abcdef_.-]');
+  for (const bad of [null, '', 'ExponentPushToken[short]', 'https://fcm.googleapis.com/fcm/send/abc', 'ExponentPushToken[bad space]']) {
+    assert.equal(validateExpoPushToken(bad), null);
+  }
+
+  let responseFactory: () => Response = () => new Response(JSON.stringify({ data: { status: 'ok', id: 'ticket-1' } }), { status: 200 });
+  const fetch = t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, 'https://exp.host/--/api/v2/push/send');
+    assert.equal(init.method, 'POST');
+    const parsed = JSON.parse(String(init.body));
+    assert.equal(parsed.to, validToken);
+    assert.equal(parsed.channelId, 'bookings');
+    assert.deepEqual(parsed.data, { bookingId: 77, decision: 'confirmed' });
+    return responseFactory();
+  });
+
+  const expoSub = { endpoint: validToken, keys: { p256dh: 'expo', auth: 'expo' } };
+  assert.equal(await sendBookingPush({ ...expoSub, endpoint: 'bad-token' }, { bookingId: 77, decision: 'confirmed' }), 'invalid');
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(await sendBookingPush(expoSub, { bookingId: 77, decision: 'confirmed' }), 'sent');
+
+  responseFactory = () => new Response(JSON.stringify({ data: { status: 'error', details: { error: 'DeviceNotRegistered' } } }), { status: 200 });
+  assert.equal(await sendBookingPush(expoSub, { bookingId: 77, decision: 'confirmed' }), 'gone');
+
+  responseFactory = () => new Response(null, { status: 503 });
+  assert.equal(await sendBookingPush(expoSub, { bookingId: 77, decision: 'confirmed' }), 'retry');
 });

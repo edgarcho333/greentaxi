@@ -289,3 +289,43 @@ test('private push subscriptions are bounded per booking, replayable and only no
     await f.close();
   }
 });
+
+test('native mobile push subscriptions support Expo tokens, token rotation, opt-out and decision delivery', async () => {
+  const delivered: Array<{ endpoint: string; bookingId: number; decision: string }> = [];
+  const f = await fixture(async (device, notification) => {
+    delivered.push({ endpoint: device.endpoint, ...notification });
+    return 'sent';
+  });
+  try {
+    const owner = await create(f), other = await create(f);
+    const path = `/public/bookings/${owner.id}/native-push`;
+    const headers = { Authorization: `Bearer ${owner.token}` };
+    const t1 = 'ExponentPushToken[mobile_device_token_0001]';
+    const t2 = 'ExponentPushToken[mobile_device_token_0002]';
+    const t3 = 'ExponentPushToken[mobile_device_token_0003]';
+    const t4 = 'ExponentPushToken[mobile_device_token_0004]';
+    const t5 = 'ExponentPushToken[mobile_device_token_0005]';
+
+    assert.equal((await f.request(path, 'PUT', { token: t1 }, { Authorization: `Bearer ${other.token}` })).status, 404);
+    assert.equal((await f.request(path, 'PUT', { token: 'invalid-token' }, headers)).status, 400);
+    assert.deepEqual(await f.ok(path, 'PUT', { token: t1, previousToken: null }, headers), { subscribed: true });
+    // Rotating t1 -> t2 replaces the previous slot instead of consuming a second slot.
+    assert.deepEqual(await f.ok(path, 'PUT', { token: t2, previousToken: t1 }, headers), { subscribed: true });
+    for (const token of [t3, t4, t5]) await f.ok(path, 'PUT', { token }, headers);
+    assert.equal((await f.request(path, 'PUT', { token: t1 }, headers)).data.code, 'DEVICE_LIMIT');
+
+    // Opt-out deletes only the requested token.
+    assert.equal((await f.request(path, 'DELETE', { token: t2 }, { Authorization: `Bearer ${other.token}` })).status, 404);
+    assert.deepEqual(await f.ok(path, 'DELETE', { token: t2 }, headers), { subscribed: false });
+    assert.equal(delivered.length, 0);
+
+    // Confirming the booking delivers to the remaining 3 active Expo tokens.
+    await confirm(f, owner);
+    assert.equal(delivered.length, 3);
+    assert.deepEqual(delivered.map(d => d.endpoint).sort(), [t3, t4, t5]);
+    assert.ok(delivered.every(d => d.bookingId === owner.id && d.decision === 'confirmed'));
+    assert.equal((await f.request(path, 'PUT', { token: t1 }, headers)).data.code, 'BOOKING_DECIDED');
+  } finally {
+    await f.close();
+  }
+});
