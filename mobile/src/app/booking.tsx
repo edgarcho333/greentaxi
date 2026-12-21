@@ -1,7 +1,16 @@
 import { artwork } from '../artwork';
 import { useLanguage } from '../language';
 import { useEffect, useState, useRef } from 'react';
-import { ActivityIndicator, View, Image } from 'react-native';
+import { ActivityIndicator, View, Image, type ImageSourcePropType } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { router, useLocalSearchParams, useIsFocused } from 'expo-router';
 import { Page, PhoneButton, T, Tap, s, green, gray, mint } from '../ui';
 import { ApiError, readOrder, explain, stops } from '../api';
@@ -13,6 +22,67 @@ import { hasDeparted, useOrders } from '../orders';
 import { route, Badge, summary } from '../history';
 import { dayLabel, deadlineLabel } from '../schedule';
 import { useToast } from '../Toast';
+import { hapticSuccess, hapticWarning } from '../haptics';
+
+/** Gentle floating suspension for the ticket car while the trip is still upcoming */
+function FloatingCar({ source, flip, floating }: { source: ImageSourcePropType; flip: boolean; floating: boolean }) {
+  const reduce = useReducedMotion();
+  const lift = useSharedValue(0);
+  const run = floating && !reduce;
+  useEffect(() => {
+    if (!run) {
+      lift.set(0);
+      return;
+    }
+    lift.set(withRepeat(withTiming(-2.5, { duration: 1100, easing: Easing.inOut(Easing.ease) }), -1, true));
+    return () => cancelAnimation(lift);
+  }, [run, lift]);
+  const motion = useAnimatedStyle(() => ({
+    transform: [{ scaleX: flip ? 1 : -1 }, { translateY: lift.get() }],
+  }));
+  return (
+    <Animated.Image
+      source={source}
+      style={[{ position: 'absolute', bottom: '5%', left: '29%', width: '42%', height: '56%' }, motion]}
+      resizeMode="contain"
+    />
+  );
+}
+
+// The free-cancellation countdown bar fills over the final six hours before the cutoff.
+const WINDOW = 6 * 3600_000;
+
+function DeadlineBar({ deadline, now }: { deadline: string; now: number }) {
+  const { t } = useLanguage();
+  const reduce = useReducedMotion();
+  const left = Math.max(0, Date.parse(deadline) - now);
+  const fraction = Math.min(1, left / WINDOW);
+  const fill = useSharedValue(fraction);
+  useEffect(() => {
+    fill.set(reduce ? fraction : withTiming(fraction, { duration: 900, easing: Easing.linear }));
+  }, [fraction, fill, reduce]);
+  const bar = useAnimatedStyle(() => ({ width: `${fill.get() * 100}%` }));
+  const hours = Math.floor(left / 3600_000);
+  const minutes = Math.floor((left % 3600_000) / 60_000);
+  const urgent = left <= 3600_000;
+  const text = hours
+    ? t(`${hours} სთ ${minutes} წთ`, `${hours}h ${minutes}m left`, `${hours} ч ${minutes} мин`)
+    : t(`${minutes} წთ`, `${minutes}m left`, `${minutes} мин`);
+  return (
+    <View style={{ gap: 6 }}>
+      <View
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100), text }}
+        style={{ height: 6, borderRadius: 3, backgroundColor: '#e1eae0', overflow: 'hidden' }}
+      >
+        <Animated.View
+          style={[{ height: 6, borderRadius: 3, backgroundColor: urgent ? '#d98a00' : green }, bar]}
+        />
+      </View>
+      <T style={{ fontSize: 12.5, color: urgent ? '#885000' : gray, fontVariant: ['tabular-nums'] }}>{text}</T>
+    </View>
+  );
+}
 
 export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -60,8 +130,10 @@ function Ticket({ id }: { id: number }) {
       const r = await receipt(id);
       if (!r || r.id !== id) throw new Error();
       apply(await readOrder(r, true));
+      hapticSuccess();
       showToast(t('ჯავშანი გაუქმებულია.', 'Booking cancelled.', 'Заказ отменён.'));
     } catch (e) {
+      hapticWarning();
       const definitive = e instanceof ApiError && e.status < 500 && e.status !== 408;
       tell({
         at: item?.at,
@@ -81,7 +153,7 @@ function Ticket({ id }: { id: number }) {
     }
   }
   return (
-    <Page title={label('details')}>
+    <Page title={label('details')} refreshing={busy} onRefresh={() => void refresh(id)}>
       <View style={s.split}>
         <Tap style={[s.row, { minHeight: 44 }]} onPress={() => router.replace('/bookings')}>
           <ArrowLeft size={18} color={green} />
@@ -132,17 +204,10 @@ function Ticket({ id }: { id: number }) {
                 style={{ width: '100%', aspectRatio: 432 / 180 }}
                 resizeMode="cover"
               />
-              <Image
+              <FloatingCar
                 source={artwork.car}
-                style={{
-                  position: 'absolute',
-                  bottom: '5%',
-                  left: '29%',
-                  width: '42%',
-                  height: '56%',
-                  transform: [{ scaleX: b.direction === 'gori-tbilisi' ? 1 : -1 }],
-                }}
-                resizeMode="contain"
+                flip={b.direction === 'gori-tbilisi'}
+                floating={b.status === 'waiting' || b.status === 'confirmed'}
               />
             </View>
             <View style={{ backgroundColor: green, padding: 18, gap: 10 }}>
@@ -213,6 +278,7 @@ function Ticket({ id }: { id: number }) {
                 </T>
               </View>
               <T style={s.title}>{deadlineLabel(deadline)}</T>
+              <DeadlineBar deadline={deadline} now={serverNow} />
               <T style={s.text}>
                 {t(
                   'საქართველოს დროით. გადახდა ადგილზე.',
@@ -268,7 +334,13 @@ function Ticket({ id }: { id: number }) {
                 </Tap>
               </View>
             ) : (
-              <Tap onPress={() => ask(target)} style={s.card}>
+              <Tap
+                onPress={() => {
+                  hapticWarning();
+                  ask(target);
+                }}
+                style={s.card}
+              >
                 <T weight="action" style={s.error}>
                   {t('ჯავშნის გაუქმება', 'Cancel booking', 'Отменить заказ')}
                 </T>

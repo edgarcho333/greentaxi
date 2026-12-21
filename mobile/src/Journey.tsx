@@ -1,9 +1,8 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import {
-  Animated,
-  Easing,
   Image,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -11,12 +10,30 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  Extrapolation,
+  FadeIn,
+  FadeInDown,
+  cancelAnimation,
+  interpolate,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Check } from 'lucide-react-native';
 import { languages, useLanguage, type Language } from './language';
-import { Tap, green, line } from './ui';
+import { green, line } from './ui';
 import { artwork } from './artwork';
+import { hapticImpact, hapticSelect, SPRING_PILL, SPRING_POP, SPRING_SNAPPY } from './haptics';
 import order from '../assets/journey/order.json';
 
 export const paper = '#f3f6f2';
@@ -118,34 +135,74 @@ export function Flag({ code, width }: { code: Language; width: number }) {
   );
 }
 
-/** Sunlit illustrated hero banner with subtle scroll-linked parallax */
-export function Cover({ scrollY }: { scrollY?: Animated.Value }) {
+/** Horizontal micro-shake driven by an incrementing key (0 -> -6 -> 6 -> -4 -> 4 -> 0 in 260ms) */
+export function useShake(shakeKey: number) {
+  const reduce = useReducedMotion();
+  const x = useSharedValue(0);
+  const seen = useRef(shakeKey);
+  useEffect(() => {
+    if (shakeKey === seen.current) return;
+    seen.current = shakeKey;
+    if (shakeKey <= 0 || reduce) return;
+    x.set(
+      withSequence(
+        withTiming(-6, { duration: 52 }),
+        withTiming(6, { duration: 52 }),
+        withTiming(-4, { duration: 52 }),
+        withTiming(4, { duration: 52 }),
+        withTiming(0, { duration: 52 }),
+      ),
+    );
+  }, [shakeKey, reduce, x]);
+  return useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+}
+
+const PAST_COVER = 240;
+
+/** Sunlit illustrated hero banner with scroll-linked parallax and a slow ambient breath */
+export function Cover({ scrollY }: { scrollY?: SharedValue<number> }) {
   const { u, short, small, top } = useSize();
   const { lang, change } = useLanguage();
   const reduce = useReducedMotion();
   const logo = (short ? 170 : small ? 174 : 182) * u;
+  const scrimId = 'scrim' + useId().replace(/[^a-z0-9]/gi, '');
+  const breath = useSharedValue(1);
 
-  const parallax =
-    scrollY && !reduce
-      ? {
-          transform: [
-            {
-              translateY: scrollY.interpolate({
-                inputRange: [-80, 0, 220],
-                outputRange: [-24, 0, 62],
-                extrapolate: 'clamp',
-              }),
-            },
-            {
-              scale: scrollY.interpolate({
-                inputRange: [-80, 0],
-                outputRange: [1.1, 1],
-                extrapolateRight: 'clamp',
-              }),
-            },
-          ],
-        }
-      : undefined;
+  // Ambient breathing: paused when reduced motion is on or the cover has scrolled away.
+  useAnimatedReaction(
+    () => reduce || (scrollY ? scrollY.get() > PAST_COVER : false),
+    (paused) => {
+      if (paused) {
+        cancelAnimation(breath);
+      } else {
+        breath.set(
+          withRepeat(withTiming(1.02, { duration: 7000, easing: Easing.inOut(Easing.ease) }), -1, true),
+        );
+      }
+    },
+    [reduce],
+  );
+
+  const parallax = useAnimatedStyle(() => {
+    const y = scrollY && !reduce ? scrollY.get() : 0;
+    return {
+      transform: [
+        { translateY: interpolate(y, [-80, 0, 220], [-24, 0, 62], Extrapolation.CLAMP) },
+        { scale: interpolate(y, [-80, 0], [1.1, 1], Extrapolation.CLAMP) * breath.get() },
+      ],
+    };
+  });
+
+  const itemW = (small ? 40 : 38) * u;
+  const itemH = (small ? 34 : 32) * u;
+  const step = itemW + 2 * u;
+  const index = Math.max(0, languages.indexOf(lang));
+  const slide = useSharedValue(index * step);
+  useEffect(() => {
+    const x = index * step;
+    slide.set(reduce ? x : withSpring(x, SPRING_PILL));
+  }, [index, step, reduce, slide]);
+  const capsule = useAnimatedStyle(() => ({ transform: [{ translateX: slide.get() }] }));
 
   return (
     <View style={{ height: (short ? 176 : 198) * u + top, backgroundColor: '#91d6fd', overflow: 'hidden' }}>
@@ -162,6 +219,22 @@ export function Cover({ scrollY }: { scrollY?: Animated.Value }) {
           style={{ position: 'absolute', width: '100%', height: 214 * u, bottom: -4 * u }}
         />
       </Animated.View>
+
+      {/* Soft top-edge contrast scrim behind the logo and language pill */}
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 72 * u + top }}
+      >
+        <Svg width="100%" height="100%">
+          <Defs>
+            <LinearGradient id={scrimId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#ffffff" stopOpacity={0.22} />
+              <Stop offset="1" stopColor="#ffffff" stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill={`url(#${scrimId})`} />
+        </Svg>
+      </View>
 
       <View
         style={{
@@ -181,7 +254,7 @@ export function Cover({ scrollY }: { scrollY?: Animated.Value }) {
         />
       </View>
 
-      {/* Frosted glass language selector pill */}
+      {/* Frosted glass language selector pill with a spring-sliding active capsule */}
       <View
         style={[
           row,
@@ -199,29 +272,40 @@ export function Cover({ scrollY }: { scrollY?: Animated.Value }) {
           },
         ]}
       >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: 3 * u,
+              top: 3 * u,
+              width: itemW,
+              height: itemH,
+              borderRadius: 10 * u,
+              backgroundColor: '#e7f5e8',
+              borderWidth: 1.3,
+              borderColor: green,
+            },
+            capsule,
+          ]}
+        />
         {languages.map((code, i) => {
           const active = lang === code;
           return (
-            <Tap
+            <Pressable
               key={code}
+              accessibilityRole="button"
               accessibilityLabel={['ქართული', 'English', 'Русский'][i]}
               accessibilityState={{ selected: active }}
-              onPress={() => change(code)}
+              onPress={() => {
+                if (!active) hapticSelect();
+                change(code);
+              }}
               hitSlop={{ top: 5, bottom: 5 }}
-              style={[
-                center,
-                {
-                  width: (small ? 40 : 38) * u,
-                  height: (small ? 34 : 32) * u,
-                  borderRadius: 10 * u,
-                  backgroundColor: active ? '#e7f5e8' : 'transparent',
-                  borderWidth: active ? 1.3 : 0,
-                  borderColor: active ? green : 'transparent',
-                },
-              ]}
+              style={[center, { width: itemW, height: itemH, borderRadius: 10 * u }]}
             >
               <Flag code={code} width={(small ? 24 : 23) * u} />
-            </Tap>
+            </Pressable>
           );
         })}
       </View>
@@ -231,35 +315,38 @@ export function Cover({ scrollY }: { scrollY?: Animated.Value }) {
 
 /** Pulsing emerald-tinted skeleton grid while departure times load */
 export function ShimmerSlots({ u }: { u: number }) {
-  const [pulse] = useState(() => new Animated.Value(0.42));
+  const pulse = useSharedValue(0.42);
   const reduce = useReducedMotion();
 
   useEffect(() => {
-    if (reduce) return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.92, duration: 680, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web' }),
-        Animated.timing(pulse, { toValue: 0.42, duration: 680, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web' }),
-      ]),
+    if (reduce) {
+      pulse.set(0.6);
+      return;
+    }
+    pulse.set(
+      withRepeat(withTiming(0.92, { duration: 680, easing: Easing.inOut(Easing.ease) }), -1, true),
     );
-    loop.start();
-    return () => loop.stop();
+    return () => cancelAnimation(pulse);
   }, [pulse, reduce]);
+
+  const motion = useAnimatedStyle(() => ({ opacity: pulse.get() }));
 
   return (
     <View style={[row, { flexWrap: 'wrap', columnGap: '2%', rowGap: 8 }]}>
       {Array.from({ length: 8 }).map((_, i) => (
         <Animated.View
           key={i}
-          style={{
-            width: '23.48%',
-            height: Math.max(40, 42 * u),
-            borderRadius: 13 * u,
-            backgroundColor: '#e4eee3',
-            borderWidth: 1,
-            borderColor: '#d7e5d6',
-            opacity: pulse,
-          }}
+          style={[
+            {
+              width: '23.48%',
+              height: Math.max(40, 42 * u),
+              borderRadius: 13 * u,
+              backgroundColor: '#e4eee3',
+              borderWidth: 1,
+              borderColor: '#d7e5d6',
+            },
+            motion,
+          ]}
         />
       ))}
     </View>
@@ -268,34 +355,11 @@ export function ShimmerSlots({ u }: { u: number }) {
 
 /** Staggered fade + gentle rise entrance for time-slot pills */
 export function StaggerSlot({ index, children }: { index: number; children: ReactNode }) {
-  const [anim] = useState(() => new Animated.Value(0));
   const reduce = useReducedMotion();
-
-  useEffect(() => {
-    if (reduce) {
-      anim.setValue(1);
-      return;
-    }
-    const run = Animated.timing(anim, {
-      toValue: 1,
-      duration: 210,
-      delay: Math.min(index, 12) * 24,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    });
-    run.start();
-    return () => run.stop();
-  }, [anim, index, reduce]);
-
   return (
     <Animated.View
-      style={{
-        width: '23.48%',
-        opacity: anim,
-        transform: reduce
-          ? undefined
-          : [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [7, 0] }) }],
-      }}
+      entering={reduce ? undefined : FadeInDown.delay(Math.min(index, 12) * 24).duration(210)}
+      style={{ width: '23.48%' }}
     >
       {children}
     </Animated.View>
@@ -331,65 +395,135 @@ function Pin({ x, y }: { x: number; y: number }) {
   );
 }
 
-/** Signature illustrated road + animated taxi CTA with subtle periodic shimmer sweep */
+function Confirmed({ id, reduce }: { id: number; reduce: boolean }) {
+  const { lang, t } = useLanguage();
+  const { u } = useSize();
+  const pop = useSharedValue(reduce ? 1 : 0);
+  useEffect(() => {
+    if (!reduce) pop.set(withSpring(1, SPRING_POP));
+  }, [pop, reduce]);
+  const popStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, pop.get())),
+    transform: [{ scale: interpolate(pop.get(), [0, 1], [0.4, 1]) }],
+  }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityLiveRegion="polite"
+      entering={reduce ? undefined : FadeIn.duration(160)}
+      style={[StyleSheet.absoluteFill, center]}
+    >
+      <Gradient tone="leaf" radius={20} />
+      <View style={[row, { gap: 9 * u }]}>
+        <Animated.View style={popStyle}>
+          <Tick u={u} white size={24} />
+        </Animated.View>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.1}
+          style={{
+            fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
+            color: 'white',
+            fontSize: Math.max(14, 17 * u),
+            fontVariant: ['tabular-nums'],
+          }}
+        >
+          {t('მიღებულია', 'Received', 'Принято')} · №{id}
+        </Text>
+      </View>
+    </Animated.View>
+  );
+}
+
+// Taxi lane, as fractions of the button width: idle spot, and the Gori / Tbilisi pins.
+const TAXI_IDLE = 0.694;
+const TAXI_START = 0.04;
+const TAXI_END = 0.76;
+
+/** Signature illustrated road + taxi CTA: shimmer sweep, press detent, in-place submit journey and confirmation morph */
 export function BookButton({
   disabled,
   send,
   busy,
   title,
+  confirmedId,
 }: {
   disabled: boolean;
   send: () => void;
   busy: boolean;
   title?: string;
+  confirmedId?: number | null;
 }) {
   const { lang, label, t } = useLanguage();
   const { u, w } = useSize();
   const ka = lang === 'ka' && !title;
-  const [drive] = useState(() => new Animated.Value(0));
-  const [shimmer] = useState(() => new Animated.Value(0));
   const reduce = useReducedMotion();
+  const confirmed = confirmedId != null;
+  const press = useSharedValue(1);
+  const shimmer = useSharedValue(0);
+  const lead = useSharedValue(0);
+  const drive = useSharedValue(0);
+  const fade = useSharedValue(1);
+  const width = useSharedValue(Math.max(200, w - 2 * Math.max(14, 16 * u)));
 
   useEffect(() => {
     if (!busy || reduce) {
-      drive.setValue(0);
+      lead.set(0);
+      drive.set(0);
+      fade.set(1);
       return;
     }
-    const run = Animated.timing(drive, { toValue: 1, duration: 750, useNativeDriver: Platform.OS !== 'web' });
-    run.start();
-    return () => run.stop();
-  }, [busy, drive, reduce]);
+    // Hop back to the Gori pin while briefly faded, then glide to the Tbilisi pin.
+    fade.set(withSequence(withTiming(0, { duration: 80 }), withTiming(1, { duration: 140 })));
+    lead.set(withDelay(80, withTiming(1, { duration: 0 })));
+    drive.set(0);
+    drive.set(withDelay(80, withTiming(1, { duration: 700, easing: Easing.inOut(Easing.cubic) })));
+  }, [busy, reduce, lead, drive, fade]);
 
   useEffect(() => {
     if (disabled || busy || reduce) {
-      shimmer.setValue(0);
+      cancelAnimation(shimmer);
+      shimmer.set(0);
       return;
     }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(2400),
-        Animated.timing(shimmer, {
-          toValue: 1,
-          duration: 850,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: Platform.OS !== 'web',
-        }),
-        Animated.timing(shimmer, { toValue: 0, duration: 0, useNativeDriver: Platform.OS !== 'web' }),
-        Animated.delay(2200),
-      ]),
+    shimmer.set(
+      withRepeat(
+        withSequence(
+          withDelay(2400, withTiming(1, { duration: 850, easing: Easing.inOut(Easing.quad) })),
+          withTiming(0, { duration: 0 }),
+          withDelay(2200, withTiming(0, { duration: 0 })),
+        ),
+        -1,
+      ),
     );
-    loop.start();
-    return () => loop.stop();
+    return () => cancelAnimation(shimmer);
   }, [disabled, busy, reduce, shimmer]);
 
+  const motion = useAnimatedStyle(() => ({ transform: [{ scale: press.get() }] }));
+  const sweep = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: interpolate(shimmer.get(), [0, 1], [-w * 0.75, w * 0.75]) },
+      { skewX: '-22deg' },
+    ],
+  }));
+  const taxi = useAnimatedStyle(() => ({
+    opacity: fade.get(),
+    transform: [
+      {
+        translateX:
+          lead.get() *
+          interpolate(drive.get(), [0, 1], [(TAXI_START - TAXI_IDLE) * width.get(), (TAXI_END - TAXI_IDLE) * width.get()]),
+      },
+      { rotate: '-14deg' },
+    ],
+  }));
+
+  const dim = confirmed ? 1 : disabled ? (title ? 0.88 : 0.68) : 1;
+
   return (
-    <Tap
-      accessibilityLabel={title || label('book')}
-      disabled={disabled}
-      disabledOpacity={title ? 0.88 : 0.68}
-      onPress={send}
+    <Animated.View
+      onLayout={(e) => width.set(e.nativeEvent.layout.width)}
       style={[
-        center,
         {
           height: Math.max(54, 64 * u),
           borderRadius: 20,
@@ -398,100 +532,129 @@ export function BookButton({
           borderColor: 'rgba(182, 240, 148, 0.25)',
           boxShadow: '0px 10px 22px -6px rgba(5, 68, 36, 0.36)',
           overflow: 'hidden',
+          opacity: dim,
         },
+        motion,
       ]}
     >
-      <Gradient tone="road" radius={20} />
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Svg viewBox="0 0 400 78" width="100%" height="100%" preserveAspectRatio="none">
-          <Path d="M0 32Q64 8 116 0H0Z" fill="#7be098" opacity={0.22} />
-          <Path d="M11 64Q108 39 178 78H0Z" fill="#4ec26d" opacity={0.16} />
-          <Path d="M240 78Q333 26 400 55Q348 43 300 78Z" fill="#7be098" opacity={0.18} />
-          <Path
-            d={
-              ka
-                ? 'M46 53 C85 57 103 39 136 39 M264 39 C292 39 330 24 360 39'
-                : 'M46 53C98 43 149 66 228 59S331 25 360 39'
-            }
-            fill="none"
-            stroke="rgba(255,255,255,0.88)"
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            strokeDasharray="6 7"
-          />
-          <Pin x={25} y={29} />
-          <Pin x={359} y={20} />
-        </Svg>
-      </View>
-
-      {/* Soft diagonal light sweep when ready */}
-      {!disabled && !busy && !reduce && (
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: -20,
-            bottom: -20,
-            width: 76,
-            backgroundColor: 'rgba(255, 255, 255, 0.16)',
-            transform: [
-              {
-                translateX: shimmer.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-w * 0.75, w * 0.75],
-                }),
-              },
-              { skewX: '-22deg' },
-            ],
-          }}
-        />
-      )}
-
-      {ka && !busy ? (
-        <View style={[StyleSheet.absoluteFill, center]}>
-          <Svg viewBox={order.viewBox} width="26%" height="49%" preserveAspectRatio="xMidYMid meet">
-            {order.paths.map((d, i) => (
-              <Path key={i} d={d} fill="white" stroke="white" strokeWidth={34} />
-            ))}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={confirmed ? t('მიღებულია', 'Received', 'Принято') + ' №' + confirmedId : title || label('book')}
+        disabled={disabled || confirmed}
+        onPressIn={() => {
+          if (!reduce) press.set(withSpring(0.975, SPRING_SNAPPY));
+        }}
+        onPressOut={() => press.set(withSpring(1, SPRING_SNAPPY))}
+        onPress={() => {
+          hapticImpact();
+          send();
+        }}
+        style={StyleSheet.absoluteFill}
+      >
+        <Gradient tone="road" radius={20} />
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Svg viewBox="0 0 400 78" width="100%" height="100%" preserveAspectRatio="none">
+            <Path d="M0 32Q64 8 116 0H0Z" fill="#7be098" opacity={0.22} />
+            <Path d="M11 64Q108 39 178 78H0Z" fill="#4ec26d" opacity={0.16} />
+            <Path d="M240 78Q333 26 400 55Q348 43 300 78Z" fill="#7be098" opacity={0.18} />
+            <Path
+              d={
+                ka
+                  ? 'M46 53 C85 57 103 39 136 39 M264 39 C292 39 330 24 360 39'
+                  : 'M46 53C98 43 149 66 228 59S331 25 360 39'
+              }
+              fill="none"
+              stroke="rgba(255,255,255,0.88)"
+              strokeWidth={2.2}
+              strokeLinecap="round"
+              strokeDasharray="6 7"
+            />
+            <Pin x={25} y={29} />
+            <Pin x={359} y={20} />
           </Svg>
         </View>
-      ) : (
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          maxFontSizeMultiplier={1.1}
-          style={{
-            fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
-            color: 'white',
-            fontSize: Math.max(14, (title ? 16 : lang === 'ru' ? 18 : 20) * u),
-            textAlign: 'center',
-            position: 'absolute',
-            top: '23%',
-            left: '13%',
-            width: '55%',
-          }}
-        >
-          {busy ? t('იგზავნება…', 'Sending…', 'Отправка…') : title || label('book')}
-        </Text>
-      )}
-      <Animated.Image
-        source={artwork.taxi}
-        resizeMode="contain"
-        style={{
-          position: 'absolute',
-          width: '17.6%',
-          height: '66%',
-          left: '69.4%',
-          top: '18%',
-          transform: [
-            { translateX: drive.interpolate({ inputRange: [0, 1], outputRange: [0, 150 * u] }) },
-            { rotate: '-14deg' },
-          ],
-        }}
-      />
-    </Tap>
+
+        {/* Soft diagonal light sweep when ready */}
+        {!disabled && !busy && !reduce && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: 'absolute',
+                top: -20,
+                bottom: -20,
+                width: 76,
+                backgroundColor: 'rgba(255, 255, 255, 0.16)',
+              },
+              sweep,
+            ]}
+          />
+        )}
+
+        {ka && !busy ? (
+          <View style={[StyleSheet.absoluteFill, center]}>
+            <Svg viewBox={order.viewBox} width="26%" height="49%" preserveAspectRatio="xMidYMid meet">
+              {order.paths.map((d, i) => (
+                <Path key={i} d={d} fill="white" stroke="white" strokeWidth={34} />
+              ))}
+            </Svg>
+          </View>
+        ) : (
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.1}
+            style={{
+              fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
+              color: 'white',
+              fontSize: Math.max(14, (title ? 16 : lang === 'ru' ? 18 : 20) * u),
+              textAlign: 'center',
+              position: 'absolute',
+              top: '23%',
+              left: '13%',
+              width: '55%',
+            }}
+          >
+            {busy ? t('იგზავნება…', 'Sending…', 'Отправка…') : title || label('book')}
+          </Text>
+        )}
+        <Animated.Image
+          source={artwork.taxi}
+          resizeMode="contain"
+          style={[
+            {
+              position: 'absolute',
+              width: '17.6%',
+              height: '66%',
+              left: '69.4%',
+              top: '18%',
+            },
+            taxi,
+          ]}
+        />
+        {confirmed && <Confirmed id={confirmedId} reduce={reduce} />}
+      </Pressable>
+    </Animated.View>
   );
 }
+
+// Layout-affecting keys belong on the inner pressable; everything else rides the outer scaling wrapper.
+const inner = new Set([
+  'flexDirection',
+  'flexWrap',
+  'alignItems',
+  'justifyContent',
+  'gap',
+  'rowGap',
+  'columnGap',
+  'padding',
+  'paddingHorizontal',
+  'paddingVertical',
+  'paddingLeft',
+  'paddingRight',
+  'paddingTop',
+  'paddingBottom',
+]);
 
 export function Choice({
   active,
@@ -502,6 +665,7 @@ export function Choice({
   tone = 'leaf',
   disabled = false,
   radius = 14,
+  haptic,
 }: {
   active: boolean;
   children: ReactNode;
@@ -511,17 +675,20 @@ export function Choice({
   tone?: 'leaf' | 'hour' | 'pale';
   disabled?: boolean;
   radius?: number;
+  haptic?: 'select' | 'impact';
 }) {
+  const reduce = useReducedMotion();
+  const press = useSharedValue(1);
+  const motion = useAnimatedStyle(() => ({ transform: [{ scale: press.get() }] }));
+  const outer: Record<string, unknown> = {};
+  const layout: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(StyleSheet.flatten(style) ?? {})) {
+    (inner.has(key) ? layout : outer)[key] = value;
+  }
+  const spring = { damping: 18, stiffness: 260, mass: 0.8 };
   return (
-    <Tap
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected: active }}
-      {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
-      disabled={disabled}
-      onPress={onPress}
+    <Animated.View
       style={[
-        row,
-        center,
         lift,
         {
           borderRadius: radius,
@@ -531,12 +698,32 @@ export function Choice({
             active && tone !== 'pale'
               ? '0px 6px 16px -4px rgba(7, 82, 42, 0.30)'
               : lift.boxShadow,
+          opacity: disabled ? 0.5 : 1,
         },
-        style,
+        outer as ViewStyle,
+        motion,
       ]}
     >
       {active && <Gradient tone={tone} radius={radius - 1} />}
-      {children}
-    </Tap>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ selected: active, disabled }}
+        {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
+        disabled={disabled}
+        onPressIn={() => {
+          if (!reduce) press.set(withSpring(0.965, spring));
+        }}
+        onPressOut={() => press.set(withSpring(1, spring))}
+        onPress={() => {
+          if (haptic === 'select') hapticSelect();
+          else if (haptic === 'impact') hapticImpact();
+          onPress();
+        }}
+        style={[row, center, { flexGrow: 1, alignSelf: 'stretch', borderRadius: radius }, layout as ViewStyle]}
+      >
+        {children}
+      </Pressable>
+    </Animated.View>
   );
 }

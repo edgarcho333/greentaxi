@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Animated,
   KeyboardAvoidingView,
-  ScrollView,
   View,
   Text,
   TextInput,
@@ -11,8 +9,19 @@ import {
   type TextStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useReducedMotion } from 'react-native-reanimated';
-import { ArrowRight, MapPin, Plus, Minus, History, ChevronDown, ChevronUp, Info } from 'lucide-react-native';
+import Animated, {
+  FadeInDown,
+  FadeOutUp,
+  LinearTransition,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { ArrowRight, MapPin, Plus, Minus, History, ChevronDown, Info } from 'lucide-react-native';
 import { randomUUID } from 'expo-crypto';
 import { normalizePhone } from '../../../shared/phone';
 import { ApiError, createOrder, livePreview, type Service, type Attempt } from '../api';
@@ -23,6 +32,7 @@ import { useOrders } from '../orders';
 import { enablePush } from '../push';
 import { useLanguage } from '../language';
 import { useToast } from '../Toast';
+import { hapticSelect, hapticSuccess, hapticWarning, SPRING_PILL, SPRING_POP } from '../haptics';
 import {
   BookButton,
   Choice,
@@ -35,6 +45,7 @@ import {
   lift,
   paper,
   row,
+  useShake,
   useSize,
 } from '../Journey';
 import { PhoneField, parsePhone, phoneValue } from '../PhoneField';
@@ -75,30 +86,37 @@ export default function Home() {
   const [busy, wait] = useState(false);
   const [ready, loaded] = useState(false);
   const lock = useRef(false);
-  const scroll = useRef<ScrollView>(null);
-  const [scrollY] = useState(() => new Animated.Value(0));
+  const scroll = useRef<Animated.ScrollView>(null);
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.set(e.contentOffset.y);
+  });
   const phoneInput = useRef<TextInput>(null);
   const addressInput = useRef<TextInput>(null);
+  const [phoneShake, shakePhone] = useState(0);
+  const [addressShake, shakeAddress] = useState(0);
+  const addressShakeStyle = useShake(addressShake);
+  const [confirmedId, confirm] = useState<number | null>(null);
+  const goTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (goTimer.current) clearTimeout(goTimer.current);
+    };
+  }, []);
 
   // Sliding emerald pill state for Route Switcher
   const [trackWidth, setTrackWidth] = useState(0);
-  const [routeSlide] = useState(() => new Animated.Value(0));
+  const routeSlide = useSharedValue(0);
   useEffect(() => {
     const target = reverse ? 1 : 0;
-    if (reduce) {
-      routeSlide.setValue(target);
-      return;
-    }
-    Animated.spring(routeSlide, {
-      toValue: target,
-      speed: 22,
-      bounciness: 5,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
+    routeSlide.set(reduce ? target : withSpring(target, SPRING_PILL));
   }, [reverse, routeSlide, reduce]);
 
   // Tactile spring pop for Passenger Counter
-  const [seatsPop] = useState(() => new Animated.Value(1));
+  const seatsPop = useSharedValue(1);
   const firstSeats = useRef(true);
   useEffect(() => {
     if (firstSeats.current) {
@@ -106,14 +124,19 @@ export default function Home() {
       return;
     }
     if (reduce) return;
-    seatsPop.setValue(0.76);
-    Animated.spring(seatsPop, {
-      toValue: 1,
-      speed: 26,
-      bounciness: 12,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
+    seatsPop.set(0.76);
+    seatsPop.set(withSpring(1, SPRING_POP));
   }, [seats, seatsPop, reduce]);
+  const seatsStyle = useAnimatedStyle(() => ({ transform: [{ scale: seatsPop.get() }] }));
+
+  // Policy accordion chevron
+  const chevron = useSharedValue(0);
+  useEffect(() => {
+    chevron.set(reduce ? (policy ? 1 : 0) : withTiming(policy ? 1 : 0, { duration: 180 }));
+  }, [policy, chevron, reduce]);
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: interpolate(chevron.get(), [0, 1], [0, 180]) + 'deg' }],
+  }));
 
   const [storageFailed, fail] = useState(false);
   useEffect(() => {
@@ -146,11 +169,15 @@ export default function Home() {
       if (!number) {
         report(label(!phone.digits ? 'needPhone' : phone.country === 0 ? 'gePhone' : 'badPhone'));
         phoneInput.current?.focus();
+        shakePhone((k) => k + 1);
+        hapticWarning();
         return;
       }
       if (address.trim().length < 3) {
         report(label('badAddress'));
         addressInput.current?.focus();
+        shakeAddress((k) => k + 1);
+        hapticWarning();
         return;
       }
     }
@@ -189,7 +216,16 @@ export default function Home() {
       scroll.current?.scrollTo({ y: 0, animated: false });
       showPolicy(false);
       showToast(t(`განაცხადი გაიგზავნა · №${r.id}`, `Request sent · #${r.id}`, `Заявка отправлена · №${r.id}`));
-      open(r.id);
+      hapticSuccess();
+      if (!mounted.current) return;
+      confirm(r.id);
+      if (goTimer.current) clearTimeout(goTimer.current);
+      goTimer.current = setTimeout(() => {
+        goTimer.current = null;
+        if (!mounted.current) return;
+        confirm(null);
+        open(r.id);
+      }, 350);
       void enablePush([r], true, () => void refresh(r.id)).catch(() => {});
     } catch (e) {
       if (e instanceof ApiError && e.status >= 400 && e.status < 500 && ![408, 429].includes(e.status)) {
@@ -287,6 +323,12 @@ export default function Home() {
   const trackPad = 4 * u;
   const pillWidth = Math.max(0, (trackWidth - trackPad * 2) / 2);
   const showOrder = !reverse && (!retry || busy);
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: interpolate(routeSlide.get(), [0, 1], [0, pillWidth]) }],
+  }));
+  const enter = reduce ? undefined : FadeInDown.duration(200);
+  const leave = reduce ? undefined : FadeOutUp.duration(150);
+  const glide = reduce ? undefined : LinearTransition.springify().damping(20).stiffness(220);
 
   return (
     <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: '#e6efe4' }}>
@@ -300,9 +342,7 @@ export default function Home() {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator
           scrollEventThrottle={16}
-          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-            useNativeDriver: Platform.OS !== 'web',
-          })}
+          onScroll={onScroll}
           contentContainerStyle={{ flexGrow: 1, backgroundColor: '#91d6fd' }}
         >
           <Cover scrollY={scrollY} />
@@ -373,24 +413,19 @@ export default function Home() {
                   {pillWidth > 0 && (
                     <Animated.View
                       pointerEvents="none"
-                      style={{
-                        position: 'absolute',
-                        top: trackPad,
-                        left: trackPad,
-                        width: pillWidth,
-                        height: routeHeight,
-                        borderRadius: 14 * u,
-                        overflow: 'hidden',
-                        boxShadow: '0px 6px 14px -4px rgba(6, 72, 37, 0.34)',
-                        transform: [
-                          {
-                            translateX: routeSlide.interpolate({
-                              inputRange: [0, 1],
-                              outputRange: [0, pillWidth],
-                            }),
-                          },
-                        ],
-                      }}
+                      style={[
+                        {
+                          position: 'absolute',
+                          top: trackPad,
+                          left: trackPad,
+                          width: pillWidth,
+                          height: routeHeight,
+                          borderRadius: 14 * u,
+                          overflow: 'hidden',
+                          boxShadow: '0px 6px 14px -4px rgba(6, 72, 37, 0.34)',
+                        },
+                        pillStyle,
+                      ]}
                     >
                       <Gradient tone="leaf" radius={14 * u} />
                     </Animated.View>
@@ -409,6 +444,7 @@ export default function Home() {
                         accessibilityLabel={label(back ? 'fromTbilisi' : 'fromGori')}
                         accessibilityState={{ selected: active }}
                         onPress={() => {
+                          if (back !== reverse) hapticSelect();
                           direction(back);
                           report('');
                           Keyboard.dismiss();
@@ -444,6 +480,8 @@ export default function Home() {
                   })}
                 </View>
 
+                <Animated.View layout={glide}>
+                <Animated.View key={reverse ? 'office' : 'form'} entering={enter}>
                 {reverse ? (
                   <View style={[s.card, { marginTop: 16 }]}>
                     <T weight="title">
@@ -471,6 +509,7 @@ export default function Home() {
                                 disabled={!date}
                                 accessibilityLabel={label(day) + (date ? ' · ' + dayLabel(date, lang) : '')}
                                 onPress={() => {
+                                  if (date && !active) hapticSelect();
                                   if (date) q.choose(date);
                                   report('');
                                 }}
@@ -544,6 +583,7 @@ export default function Home() {
                                   },
                                 ]}
                                 hitSlop={6}
+                                haptic="select"
                                 accessibilityLabel={label('less')}
                                 disabled={seats === 1}
                                 onPress={() => count(seats - 1)}
@@ -553,13 +593,15 @@ export default function Home() {
                               <Animated.Text
                                 accessibilityLiveRegion="polite"
                                 maxFontSizeMultiplier={1.2}
-                                style={{
-                                  fontFamily: 'InterBold',
-                                  color: pine,
-                                  fontSize: Math.max(18, 20 * u),
-                                  fontVariant: ['tabular-nums'],
-                                  transform: [{ scale: seatsPop }],
-                                }}
+                                style={[
+                                  {
+                                    fontFamily: 'InterBold',
+                                    color: pine,
+                                    fontSize: Math.max(18, 20 * u),
+                                    fontVariant: ['tabular-nums'],
+                                  },
+                                  seatsStyle,
+                                ]}
                               >
                                 {seats}
                               </Animated.Text>
@@ -576,6 +618,7 @@ export default function Home() {
                                   },
                                 ]}
                                 hitSlop={6}
+                                haptic="select"
                                 accessibilityLabel={label('more')}
                                 disabled={seats === 8}
                                 onPress={() => count(seats + 1)}
@@ -622,6 +665,7 @@ export default function Home() {
                                   tone="hour"
                                   radius={13 * u}
                                   onPress={() => {
+                                    if (!active) hapticSelect();
                                     q.setTime(time);
                                     report('');
                                   }}
@@ -719,6 +763,7 @@ export default function Home() {
                           report('');
                         }}
                         input={phoneInput}
+                        shakeKey={phoneShake}
                         next={() => addressInput.current?.focus()}
                       />
                     </View>
@@ -726,7 +771,7 @@ export default function Home() {
                     {/* Address input */}
                     <View style={{ marginTop: section }}>
                       {heading(label('address'))}
-                      <View
+                      <Animated.View
                         style={[
                           row,
                           lift,
@@ -738,6 +783,7 @@ export default function Home() {
                             paddingHorizontal: (small ? 12 : 15) * u,
                             gap: 11 * u,
                           },
+                          addressShakeStyle,
                         ]}
                       >
                         <View
@@ -778,7 +824,7 @@ export default function Home() {
                             fontSize: ka && !address ? Math.max(12, 13.5 * u) : 15.5,
                           }}
                         />
-                      </View>
+                      </Animated.View>
                     </View>
 
                     {/* Illustrated 3D services */}
@@ -795,15 +841,21 @@ export default function Home() {
                     >
                       <Info size={14} color={green} />
                       <T style={[s.link, { fontSize: 13 }]}>{label('policy')}</T>
-                      {policy ? <ChevronUp size={14} color={green} /> : <ChevronDown size={14} color={green} />}
+                      <Animated.View style={chevronStyle}>
+                        <ChevronDown size={14} color={green} />
+                      </Animated.View>
                     </Tap>
                     {policy && (
-                      <View style={[s.card, { padding: 14, marginTop: 4 }]}>
-                        <T style={[s.text, { fontSize: 13 }]}>{label('policyText')}</T>
-                      </View>
+                      <Animated.View entering={enter} exiting={leave} layout={glide}>
+                        <View style={[s.card, { padding: 14, marginTop: 4 }]}>
+                          <T style={[s.text, { fontSize: 13 }]}>{label('policyText')}</T>
+                        </View>
+                      </Animated.View>
                     )}
                   </>
                 )}
+                </Animated.View>
+                </Animated.View>
               </View>
             )}
           </View>
@@ -842,6 +894,7 @@ export default function Home() {
               disabled={livePreview || busy || !ready || q.checking || !!q.error || !q.times.length}
               title={livePreview ? t('მხოლოდ ნახვა', 'View only', 'Только просмотр') : undefined}
               send={send}
+              confirmedId={confirmedId}
             />
           </View>
         )}

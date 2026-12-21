@@ -1,11 +1,18 @@
-import { useEffect, useState } from 'react';
-import { Animated, Platform, Text, View, type ImageSourcePropType } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useEffect } from 'react';
+import { Pressable, Text, View, type ImageSourcePropType } from 'react-native';
+import Animated, {
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { artwork } from './artwork';
 import { type Service } from './api';
+import { hapticImpact } from './haptics';
 import { useLanguage } from './language';
 import { Tick, lift, row, useSize } from './Journey';
-import { Tap, green, ink, line } from './ui';
+import { green, ink, line } from './ui';
 
 const services = [
   { name: 'bag', asset: artwork.bag, height: 58, scale: 1.12 },
@@ -13,6 +20,8 @@ const services = [
   { name: 'parcel', asset: artwork.parcel, height: 54, scale: 1.05 },
   { name: 'car', asset: artwork.car, height: 56, scale: 1 },
 ] as const;
+
+const SPRING = { damping: 15, stiffness: 240 } as const;
 
 function ServiceCard({
   name,
@@ -32,34 +41,32 @@ function ServiceCard({
   const { lang, label } = useLanguage();
   const { u, small } = useSize();
   const reduce = useReducedMotion();
-  const [anim] = useState(() => new Animated.Value(on ? 1 : 0));
+  const anim = useSharedValue(on ? 1 : 0);
+  const press = useSharedValue(1);
   const car = name === 'car';
 
   useEffect(() => {
-    if (reduce) {
-      anim.setValue(on ? 1 : 0);
-      return;
-    }
-    Animated.spring(anim, {
-      toValue: on ? 1 : 0,
-      speed: 24,
-      bounciness: 10,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
+    if (reduce) anim.set(on ? 1 : 0);
+    else anim.set(withSpring(on ? 1 : 0, SPRING));
   }, [on, anim, reduce]);
 
-  const artScale = anim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.09] });
-  const artTilt = anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-3deg'] });
-  const checkScale = anim.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] });
+  const cardStyle = useAnimatedStyle(() => ({ transform: [{ scale: press.get() }] }));
+  const artStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scaleX: scale },
+      { scale: interpolate(anim.get(), [0, 1], [1, 1.09]) },
+      { rotate: interpolate(anim.get(), [0, 1], [0, -3]) + 'deg' },
+    ],
+  }));
+  const checkStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, anim.get())),
+    transform: [{ scale: interpolate(anim.get(), [0, 1], [0.4, 1]) }],
+  }));
 
   return (
-    <Tap
-      accessibilityLabel={label(name)}
-      accessibilityState={{ selected: on }}
-      onPress={toggle}
+    <Animated.View
       style={[
         lift,
-        row,
         {
           width: '48.8%',
           borderRadius: 18 * u,
@@ -70,57 +77,74 @@ function ServiceCard({
           boxShadow: on
             ? '0px 8px 18px -6px rgba(10, 99, 52, 0.20)'
             : '0px 6px 16px -6px rgba(6, 58, 34, 0.08), 0px 1px 4px rgba(6, 58, 34, 0.03)',
-          paddingRight: 4 * u,
         },
+        cardStyle,
       ]}
     >
-      <Animated.Image
-        source={asset}
-        resizeMode="contain"
-        style={{
-          width: (car ? 74 : 64) * u,
-          height: height * u,
-          marginLeft: (car ? 6 : 8) * u,
-          transform: [{ scaleX: scale }, { scale: artScale }, { rotate: artTilt }],
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label(name)}
+        accessibilityState={{ selected: on }}
+        onPressIn={() => {
+          if (!reduce) press.set(withSpring(0.97, SPRING));
         }}
-      />
-      <Text
-        numberOfLines={car ? 2 : 1}
-        adjustsFontSizeToFit
-        maxFontSizeMultiplier={1.1}
-        style={{
-          flex: 1,
-          fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
-          fontSize: Math.max(11.5, (lang === 'ka' ? 13 : lang === 'ru' ? 13.5 : 14.2) * u),
-          letterSpacing: -0.2,
-          lineHeight: Math.max(15, 17 * u),
-          includeFontPadding: false,
-          marginLeft: (car ? 5 : small ? 3 : 5) * u,
-          marginRight: (car ? 22 : 10) * u,
-          color: on ? '#064725' : ink,
+        onPressOut={() => press.set(withSpring(1, SPRING))}
+        onPress={() => {
+          hapticImpact();
+          toggle();
         }}
+        style={[row, { flex: 1, paddingRight: 4 * u, borderRadius: 18 * u }]}
       >
-        {car ? label(name).replace(' ', '\n') : label(name)}
-      </Text>
-      <View style={{ position: 'absolute', right: 8 * u, top: 8 * u }}>
-        {on ? (
-          <Animated.View style={{ transform: [{ scale: checkScale }], opacity: anim }}>
-            <Tick u={u} size={19} />
-          </Animated.View>
-        ) : (
-          <View
-            style={{
-              width: 17 * u,
-              height: 17 * u,
-              borderRadius: 5.5 * u,
-              borderWidth: 1.4,
-              borderColor: '#c3d0c4',
-              backgroundColor: '#f7faf7',
-            }}
-          />
-        )}
-      </View>
-    </Tap>
+        <Animated.Image
+          source={asset}
+          resizeMode="contain"
+          style={[
+            {
+              width: (car ? 74 : 64) * u,
+              height: height * u,
+              marginLeft: (car ? 6 : 8) * u,
+            },
+            artStyle,
+          ]}
+        />
+        <Text
+          numberOfLines={car ? 2 : 1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.1}
+          style={{
+            flex: 1,
+            fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
+            fontSize: Math.max(11.5, (lang === 'ka' ? 13 : lang === 'ru' ? 13.5 : 14.2) * u),
+            letterSpacing: -0.2,
+            lineHeight: Math.max(15, 17 * u),
+            includeFontPadding: false,
+            marginLeft: (car ? 5 : small ? 3 : 5) * u,
+            marginRight: (car ? 22 : 10) * u,
+            color: on ? '#064725' : ink,
+          }}
+        >
+          {car ? label(name).replace(' ', '\n') : label(name)}
+        </Text>
+        <View style={{ position: 'absolute', right: 8 * u, top: 8 * u }}>
+          {on ? (
+            <Animated.View style={checkStyle}>
+              <Tick u={u} size={19} />
+            </Animated.View>
+          ) : (
+            <View
+              style={{
+                width: 17 * u,
+                height: 17 * u,
+                borderRadius: 5.5 * u,
+                borderWidth: 1.4,
+                borderColor: '#c3d0c4',
+                backgroundColor: '#f7faf7',
+              }}
+            />
+          )}
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 

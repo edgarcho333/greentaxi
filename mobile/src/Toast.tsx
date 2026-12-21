@@ -1,8 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Platform, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CircleCheck, AlertCircle } from 'lucide-react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, {
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 type Kind = 'success' | 'error';
 type ToastPayload = { id: number; text: string; kind: Kind };
@@ -17,37 +25,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastPayload | null>(null);
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  const [anim] = useState(() => new Animated.Value(0));
+  const anim = useSharedValue(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clear = useCallback((id: number) => {
+    setToast((current) => (current?.id === id ? null : current));
+  }, []);
 
   const show = useCallback(
     (text: string, kind: Kind = 'success') => {
       if (timer.current) clearTimeout(timer.current);
-      setToast({ id: Date.now(), text, kind });
-      if (reduce) {
-        anim.setValue(1);
-      } else {
-        anim.setValue(0);
-        Animated.spring(anim, {
-          toValue: 1,
-          speed: 20,
-          bounciness: 5,
-          useNativeDriver: Platform.OS !== 'web',
-        }).start();
-      }
+      const id = Date.now();
+      setToast({ id, text, kind });
+      anim.set(0);
+      anim.set(reduce ? 1 : withSpring(1, { damping: 16, stiffness: 240, mass: 0.8 }));
       timer.current = setTimeout(() => {
         if (reduce) {
-          setToast(null);
+          anim.set(0);
+          setToast((current) => (current?.id === id ? null : current));
           return;
         }
-        Animated.timing(anim, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: Platform.OS !== 'web',
-        }).start(() => setToast(null));
+        anim.set(
+          withTiming(0, { duration: 180 }, (finished) => {
+            if (finished) scheduleOnRN(clear, id);
+          }),
+        );
       }, 2800);
     },
-    [anim, reduce],
+    [anim, reduce, clear],
   );
 
   useEffect(() => {
@@ -56,6 +61,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const motion = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, anim.get())),
+    transform: [
+      { translateY: interpolate(anim.get(), [0, 1], [-22, 0]) },
+      { scale: interpolate(anim.get(), [0, 1], [0.94, 1]) },
+    ],
+  }));
+
   return (
     <ToastContext.Provider value={show}>
       {children}
@@ -63,29 +76,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <Animated.View
           pointerEvents="none"
           accessibilityLiveRegion="polite"
-          style={{
-            position: 'absolute',
-            top: insets.top + 12,
-            left: 16,
-            right: 16,
-            zIndex: 100,
-            alignItems: 'center',
-            opacity: anim,
-            transform: [
-              {
-                translateY: anim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-22, 0],
-                }),
-              },
-              {
-                scale: anim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.94, 1],
-                }),
-              },
-            ],
-          }}
+          style={[
+            {
+              position: 'absolute',
+              top: insets.top + 12,
+              left: 16,
+              right: 16,
+              zIndex: 100,
+              alignItems: 'center',
+            },
+            motion,
+          ]}
         >
           <View
             style={{

@@ -1,6 +1,17 @@
 import { useLanguage } from './language';
 import { ActivityIndicator, View } from 'react-native';
 import { useEffect, useState } from 'react';
+import Animated, {
+  Easing,
+  FadeInDown,
+  cancelAnimation,
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { router, useIsFocused } from 'expo-router';
 import { Bell, ChevronRight, RefreshCw, CircleCheck, Clock3, CircleX, Ticket } from 'lucide-react-native';
 import { type Booking, livePreview, stops } from './api';
@@ -36,8 +47,47 @@ export const summary = (b: Booking, { label, t }: Copy) =>
     .filter(Boolean)
     .join(' · ');
 
+/** Soft pulsing "live" dot for bookings that are still waiting or confirmed */
+function LiveDot({ color }: { color: string }) {
+  const reduce = useReducedMotion();
+  const wave = useSharedValue(0);
+  useEffect(() => {
+    if (reduce) return;
+    wave.set(withRepeat(withTiming(1, { duration: 1500, easing: Easing.out(Easing.ease) }), -1, false));
+    return () => cancelAnimation(wave);
+  }, [wave, reduce]);
+  const ring = useAnimatedStyle(() => ({
+    opacity: interpolate(wave.get(), [0, 1], [0.55, 0]),
+    transform: [{ scale: interpolate(wave.get(), [0, 1], [1, 2.6]) }],
+  }));
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      style={{ width: 8, height: 8, marginLeft: 2 }}
+    >
+      {!reduce && (
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: color,
+            },
+            ring,
+          ]}
+        />
+      )}
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+    </View>
+  );
+}
+
 export function Badge({ b }: { b: Booking }) {
   const [text, color] = status(b, useLanguage());
+  const live = b.staffDecision !== 'rejected' && (b.status === 'waiting' || b.status === 'confirmed');
   const Icon = b.status === 'waiting' ? Clock3 : b.status === 'confirmed' ? CircleCheck : CircleX;
   return (
     <View
@@ -57,11 +107,13 @@ export function Badge({ b }: { b: Booking }) {
       <T weight="semi" style={{ color, fontSize: 14 }}>
         {text}
       </T>
+      {live && <LiveDot color={b.status === 'waiting' ? '#d98a00' : '#16873b'} />}
     </View>
   );
 }
 export function History({ alerts = false }: { alerts?: boolean }) {
   const language = useLanguage();
+  const reduce = useReducedMotion();
   const { t, lang, label } = language;
   const { orders, busy, refresh, open, error, more, loadMore } = useOrders();
   const decisions = orders.filter(
@@ -80,7 +132,9 @@ export function History({ alerts = false }: { alerts?: boolean }) {
     };
   }, [focused, alerts, orders.length]);
   const isActive = (o: (typeof orders)[number]) =>
-    !!o.data && o.data.booking.status !== 'cancelled' && !hasDeparted(o.data, Math.max(0, now - (o.at ?? now)));
+    !!o.data &&
+    o.data.booking.status !== 'cancelled' &&
+    !hasDeparted(o.data, Math.max(0, now - (o.at ?? now)));
   const active = orders.filter(isActive);
   const archived = orders.filter((o) => o.data && !isActive(o));
   const issues = orders.filter((o) => !o.data && o.error);
@@ -89,12 +143,18 @@ export function History({ alerts = false }: { alerts?: boolean }) {
   const groups = alerts
     ? [{ label: '', items: decisions }]
     : [
-        { label: t('მიმდინარე ჯავშნები', 'Upcoming', 'Предстоящие'), items: active },
+        {
+          label: t('მიმდინარე ჯავშნები', 'Upcoming', 'Предстоящие'),
+          items: active,
+        },
         { label: t('ისტორია', 'History', 'История'), items: archived },
-        { label: t('ვერ განახლდა', 'Unable to refresh', 'Не удалось обновить'), items: issues },
+        {
+          label: t('ვერ განახლდა', 'Unable to refresh', 'Не удалось обновить'),
+          items: issues,
+        },
       ];
   return (
-    <Page title={label(alerts ? 'alerts' : 'trips')}>
+    <Page title={label(alerts ? 'alerts' : 'trips')} refreshing={busy} onRefresh={() => void refresh()}>
       {alerts ? (
         <PushControls />
       ) : (
@@ -159,38 +219,49 @@ export function History({ alerts = false }: { alerts?: boolean }) {
                   {label}
                 </T>
               )}
-              {items.map(({ id, data, error: issue }) => {
+              {items.map(({ id, data, error: issue }, index) => {
                 const b = data?.booking;
                 return (
-                  <Tap
+                  <Animated.View
                     key={id}
-                    onPress={() => open(id)}
-                    style={[s.card, { borderWidth: 1, borderColor: '#dce9e2', backgroundColor: 'white' }]}
+                    entering={reduce ? undefined : FadeInDown.delay(Math.min(index, 10) * 45).springify()}
                   >
-                    <View style={s.split}>
-                      <T weight="title" style={{ fontSize: 17 }}>
-                        {b ? route(b, language) : language.label('booking')}
-                      </T>
-                      <View style={s.row}>
-                        <T style={{ fontSize: 13, color: gray }}>№{id}</T>
-                        <ChevronRight size={19} color={green} />
-                      </View>
-                    </View>
-                    {b && (
-                      <>
-                        <T style={s.title}>
-                          {dayLabel(b.date, lang)} {b.date.slice(0, 4)} · {b.time}
+                    <Tap
+                      onPress={() => open(id)}
+                      style={[
+                        s.card,
+                        {
+                          borderWidth: 1,
+                          borderColor: '#dce9e2',
+                          backgroundColor: 'white',
+                        },
+                      ]}
+                    >
+                      <View style={s.split}>
+                        <T weight="title" style={{ fontSize: 17 }}>
+                          {b ? route(b, language) : language.label('booking')}
                         </T>
-                        <Badge b={b} />
-                        {!alerts && (
-                          <T style={s.text}>
-                            {summary(b, language)} · {stops(b)[0]}
+                        <View style={s.row}>
+                          <T style={{ fontSize: 13, color: gray }}>№{id}</T>
+                          <ChevronRight size={19} color={green} />
+                        </View>
+                      </View>
+                      {b && (
+                        <>
+                          <T style={s.title}>
+                            {dayLabel(b.date, lang)} {b.date.slice(0, 4)} · {b.time}
                           </T>
-                        )}
-                      </>
-                    )}
-                    {!!issue && <T style={s.error}>{issue}</T>}
-                  </Tap>
+                          <Badge b={b} />
+                          {!alerts && (
+                            <T style={s.text}>
+                              {summary(b, language)} · {stops(b)[0]}
+                            </T>
+                          )}
+                        </>
+                      )}
+                      {!!issue && <T style={s.error}>{issue}</T>}
+                    </Tap>
+                  </Animated.View>
                 );
               })}
             </View>

@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import {
   Linking,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +14,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { ArrowRight, Phone } from 'lucide-react-native';
 import { useLanguage } from './language';
 import { office, officeLabel } from './api';
+import { hapticImpact, hapticSelect } from './haptics';
 
 // Flagship Green Taxi mobile palette: botanical emerald + crisp alabaster surfaces
 export const green = '#0a6334',
@@ -40,17 +42,32 @@ export function T({ style, weight = 'regular', ...p }: TextProps & { weight?: ke
 }
 
 /** Tactile press button respecting reduced motion and preserving all layout styles */
-export function Tap({ style, disabledOpacity = 0.5, ...props }: PressableProps & { disabledOpacity?: number }) {
+export function Tap({
+  style,
+  disabledOpacity = 0.5,
+  haptic,
+  onPress,
+  ...props
+}: PressableProps & { disabledOpacity?: number; haptic?: 'select' | 'impact' }) {
   const reduce = useReducedMotion();
   return (
     <Pressable
       accessibilityRole="button"
       {...props}
+      onPress={
+        haptic && onPress
+          ? (e) => {
+              if (haptic === 'select') hapticSelect();
+              else hapticImpact();
+              onPress(e);
+            }
+          : onPress
+      }
       style={(p) => [
         typeof style === 'function' ? style(p) : style,
         {
           opacity: props.disabled ? disabledOpacity : p.pressed ? 0.84 : 1,
-          transform: p.pressed && !props.disabled && !reduce ? [{ scale: 0.97 }] : undefined,
+          transform: [{ scale: p.pressed && !props.disabled && !reduce ? 0.97 : 1 }],
         },
       ]}
     />
@@ -100,10 +117,27 @@ export function PhoneButton() {
   return <Button title={officeLabel} call press={() => void Linking.openURL(office)} />;
 }
 
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+export function Page({
+  title,
+  children,
+  refreshing = false,
+  onRefresh,
+}: {
+  title: string;
+  children: ReactNode;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+}) {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: '#f3f6f2' }}>
-      <ScrollView contentContainerStyle={s.page}>
+      <ScrollView
+        contentContainerStyle={s.page}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={green} colors={[green]} />
+          ) : undefined
+        }
+      >
         <T accessibilityRole="header" weight="title" style={{ fontSize: 21, lineHeight: 29, color: pine }}>
           {title}
         </T>

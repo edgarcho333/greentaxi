@@ -3,76 +3,128 @@ import { Tabs } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { CarTaxiFront, Ticket, PhoneCall, type LucideIcon } from 'lucide-react-native';
+import { useEffect, useRef } from 'react';
 import { View, Text } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hasDeparted, OrdersProvider, useOrders } from '../orders';
 import { LanguageProvider, useLanguage } from '../language';
 import { ToastProvider } from '../Toast';
 import { useSize } from '../Journey';
+import { hapticSelect, SPRING_POP, SPRING_SNAPPY } from '../haptics';
 import { green, gray, line, selected } from '../ui';
+
+function TabIcon({
+  Icon,
+  focused,
+  badge,
+}: {
+  Icon: LucideIcon;
+  focused: boolean;
+  badge: number;
+}) {
+  const reduce = useReducedMotion();
+  const color = focused ? green : gray;
+  const bounce = useSharedValue(1);
+  const pulse = useSharedValue(1);
+  const wasFocused = useRef(focused);
+  const lastBadge = useRef(badge);
+
+  // Capsule spring bounce whenever the tab becomes focused.
+  useEffect(() => {
+    const gained = focused && !wasFocused.current;
+    wasFocused.current = focused;
+    if (!gained || reduce) return;
+    bounce.set(0.88);
+    bounce.set(withSequence(withSpring(1.08, SPRING_POP), withSpring(1, SPRING_SNAPPY)));
+  }, [focused, reduce, bounce]);
+
+  // Gentle badge pulse whenever the active-trips count increases.
+  useEffect(() => {
+    const grew = badge > lastBadge.current;
+    lastBadge.current = badge;
+    if (!grew || reduce) return;
+    pulse.set(withSequence(withTiming(1.3, { duration: 130 }), withSpring(1, SPRING_POP)));
+  }, [badge, reduce, pulse]);
+
+  const capsule = useAnimatedStyle(() => ({ transform: [{ scale: bounce.get() }] }));
+  const dot = useAnimatedStyle(() => ({ transform: [{ scale: pulse.get() }] }));
+
+  return (
+    <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+      {focused && (
+        <View
+          style={{
+            height: 3,
+            width: 34,
+            backgroundColor: green,
+            borderBottomLeftRadius: 4,
+            borderBottomRightRadius: 4,
+            position: 'absolute',
+            top: -7,
+          }}
+        />
+      )}
+      <Animated.View
+        style={[
+          {
+            paddingHorizontal: 14,
+            paddingVertical: 3,
+            borderRadius: 12,
+            backgroundColor: focused ? selected : 'transparent',
+          },
+          capsule,
+        ]}
+      >
+        <Icon
+          color={color}
+          size={20}
+          strokeWidth={focused ? 2.25 : 1.85}
+          style={{ transform: [{ rotate: Icon === Ticket ? '-10deg' : '0deg' }] }}
+        />
+        {badge > 0 && (
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                top: -2,
+                right: 5,
+                minWidth: 16,
+                height: 16,
+                borderRadius: 9,
+                paddingHorizontal: 4,
+                backgroundColor: '#16873b',
+                borderWidth: 1.5,
+                borderColor: '#ffffff',
+                alignItems: 'center',
+                justifyContent: 'center',
+              },
+              dot,
+            ]}
+          >
+            <Text style={{ color: '#ffffff', fontFamily: 'InterBold', fontSize: 9.5, lineHeight: 11 }}>
+              {badge > 9 ? '9+' : badge}
+            </Text>
+          </Animated.View>
+        )}
+      </Animated.View>
+    </View>
+  );
+}
 
 function tab(title: string, Icon: LucideIcon, flex = 1, badge = 0) {
   return {
     title,
     tabBarAccessibilityLabel: title,
     tabBarItemStyle: { flex },
-    tabBarIcon: function IconView({ focused }: { focused: boolean }) {
-      const color = focused ? green : gray;
-      return (
-        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-          {focused && (
-            <View
-              style={{
-                height: 3,
-                width: 34,
-                backgroundColor: green,
-                borderBottomLeftRadius: 4,
-                borderBottomRightRadius: 4,
-                position: 'absolute',
-                top: -7,
-              }}
-            />
-          )}
-          <View
-            style={{
-              paddingHorizontal: 14,
-              paddingVertical: 3,
-              borderRadius: 12,
-              backgroundColor: focused ? selected : 'transparent',
-            }}
-          >
-            <Icon
-              color={color}
-              size={20}
-              strokeWidth={focused ? 2.25 : 1.85}
-              style={{ transform: [{ rotate: Icon === Ticket ? '-10deg' : '0deg' }] }}
-            />
-            {badge > 0 && (
-              <View
-                style={{
-                  position: 'absolute',
-                  top: -2,
-                  right: 5,
-                  minWidth: 16,
-                  height: 16,
-                  borderRadius: 9,
-                  paddingHorizontal: 4,
-                  backgroundColor: '#16873b',
-                  borderWidth: 1.5,
-                  borderColor: '#ffffff',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text style={{ color: '#ffffff', fontFamily: 'InterBold', fontSize: 9.5, lineHeight: 11 }}>
-                  {badge > 9 ? '9+' : badge}
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
-      );
-    },
+    tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon Icon={Icon} focused={focused} badge={badge} />,
   };
 }
 
@@ -113,6 +165,7 @@ function Navigation() {
     <>
       <StatusBar style="dark" />
       <Tabs
+        screenListeners={{ tabPress: () => hapticSelect() }}
         screenOptions={{
           headerShown: false,
           tabBarHideOnKeyboard: true,

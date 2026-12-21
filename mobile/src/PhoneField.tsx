@@ -1,8 +1,10 @@
 import { useState, type Ref } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Check, ChevronDown } from 'lucide-react-native';
 import { normalizePhone } from '../../shared/phone';
-import { Flag, lift, paper, row, useSize } from './Journey';
+import { Flag, lift, paper, row, useShake, useSize } from './Journey';
+import { hapticSelect } from './haptics';
 import { countries, useLanguage } from './language';
 import { Tap, green, ink, line } from './ui';
 
@@ -55,21 +57,24 @@ export function PhoneField({
   onChange,
   input,
   next,
+  shakeKey = 0,
 }: {
   value: Phone;
   onChange: (phone: Phone) => void;
   input: Ref<TextInput>;
   next: () => void;
+  shakeKey?: number;
 }) {
   const { index, label, t } = useLanguage();
   const { u, small } = useSize();
   const [show, choose] = useState(false);
   const [focused, focus] = useState(false);
+  const shake = useShake(shakeKey);
   const { country } = value;
   const [dial, hint, flag] = codes[country];
 
   return (
-    <View
+    <Animated.View
       style={[
         lift,
         row,
@@ -80,6 +85,7 @@ export function PhoneField({
           borderColor: focused ? green : line,
           overflow: 'hidden',
         },
+        shake,
       ]}
     >
       <Tap
@@ -173,6 +179,7 @@ export function PhoneField({
                   },
                 ]}
                 onPress={() => {
+                  hapticSelect();
                   if (i !== country) onChange({ country: i, digits: '' });
                   choose(false);
                 }}
@@ -186,6 +193,6 @@ export function PhoneField({
           </ScrollView>
         </View>
       </Modal>
-    </View>
+    </Animated.View>
   );
 }
