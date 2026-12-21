@@ -132,8 +132,8 @@ export function PhoneField({
         style={{
           flex: 1,
           height: '100%',
-          fontFamily: !hint && !value.digits && index === 0 ? 'BPG' : 'InterBold',
-          fontSize: !hint && !value.digits ? Math.max(12, 13.5 * u) : Math.max(15.5, 16.5 * u),
+          fontFamily: !hint && !value.digits && index === 0 ? 'FiraGO' : 'InterBold',
+          fontSize: !hint && !value.digits ? Math.max(13, 14 * u) : Math.max(15.5, 16.5 * u),
           letterSpacing: -0.15,
           paddingVertical: 0,
           paddingHorizontal: (small ? 12 : 15) * u,
@@ -167,7 +167,7 @@ export function PhoneField({
           }}
         >
           <View style={[row, { justifyContent: 'space-between', marginBottom: 12 }]}>
-            <Text style={{ fontFamily: index === 0 ? 'BPG' : 'InterBold', fontSize: 17, color: ink }}>
+            <Text style={{ fontFamily: index === 0 ? 'FiraGOBold' : 'InterBold', fontSize: 17, color: ink }}>
               {label('country')}
             </Text>
             <Tap onPress={() => choose(false)} hitSlop={10}>

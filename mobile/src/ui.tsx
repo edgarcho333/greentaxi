@@ -31,13 +31,13 @@ const faces = {
   regular: 'FiraGO',
   semi: 'FiraGOSemi',
   bold: 'FiraGOBold',
-  title: 'BPG',
-  action: 'BPG',
+  title: 'FiraGOBold',
+  action: 'FiraGOBold',
 } as const;
 
 export function T({ style, weight = 'regular', ...p }: TextProps & { weight?: keyof typeof faces }) {
   const { lang } = useLanguage();
-  const face = lang !== 'ka' && faces[weight] === 'BPG' ? 'InterBold' : faces[weight];
+  const face = lang !== 'ka' && (weight === 'title' || weight === 'action') ? 'InterBold' : faces[weight];
   return <Text {...p} style={[{ fontFamily: face, color: ink, fontSize: 15 }, style]} />;
 }
 

@@ -34,7 +34,6 @@ import { languages, useLanguage, type Language } from './language';
 import { green, line } from './ui';
 import { artwork } from './artwork';
 import { hapticImpact, hapticSelect, SPRING_PILL, SPRING_POP, SPRING_SNAPPY } from './haptics';
-import order from '../assets/journey/order.json';
 
 export const paper = '#f3f6f2';
 export const center: ViewStyle = { alignItems: 'center', justifyContent: 'center' };
@@ -430,9 +429,9 @@ function Confirmed({ id, reduce }: { id: number; reduce: boolean }) {
           numberOfLines={1}
           maxFontSizeMultiplier={1.1}
           style={{
-            fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
+            fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
             color: 'white',
-            fontSize: Math.max(14, 17 * u),
+            fontSize: Math.max(14.5, 17 * u),
             fontVariant: ['tabular-nums'],
           }}
         >
@@ -601,11 +600,18 @@ export function BookButton({
 
         {ka && !busy ? (
           <View style={[StyleSheet.absoluteFill, center]}>
-            <Svg viewBox={order.viewBox} width="26%" height="49%" preserveAspectRatio="xMidYMid meet">
-              {order.paths.map((d, i) => (
-                <Path key={i} d={d} fill="white" stroke="white" strokeWidth={34} />
-              ))}
-            </Svg>
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.1}
+              style={{
+                fontFamily: 'FiraGOBold',
+                color: '#ffffff',
+                fontSize: Math.max(18, 21 * u),
+                letterSpacing: 0.2,
+              }}
+            >
+              {label('book')}
+            </Text>
           </View>
         ) : (
           <Text
@@ -613,7 +619,7 @@ export function BookButton({
             adjustsFontSizeToFit
             maxFontSizeMultiplier={1.1}
             style={{
-              fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
+              fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
               color: 'white',
               fontSize: Math.max(14, (title ? 16 : lang === 'ru' ? 18 : 20) * u),
               textAlign: 'center',

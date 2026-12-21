@@ -300,9 +300,9 @@ export default function Home() {
   }
 
   const font: TextStyle = {
-    fontFamily: ka ? 'BPG' : 'InterBold',
+    fontFamily: ka ? 'FiraGOBold' : 'InterBold',
     color: pine,
-    letterSpacing: ka ? 0 : -0.15,
+    letterSpacing: ka ? -0.1 : -0.15,
     includeFontPadding: false,
   };
   const section = Math.max(14, 15 * u);
@@ -907,8 +907,8 @@ export default function Home() {
                             height: '100%',
                             paddingVertical: 0,
                             color: ink,
-                            fontFamily: ka && !address ? 'BPG' : 'FiraGO',
-                            fontSize: ka && !address ? Math.max(12, 13.5 * u) : 15.5,
+                            fontFamily: 'FiraGO',
+                            fontSize: 15.5,
                           }}
                         />
                       </Animated.View>

@@ -185,8 +185,8 @@ function Navigation() {
               adjustsFontSizeToFit
               maxFontSizeMultiplier={1.12}
               style={{
-                fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
-                fontSize: lang === 'ka' ? Math.max(10, 11.2 * u) : 11.5,
+                fontFamily: lang === 'ka' ? 'FiraGOSemi' : 'InterBold',
+                fontSize: lang === 'ka' ? Math.max(10.5, 11.8 * u) : 11.5,
                 color,
                 textAlign: 'center',
                 letterSpacing: -0.15,

@@ -113,8 +113,8 @@ function ServiceCard({
           maxFontSizeMultiplier={1.1}
           style={{
             flex: 1,
-            fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
-            fontSize: Math.max(11.5, (lang === 'ka' ? 13 : lang === 'ru' ? 13.5 : 14.2) * u),
+            fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
+            fontSize: Math.max(12, (lang === 'ka' ? 13.5 : lang === 'ru' ? 13.5 : 14.2) * u),
             letterSpacing: -0.2,
             lineHeight: Math.max(15, 17 * u),
             includeFontPadding: false,
