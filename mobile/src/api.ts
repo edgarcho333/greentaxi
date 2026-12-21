@@ -110,21 +110,40 @@ async function request<T>(
   }
 }
 
-export async function departures(chosen: string) {
-  const {
-    bookingWindow: w,
-    didubeName,
-    didubeAddress,
-  } = await request<{
-    bookingWindow: DayWindow;
-    didubeName: string;
-    didubeAddress: string;
-  }>('/public/config');
-  const date = chosen === w.tomorrow ? chosen : w.today;
+type PublicConfig = {
+  bookingWindow: DayWindow;
+  didubeName: string;
+  didubeAddress: string;
+};
+let cachedConfig: { data: PublicConfig; at: number } | null = null;
+const cachedSlots = new Map<string, { slots: { time: string; active: boolean }[]; window: DayWindow; at: number }>();
+
+async function loadConfig(force = false): Promise<PublicConfig> {
+  if (!force && cachedConfig && performance.now() - cachedConfig.at < 45_000) return cachedConfig.data;
+  const data = await request<PublicConfig>('/public/config');
+  cachedConfig = { data, at: performance.now() };
+  return data;
+}
+
+async function loadSlots(date: string, force = false) {
+  const hit = cachedSlots.get(date);
+  if (!force && hit && performance.now() - hit.at < 20_000) return hit;
   const { slots, bookingWindow: window } = await request<{
     slots: { time: string; active: boolean }[];
     bookingWindow: DayWindow;
   }>('/public/slots?direction=gori-tbilisi&date=' + encodeURIComponent(date));
+  const entry = { slots, window, at: performance.now() };
+  cachedSlots.set(date, entry);
+  return entry;
+}
+
+export async function departures(chosen: string, force = false) {
+  const { bookingWindow: w, didubeName, didubeAddress } = await loadConfig(force);
+  const date = chosen === w.tomorrow ? chosen : w.today;
+  const other = date === w.today ? w.tomorrow : w.today;
+  // Prefetch the sibling day in parallel so toggling Today <-> Tomorrow is instant.
+  void loadSlots(other, false).catch(() => {});
+  const { slots, window } = await loadSlots(date, force);
   const now = Date.parse(window.serverNow);
   if (!Number.isFinite(now) || (date !== window.today && date !== window.tomorrow))
     throw new Error('Invalid booking window');

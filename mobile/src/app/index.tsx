@@ -70,7 +70,7 @@ export default function Home() {
     'Secure storage is unavailable.',
     'Защищённое хранилище недоступно.',
   );
-  const { orders, open, refresh } = useOrders();
+  const { orders, open, refresh, apply } = useOrders();
   const previous = orders.find(
     ({ data, error }) =>
       !error &&
@@ -226,6 +226,27 @@ export default function Home() {
       if (!retry) await stage(attempt);
       setRetry(attempt);
       const r = await createOrder(attempt);
+      // Seed the new ticket immediately so /booking opens in 0ms with zero spinner
+      apply({
+        booking: {
+          id: r.id,
+          date: attempt.body.requestedDate,
+          time: attempt.body.requestedTime,
+          direction: attempt.body.direction,
+          seats: attempt.body.seats,
+          bookingType: attempt.body.bookingType,
+          luggage: attempt.body.luggage,
+          dog: attempt.body.dog,
+          phone: attempt.body.phone,
+          goriAddress: attempt.body.goriAddress,
+          pickupStopName: null,
+          didubeName: q.terminal || 'დიდუბე',
+          didubeAddress: '',
+          status: 'waiting',
+        },
+        serverNow: new Date().toISOString(),
+        cancellation: { allowed: true, reason: null, deadline: null },
+      });
       await save(r);
       setRetry(null);
       q.setTime('');
@@ -249,8 +270,8 @@ export default function Home() {
         if (!mounted.current) return;
         confirm(null);
         open(r.id);
-      }, 350);
-      void enablePush([r], true, () => void refresh(r.id)).catch(() => {});
+      }, 180);
+      void enablePush([r], true, () => void refresh(r.id, true)).catch(() => {});
     } catch (e) {
       if (e instanceof ApiError && e.status >= 400 && e.status < 500 && ![408, 429].includes(e.status)) {
         try {

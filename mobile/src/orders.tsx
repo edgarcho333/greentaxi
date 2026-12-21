@@ -64,7 +64,10 @@ function useOrdersState() {
   const apply = useCallback((data: Snapshot) => {
     ++generation.current;
     const item = { id: data.booking.id, data, at: performance.now() };
-    const updated = currentOrders.current.map((o) => (o.id === item.id ? item : o));
+    const exists = currentOrders.current.some((o) => o.id === item.id);
+    const updated = exists
+      ? currentOrders.current.map((o) => (o.id === item.id ? item : o))
+      : [item, ...currentOrders.current];
     currentOrders.current = updated;
     setOrders(updated);
     setBusy(false);

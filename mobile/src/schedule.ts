@@ -52,12 +52,12 @@ export function useSchedule() {
     let timer: ReturnType<typeof setTimeout>;
     const web = Platform.OS === 'web' && typeof window !== 'undefined' ? window : null;
     let connected = web?.navigator.onLine !== false;
-    async function load() {
+    async function load(force = false) {
       if (!alive || !active || !connected) return;
       const id = ++serial;
       clearTimeout(timer);
       try {
-        const next = await departures(requested);
+        const next = await departures(requested, force);
         if (!alive || serial !== id) return;
         // The server controls which departures the public can request.
         if (!next.times.length && next.date === next.window.today && !selected.current) {
@@ -97,7 +97,7 @@ export function useSchedule() {
     function refresh() {
       invalidate();
       if (!connected) setError(offline);
-      else void load();
+      else void load(true);
     }
     function online() {
       connected = true;

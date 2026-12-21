@@ -27,16 +27,18 @@ export const receipt = (id: number) => get<Receipt>('ticket.' + id);
 let writing = Promise.resolve();
 export function remember(received: Receipt) {
   const next = writing.then(async () => {
-    await put('ticket.' + received.id, received);
-    await put('bookings', [...new Set([received.id, ...(await ids())])]);
+    const current = await ids();
+    await Promise.all([
+      put('ticket.' + received.id, received),
+      put('bookings', [...new Set([received.id, ...current])]),
+    ]);
   });
   writing = next.catch(() => {});
   return next;
 }
 export async function save(received: Receipt) {
-  // Keep the original request available until both the receipt and index are durable.
-  await remember(received);
-  await stage(null);
+  // Persist the receipt and index in parallel while clearing the staged pending attempt.
+  await Promise.all([remember(received), stage(null)]);
 }
 
 export const readLanguage = () => get<string>('language');
