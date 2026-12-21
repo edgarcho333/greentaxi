@@ -1,11 +1,12 @@
+import { artwork } from '../artwork';
 import { useLanguage } from '../language';
 import { useEffect, useState, useRef } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, View, Image } from 'react-native';
 import { router, useLocalSearchParams, useIsFocused } from 'expo-router';
-import { Page, PhoneButton, T, Tap, s, green, gray, mint, cardBorder } from '../ui';
+import { Page, PhoneButton, T, Tap, s, green, gray, mint } from '../ui';
 import { ApiError, readOrder, explain, stops } from '../api';
 import { formatPhone } from '../../../shared/phone';
-import { ArrowLeft, MapPin, CircleDot, RefreshCw, Phone, Users, Clock3, Leaf } from 'lucide-react-native';
+import { ArrowLeft, MapPin, CircleDot, RefreshCw, Phone, Users, Clock3 } from 'lucide-react-native';
 import { CopyLink } from '../PrivateLinks';
 import { receipt } from '../vault';
 import { hasDeparted, useOrders } from '../orders';
@@ -112,47 +113,43 @@ function Ticket({ id }: { id: number }) {
               {item.error}
             </T>
           )}
-          <View
-            style={{
-              borderRadius: 17,
-              borderWidth: 1,
-              borderColor: cardBorder,
-              backgroundColor: '#ffffff',
-              overflow: 'hidden',
-              boxShadow: '0px 10px 24px rgba(18, 59, 33, 0.06)',
-            }}
-          >
+          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: '#d7e7e0', overflow: 'hidden' }}>
+            <View style={{ backgroundColor: green }}>
+              <Image
+                source={Number(b.time.slice(0, 2)) >= 19 ? artwork.night : artwork.day}
+                style={{ width: '100%', aspectRatio: 432 / 180 }}
+                resizeMode="cover"
+              />
+              <Image
+                source={artwork.car}
+                style={{
+                  position: 'absolute',
+                  bottom: '5%',
+                  left: '29%',
+                  width: '42%',
+                  height: '56%',
+                  transform: [{ scaleX: b.direction === 'gori-tbilisi' ? 1 : -1 }],
+                }}
+                resizeMode="contain"
+              />
+            </View>
             <View style={{ backgroundColor: green, padding: 18, gap: 10 }}>
               <View style={s.split}>
-                <View style={[s.row, { gap: 7 }]}>
-                  <Leaf size={17} color={mint} />
-                  <T weight="title" style={{ color: 'white', fontSize: 17 }}>
-                    {route(b, language)}
-                  </T>
-                </View>
-                <View
-                  style={{
-                    backgroundColor: 'rgba(255,255,255,0.14)',
-                    paddingHorizontal: 9,
-                    paddingVertical: 3,
-                    borderRadius: 7,
-                  }}
-                >
-                  <T weight="semi" style={{ color: mint, fontSize: 13 }}>
-                    №{id}
-                  </T>
-                </View>
+                <T weight="title" style={{ color: 'white', fontSize: 18 }}>
+                  {route(b, language)}
+                </T>
+                <T style={{ color: '#c7e4d9' }}>№{id}</T>
               </View>
               <View style={s.split}>
-                <T weight="title" style={{ fontSize: 28, color: '#ffffff' }}>
+                <T weight="title" style={{ fontSize: 26, color: mint }}>
                   {b.time}
                 </T>
-                <T weight="semi" style={{ color: mint }}>
+                <T weight="semi" style={{ color: 'white' }}>
                   {dayLabel(b.date, lang)} {b.date.slice(0, 4)}
                 </T>
               </View>
             </View>
-            <View style={{ padding: 16, gap: 14, backgroundColor: '#ffffff' }}>
+            <View style={{ padding: 16, gap: 14 }}>
               <Badge b={b} />
               {stops(b).map((name, i) => (
                 <View style={s.row} key={i}>

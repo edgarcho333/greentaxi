@@ -1,35 +1,65 @@
-import { type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
+  Animated,
+  Image,
   Platform,
+  StyleSheet,
   Text,
   View,
   useWindowDimensions,
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { G, Path, Rect } from 'react-native-svg';
-import { ArrowRight, Check, Leaf } from 'lucide-react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { Check } from 'lucide-react-native';
 import { languages, useLanguage, type Language } from './language';
-import { Tap, green, pine, ink, selected, line, cardBorder } from './ui';
+import { Tap } from './ui';
+import { artwork } from './artwork';
+import order from '../assets/journey/order.json';
 
-export const paper = '#f5f8f3';
+export const paper = '#faf6f2';
 export const center: ViewStyle = { alignItems: 'center', justifyContent: 'center' };
 export const row: ViewStyle = { flexDirection: 'row', alignItems: 'center' };
 export const lift: ViewStyle = {
-  backgroundColor: '#ffffff',
-  borderColor: '#cbd9ce',
-  borderWidth: 1,
-  borderRadius: 11,
+  backgroundColor: '#fcf9f8',
+  boxShadow: '0px 4px 8px -2px rgba(59,38,28,0.15), 0px 1px 3px rgba(45,18,7,0.04)',
+  borderColor: '#ffffffaa',
+  borderWidth: 0.7,
+  borderRadius: 100,
 };
-
 export function useSize() {
   const { width, height } = useWindowDimensions();
   const { left, right, top } = useSafeAreaInsets();
-  const w = Math.min(width - left - right, 460);
+  const w = Math.min(width - left - right, 440);
   const small = w <= 365;
   const short = height < 740;
   return { w, small, short, top, u: w / 426 };
+}
+
+const fills = {
+  leaf: ['#88cb24', '#309616', '#0a651b', '#00421e'],
+  hour: ['#74cb10', '#39a500', '#128103', '#075110'],
+  pale: ['#faffef', '#f1fbdc', '#e7f8cc'],
+  road: ['#339354', '#19773d', '#034e24', '#00431f'],
+};
+export function Gradient({ tone, radius = 99 }: { tone: keyof typeof fills; radius?: number }) {
+  const id = 'leaf' + useId().replace(/[^a-z0-9]/gi, '');
+  const colors = fills[tone];
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={id} x1="0%" y1="0%" x2="28%" y2="100%">
+            {colors.map((color, i) => (
+              <Stop key={color} offset={i / (colors.length - 1)} stopColor={color} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${id})`} />
+      </Svg>
+    </View>
+  );
 }
 
 export function Flag({ code, width }: { code: Language; width: number }) {
@@ -38,11 +68,9 @@ export function Flag({ code, width }: { code: Language; width: number }) {
       style={{
         width,
         height: (width * 2) / 3,
-        borderRadius: Math.max(2, width * 0.14),
+        borderRadius: width * 0.13,
         overflow: 'hidden',
         backgroundColor: 'white',
-        borderWidth: 0.5,
-        borderColor: '#d6e2d6',
       }}
     >
       <Svg width="100%" height="100%" viewBox="0 0 60 40">
@@ -84,115 +112,105 @@ export function Flag({ code, width }: { code: Language; width: number }) {
   );
 }
 
-/** Crisp top brand bar matching .public-header on https://green-taxi.ge */
 export function Cover() {
-  const { u, small, top } = useSize();
+  const { u, short, small, top } = useSize();
   const { lang, change } = useLanguage();
+  const logo = (short ? 176 : small ? 180 : 185.6) * u;
   return (
-    <View
-      style={{
-        paddingTop: top + 10,
-        paddingBottom: 12,
-        paddingHorizontal: 18,
-        backgroundColor: '#ffffff',
-        borderBottomWidth: 1,
-        borderBottomColor: line,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 10,
-      }}
-    >
-      <View style={[row, { gap: 8 }]} accessibilityRole="header" accessibilityLabel="Green Taxi">
-        <View
-          style={[
-            center,
-            {
-              width: 34,
-              height: 34,
-              borderRadius: 10,
-              backgroundColor: selected,
-              borderWidth: 1,
-              borderColor: '#cde2cf',
-            },
-          ]}
-        >
-          <Leaf size={19} color={green} strokeWidth={2.3} />
-        </View>
-        <Text
-          style={{
-            fontFamily: 'InterBold',
-            fontSize: small ? 20 : 22,
-            letterSpacing: -0.6,
-            color: green,
-          }}
-        >
-          Green<Text style={{ color: ink }}>Taxi</Text>
-        </Text>
-      </View>
+    <View style={{ height: (short ? 164 : 184) * u + top, backgroundColor: '#91d6fd' }}>
+      <Image
+        source={artwork.cover}
+        resizeMode="cover"
+        blurRadius={6}
+        style={{ position: 'absolute', width: '100%', height: 230 * u, bottom: -34 * u }}
+      />
+      <Image
+        source={artwork.cover}
+        resizeMode="cover"
+        style={{ position: 'absolute', width: '100%', height: 200 * u, bottom: -6 * u }}
+      />
 
+      <View
+        style={{
+          width: logo,
+          height: (logo * 397) / 1578,
+          overflow: 'hidden',
+          mixBlendMode: 'multiply',
+          top: (short ? 8 : 18) * u + top,
+          left: 18 * u,
+          position: 'absolute',
+        }}
+      >
+        <Image
+          source={artwork.logo}
+          accessibilityLabel="Green Taxi"
+          style={{ width: logo * 1.1242, height: logo * 0.5621, left: -logo * 0.0621, top: -logo * 0.1553 }}
+        />
+      </View>
       <View
         style={[
           row,
+          lift,
           {
-            backgroundColor: '#f5f8f3',
-            borderRadius: 10,
-            borderWidth: 1,
-            borderColor: line,
-            padding: 3,
-            gap: 2,
+            position: 'absolute',
+            right: 18 * u,
+            top: (short ? 11 : 20) * u + top,
+            backgroundColor: '#f8fcff',
+            borderRadius: 16 * u,
+            paddingHorizontal: 4 * u,
           },
         ]}
       >
-        {languages.map((code, i) => {
-          const active = lang === code;
-          return (
-            <Tap
-              key={code}
-              accessibilityLabel={['ქართული', 'English', 'Русский'][i]}
-              accessibilityState={{ selected: active }}
-              onPress={() => change(code)}
-              hitSlop={{ top: 4, bottom: 4 }}
-              style={[
-                center,
-                {
-                  width: small ? 34 : 38,
-                  height: 30,
-                  borderRadius: 7,
-                  backgroundColor: active ? '#ffffff' : 'transparent',
-                  borderWidth: active ? 1 : 0,
-                  borderColor: active ? cardBorder : 'transparent',
-                },
-              ]}
+        {languages.map((code, i) => (
+          <Tap
+            key={code}
+            accessibilityLabel={['ქართული', 'English', 'Русский'][i]}
+            accessibilityState={{ selected: lang === code }}
+            onPress={() => change(code)}
+            hitSlop={{ top: 5, bottom: 5 }}
+            style={[center, { width: (small ? 47 : 44) * u, height: (small ? 42 : 39) * u }]}
+          >
+            <View
+              style={{
+                borderColor: lang === code ? '#16802d' : 'transparent',
+                borderWidth: 1.7,
+                padding: 2,
+                borderRadius: 8 * u,
+              }}
             >
-              <Flag code={code} width={Math.max(20, 22 * u)} />
-            </Tap>
-          );
-        })}
+              <Flag code={code} width={(small ? 28 : 26.72) * u} />
+            </View>
+          </Tap>
+        ))}
       </View>
     </View>
   );
 }
 
-export function Tick({ u, white = false, size = 18 }: { u: number; white?: boolean; size?: number }) {
+export function Tick({ u, white = false, size = 20 }: { u: number; white?: boolean; size?: number }) {
   return (
     <View
       style={[
         center,
-        {
-          width: Math.max(17, size * u),
-          height: Math.max(17, size * u),
-          borderRadius: 20,
-          backgroundColor: white ? 'rgba(255,255,255,0.22)' : green,
-        },
+        { width: size * u, height: size * u, borderRadius: 20, backgroundColor: white ? 'white' : '#35a307' },
       ]}
     >
-      <Check color="white" size={Math.max(11, size * 0.65 * u)} strokeWidth={2.8} />
+      <Check color={white ? '#118112' : 'white'} size={size * 0.69 * u} strokeWidth={3} />
     </View>
   );
 }
 
-/** Primary submit CTA matching .booking-submit on https://green-taxi.ge */
+function Pin({ x, y }: { x: number; y: number }) {
+  return (
+    <Path
+      transform={`translate(${x} ${y})`}
+      fill="#abeb50"
+      fillRule="evenodd"
+      d="M12 1a8.4 8.4 0 0 1 8.4 8.5c0 4.7-5.8 11.4-7.5 13.1a1.2 1.2 0 0 1-1.8 0C9.4 20.9 3.6 14.2 3.6 9.5A8.4 8.4 0 0 1 12 1Zm0 4.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"
+    />
+  );
+}
+
 export function BookButton({
   disabled,
   send,
@@ -205,44 +223,102 @@ export function BookButton({
   title?: string;
 }) {
   const { lang, label, t } = useLanguage();
+  const { u } = useSize();
+  const ka = lang === 'ka' && !title;
+  const [drive] = useState(() => new Animated.Value(0));
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    if (!busy || reduce) {
+      drive.setValue(0);
+      return;
+    }
+    const run = Animated.timing(drive, { toValue: 1, duration: 750, useNativeDriver: Platform.OS !== 'web' });
+    run.start();
+    return () => run.stop();
+  }, [busy, drive, reduce]);
   return (
     <Tap
       accessibilityLabel={title || label('book')}
       disabled={disabled}
-      disabledOpacity={title ? 0.85 : 0.55}
+      disabledOpacity={title ? 0.88 : 0.55}
       onPress={send}
       style={[
-        row,
+        lift,
         center,
         {
-          minHeight: 54,
-          borderRadius: 11,
-          backgroundColor: green,
+          height: Math.max(52, 69 * u),
+          backgroundColor: '#034e24',
           borderWidth: 1,
-          borderColor: green,
-          paddingHorizontal: 20,
-          gap: 10,
-          boxShadow: '0px 6px 16px rgba(0, 83, 62, 0.18)',
+          borderColor: '#fffef6',
+          overflow: 'hidden',
         },
       ]}
     >
-      {busy ? (
-        <ActivityIndicator color="white" size="small" />
-      ) : null}
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        maxFontSizeMultiplier={1.15}
+      <Gradient tone="road" />
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg viewBox="0 0 400 78" width="100%" height="100%" preserveAspectRatio="none">
+          <Path d="M0 32Q64 8 116 0H0Z" fill="#85d895" opacity={0.32} />
+          <Path d="M11 64Q108 39 178 78H0Z" fill="#50ad49" opacity={0.22} />
+          <Path d="M0 8Q122 63 256 0H0Z" fill="#beeea1" opacity={0.08} />
+          <Path d="M240 78Q333 26 400 55Q348 43 300 78Z" fill="#85d895" opacity={0.22} />
+          <Path
+            d={
+              ka
+                ? 'M46 53 C85 57 103 39 136 39 M264 39 C292 39 330 24 360 39'
+                : 'M46 53C98 43 149 66 228 59S331 25 360 39'
+            }
+            fill="none"
+            stroke="white"
+            strokeWidth={2.1}
+            strokeLinecap="round"
+            strokeDasharray="6 7"
+          />
+          <Pin x={25} y={29} />
+          <Pin x={359} y={20} />
+        </Svg>
+      </View>
+      {ka && !busy ? (
+        <View style={[StyleSheet.absoluteFill, center]}>
+          <Svg viewBox={order.viewBox} width="25.5%" height="48%" preserveAspectRatio="xMidYMid meet">
+            {order.paths.map((d, i) => (
+              <Path key={i} d={d} fill="white" stroke="white" strokeWidth={34} />
+            ))}
+          </Svg>
+        </View>
+      ) : (
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.1}
+          style={{
+            fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
+            color: 'white',
+            fontSize: Math.max(13, (title ? 16 : lang === 'ru' ? 18 : 20) * u),
+            textAlign: 'center',
+            position: 'absolute',
+            top: '21%',
+            left: '13%',
+            width: '55%',
+          }}
+        >
+          {busy ? t('იგზავნება…', 'Sending…', 'Отправка…') : title || label('book')}
+        </Text>
+      )}
+      <Animated.Image
+        source={artwork.taxi}
+        resizeMode="contain"
         style={{
-          fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
-          color: 'white',
-          fontSize: 16,
-          letterSpacing: -0.1,
+          position: 'absolute',
+          width: '17.6%',
+          height: '66%',
+          left: '69.4%',
+          top: '19%',
+          transform: [
+            { translateX: drive.interpolate({ inputRange: [0, 1], outputRange: [0, 150 * u] }) },
+            { rotate: '-15deg' },
+          ],
         }}
-      >
-        {busy ? t('იგზავნება…', 'Sending…', 'Отправка…') : title || label('book')}
-      </Text>
-      {!busy && !title && <ArrowRight color="white" size={19} strokeWidth={2.2} />}
+      />
     </Tap>
   );
 }
@@ -264,12 +340,6 @@ export function Choice({
   tone?: 'leaf' | 'hour' | 'pale';
   disabled?: boolean;
 }) {
-  const activeStyle: ViewStyle = !active
-    ? { backgroundColor: '#ffffff', borderColor: '#cbd9ce' }
-    : tone === 'pale'
-      ? { backgroundColor: selected, borderColor: green, borderWidth: 1.5 }
-      : { backgroundColor: green, borderColor: green };
-
   return (
     <Tap
       accessibilityLabel={accessibilityLabel}
@@ -277,11 +347,10 @@ export function Choice({
       {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
       disabled={disabled}
       onPress={onPress}
-      style={[row, center, lift, activeStyle, style]}
+      style={[row, center, lift, style]}
     >
+      {active && <Gradient tone={tone} />}
       {children}
     </Tap>
   );
 }
-
-export { pine };
