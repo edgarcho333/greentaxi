@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { departures, explain, offline } from './api';
 
@@ -11,12 +11,30 @@ export function useSchedule() {
   const [requested, choose] = useState('');
   const [time, select] = useState('');
   const selected = useRef('');
+  // True while the time was preselected by the app, not tapped by the passenger.
+  const auto = useRef(false);
   const [notice, announce] = useState('');
   function setTime(value: string) {
     selected.current = value;
+    auto.current = false;
     select(value);
     announce('');
   }
+  function autoPick(value: string) {
+    selected.current = value;
+    auto.current = !!value;
+    select(value);
+  }
+  // A passenger's own choice that disappears gets a notice. A preselected one
+  // just moves to the next departure.
+  const lost = useCallback((times: string[]) => {
+    const preselected = auto.current;
+    const next = preselected ? (times[0] ?? '') : '';
+    selected.current = next;
+    auto.current = !!next;
+    select(next);
+    announce(preselected ? '' : unavailable);
+  }, []);
   const [list, setList] = useState<Schedule>();
   const date = requested || list?.date || '';
   const [error, setError] = useState('');
@@ -32,16 +50,13 @@ export function useSchedule() {
       () => {
         const now = serverTime(list);
         const times = list.times.filter((t) => departureAt(date, t) > now);
-        if (selected.current && !times.includes(selected.current)) {
-          setTime('');
-          announce(unavailable);
-        }
+        if (selected.current && !times.includes(selected.current)) lost(times);
         setList((current) => (current === list ? { ...list, times } : current));
       },
       Math.max(0, first - serverTime(list)) + 20,
     );
     return () => clearTimeout(timer);
-  }, [list, date]);
+  }, [list, date, lost]);
 
   useEffect(() => {
     let alive = true,
@@ -73,10 +88,8 @@ export function useSchedule() {
           choose('');
           setTime('');
           announce('დღე შეიცვალა. აირჩიეთ გამგზავრების დრო. სხვა მონაცემები შენახულია.');
-        } else if (selected.current && !next.times.includes(selected.current)) {
-          setTime('');
-          announce(unavailable);
-        } else if (initial && !selected.current && next.times.length) setTime(next.times[0]);
+        } else if (selected.current && !next.times.includes(selected.current)) lost(next.times);
+        else if (initial && !selected.current && next.times.length) autoPick(next.times[0]);
         initial = false;
         previousDay = next.date;
         setList(next);
@@ -113,10 +126,16 @@ export function useSchedule() {
     else timer = setTimeout(disconnect, 0);
     web?.addEventListener('online', online);
     web?.addEventListener('offline', disconnect);
+    // Ignore iOS 'inactive' (Control Center, Face ID, system dialogs): only a
+    // real trip to the background makes the schedule stale.
     const sub = AppState.addEventListener('change', (s) => {
-      active = s === 'active';
-      if (active) refresh();
-      else invalidate();
+      if (s === 'background' && active) {
+        active = false;
+        invalidate();
+      } else if (s === 'active' && !active) {
+        active = true;
+        refresh();
+      }
     });
     return () => {
       alive = false;
@@ -125,7 +144,7 @@ export function useSchedule() {
       web?.removeEventListener('offline', disconnect);
       clearTimeout(timer);
     };
-  }, [requested]);
+  }, [requested, lost]);
   return {
     date,
     time,

@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { isDevice } from 'expo-device';
 import Constants from 'expo-constants';
+import * as SecureStore from 'expo-secure-store';
 import type { Snapshot } from './api';
 
 const prefix = 'gt-rem-';
@@ -16,6 +17,12 @@ const canSchedule = Platform.OS !== 'web' && isDevice && Constants.appOwnership 
 export async function syncReminders(snapshots: Snapshot[]) {
   if (!canSchedule) return;
   try {
+    // Turning notifications off in the app must also stop local reminders.
+    const preference = await SecureStore.getItemAsync('push.preference');
+    if (preference === 'disabled' || preference === 'removing') {
+      await clearAllReminders();
+      return;
+    }
     const Notifications = await import('expo-notifications');
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('bookings', {

@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Linking,
   Pressable,
@@ -128,13 +128,31 @@ export function Page({
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
+  // Show the pull spinner only for a pull the user made. Background refreshes
+  // must not drive RefreshControl, or iOS pushes the list down and back.
+  const [pulling, setPulling] = useState(false);
+  useEffect(() => {
+    if (!pulling) return;
+    if (!refreshing) {
+      const done = setTimeout(() => setPulling(false), 250);
+      return () => clearTimeout(done);
+    }
+  }, [pulling, refreshing]);
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: '#f3f6f2' }}>
       <ScrollView
         contentContainerStyle={s.page}
         refreshControl={
           onRefresh ? (
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={green} colors={[green]} />
+            <RefreshControl
+              refreshing={pulling}
+              onRefresh={() => {
+                setPulling(true);
+                onRefresh();
+              }}
+              tintColor={green}
+              colors={[green]}
+            />
           ) : undefined
         }
       >

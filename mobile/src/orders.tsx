@@ -155,8 +155,12 @@ function useOrdersState() {
   }, []);
   useEffect(() => {
     const initial = setTimeout(() => void refresh(), 0);
+    // iOS also reports 'inactive' -> 'active' for Control Center, Face ID and
+    // permission dialogs. Refresh quietly, and only after a real background.
+    let lastState = AppState.currentState;
     const active = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
+      if (state === 'active' && lastState === 'background') void refresh(focused.current, true);
+      if (state === 'active' || state === 'background') lastState = state;
     });
     const timer = setInterval(() => {
       if (AppState.currentState === 'active' || !AppState.currentState) {
@@ -177,7 +181,7 @@ function useOrdersState() {
           })
           .catch(() => {});
       },
-      () => void refresh(),
+      () => void refresh(focused.current, true),
     );
     return () => {
       clearTimeout(initial);
