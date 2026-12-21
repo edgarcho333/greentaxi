@@ -702,7 +702,16 @@ export default function Home() {
                       {heading(
                         label('time'),
                         q.times.length > 0
-                          ? q.times.length + t(' რეისი', ' trips', ' рейс.')
+                          ? q.times.length +
+                            t(
+                              ' რეისი',
+                              q.times.length === 1 ? ' trip' : ' trips',
+                              q.times.length % 10 === 1 && q.times.length % 100 !== 11
+                                ? ' рейс'
+                                : [2, 3, 4].includes(q.times.length % 10) && ![12, 13, 14].includes(q.times.length % 100)
+                                  ? ' рейса'
+                                  : ' рейсов',
+                            )
                           : undefined,
                       )}
                       {q.loading && !q.times.length ? (
