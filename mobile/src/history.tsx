@@ -1,0 +1,206 @@
+import { useLanguage } from './language';
+import { ActivityIndicator, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { router, useIsFocused } from 'expo-router';
+import { Bell, ChevronRight, RefreshCw, CircleCheck, Clock3, CircleX, Ticket } from 'lucide-react-native';
+import { type Booking, livePreview, stops } from './api';
+import { Page, T, Tap, s, green, gray } from './ui';
+import { hasDeparted, useOrders } from './orders';
+import { dayLabel } from './schedule';
+import { ImportLink } from './PrivateLinks';
+import { PushControls } from './PushControls';
+
+type Copy = ReturnType<typeof useLanguage>;
+const status = (b: Booking, { t }: Copy) =>
+  b.staffDecision === 'rejected'
+    ? [t('უარყოფილია', 'Declined', 'Отклонено'), '#a32d26']
+    : b.status === 'waiting'
+      ? [t('მოლოდინში', 'Pending', 'Ожидает ответа'), '#885000']
+      : b.status === 'confirmed'
+        ? [t('დადასტურებულია', 'Confirmed', 'Подтверждено'), green]
+        : [t('გაუქმებულია', 'Cancelled', 'Отменено'), '#565e65'];
+export const route = (b: Booking, { label }: Copy) =>
+  b.direction === 'gori-tbilisi'
+    ? label('gori') + ' → ' + label('tbilisi')
+    : label('tbilisi') + ' → ' + label('gori');
+export const summary = (b: Booking, { label, t }: Copy) =>
+  [
+    b.bookingType === 'whole_car'
+      ? label('car')
+      : b.bookingType === 'parcel'
+        ? label('parcel')
+        : b.seats + t(' ადგილი', b.seats === 1 ? ' seat' : ' seats', ' мест.'),
+    b.luggage && label('bag'),
+    b.dog && label('pet'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+export function Badge({ b }: { b: Booking }) {
+  const [text, color] = status(b, useLanguage());
+  const Icon = b.status === 'waiting' ? Clock3 : b.status === 'confirmed' ? CircleCheck : CircleX;
+  return (
+    <View
+      style={[
+        s.row,
+        {
+          alignSelf: 'flex-start',
+          backgroundColor: color + '12',
+          borderRadius: 20,
+          paddingHorizontal: 11,
+          paddingVertical: 7,
+          gap: 6,
+        },
+      ]}
+    >
+      <Icon size={16} color={color} />
+      <T weight="semi" style={{ color, fontSize: 14 }}>
+        {text}
+      </T>
+    </View>
+  );
+}
+export function History({ alerts = false }: { alerts?: boolean }) {
+  const language = useLanguage();
+  const { t, lang, label } = language;
+  const { orders, busy, refresh, open, error, more, loadMore } = useOrders();
+  const decisions = orders.filter(
+    (o) => o.data?.booking.status === 'confirmed' || o.data?.booking.staffDecision === 'rejected',
+  );
+  const [now, tick] = useState(() => performance.now());
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused || alerts || !orders.length) return;
+    const update = () => tick(performance.now());
+    const initial = setTimeout(update, 0);
+    const timer = setInterval(update, 15000);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(timer);
+    };
+  }, [focused, alerts, orders.length]);
+  const isActive = (o: (typeof orders)[number]) =>
+    !!o.data && o.data.booking.status !== 'cancelled' && !hasDeparted(o.data, Math.max(0, now - (o.at ?? now)));
+  const active = orders.filter(isActive);
+  const archived = orders.filter((o) => o.data && !isActive(o));
+  const issues = orders.filter((o) => !o.data && o.error);
+  const incomplete = alerts && issues.length > 0;
+  const empty = alerts ? !decisions.length : !orders.length;
+  const groups = alerts
+    ? [{ label: '', items: decisions }]
+    : [
+        { label: t('მიმდინარე ჯავშნები', 'Upcoming', 'Предстоящие'), items: active },
+        { label: t('ისტორია', 'History', 'История'), items: archived },
+        { label: t('ვერ განახლდა', 'Unable to refresh', 'Не удалось обновить'), items: issues },
+      ];
+  return (
+    <Page title={label(alerts ? 'alerts' : 'trips')}>
+      {alerts ? (
+        <PushControls />
+      ) : (
+        <>
+          <Tap
+            onPress={() => router.navigate('/alerts')}
+            accessibilityLabel={label('alerts')}
+            style={[s.card, s.row]}
+          >
+            <Bell color={green} size={21} />
+            <T style={[s.link, { flex: 1 }]}>{label('alerts')}</T>
+            <ChevronRight color={green} size={18} />
+          </Tap>
+          {!livePreview && <ImportLink />}
+        </>
+      )}
+      <View style={s.split}>
+        <T style={s.text}>{t('ამ მოწყობილობაზე', 'On this device', 'На устройстве')}</T>
+        <Tap
+          accessibilityLabel={label('refresh')}
+          style={[s.row, { minHeight: 44 }]}
+          onPress={() => void refresh()}
+          disabled={busy}
+        >
+          {busy ? <ActivityIndicator color={green} /> : <RefreshCw size={18} color={green} />}
+          <T style={s.link}>{label('refresh')}</T>
+        </Tap>
+      </View>
+      {!!error && <T style={s.error}>{error}</T>}
+      {incomplete && (
+        <T style={s.error}>
+          {t(
+            'ყველა პასუხის შემოწმება ვერ მოხერხდა. განაახლეთ სია.',
+            'Refresh to check all decisions.',
+            'Обновите список ответов.',
+          )}
+        </T>
+      )}
+      {!busy && !error && !incomplete && empty && (
+        <View style={[s.card, { alignItems: 'center', paddingVertical: 32 }]}>
+          <Ticket size={32} color={green} />
+          <T weight="semi">
+            {!alerts
+              ? t('ჯერ არ გაქვთ ჯავშანი.', 'You have no trips yet.', 'У вас пока нет поездок.')
+              : more
+                ? t('ბოლო ჯავშნებზე პასუხი ჯერ არ არის.', 'No new decisions yet.', 'Новых ответов пока нет.')
+                : t('ჯერ პასუხი არ მიგიღიათ.', 'No notifications yet.', 'Уведомлений пока нет.')}
+          </T>
+          {!alerts && (
+            <Tap onPress={() => router.navigate('/')} style={{ minHeight: 44, justifyContent: 'center' }}>
+              <T style={s.link}>{label('book')}</T>
+            </Tap>
+          )}
+        </View>
+      )}
+      {groups.map(
+        ({ label, items }) =>
+          items.length > 0 && (
+            <View key={label} style={{ gap: 12 }}>
+              {!!label && (
+                <T accessibilityRole="header" style={s.title}>
+                  {label}
+                </T>
+              )}
+              {items.map(({ id, data, error: issue }) => {
+                const b = data?.booking;
+                return (
+                  <Tap
+                    key={id}
+                    onPress={() => open(id)}
+                    style={[s.card, { borderWidth: 1, borderColor: '#dce9e2', backgroundColor: 'white' }]}
+                  >
+                    <View style={s.split}>
+                      <T weight="title" style={{ fontSize: 17 }}>
+                        {b ? route(b, language) : language.label('booking')}
+                      </T>
+                      <View style={s.row}>
+                        <T style={{ fontSize: 13, color: gray }}>№{id}</T>
+                        <ChevronRight size={19} color={green} />
+                      </View>
+                    </View>
+                    {b && (
+                      <>
+                        <T style={s.title}>
+                          {dayLabel(b.date, lang)} {b.date.slice(0, 4)} · {b.time}
+                        </T>
+                        <Badge b={b} />
+                        {!alerts && (
+                          <T style={s.text}>
+                            {summary(b, language)} · {stops(b)[0]}
+                          </T>
+                        )}
+                      </>
+                    )}
+                    {!!issue && <T style={s.error}>{issue}</T>}
+                  </Tap>
+                );
+              })}
+            </View>
+          ),
+      )}
+      {more && (
+        <Tap style={s.card} disabled={busy} onPress={loadMore}>
+          <T style={s.link}>{t('მეტის ნახვა', 'Show more', 'Показать ещё')}</T>
+        </Tap>
+      )}
+    </Page>
+  );
+}

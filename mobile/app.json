@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Green Taxi",
+    "slug": "green-taxi-passenger",
+    "scheme": "greentaxi-passenger",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ge.greentaxi.passenger",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "ge.greentaxi.passenger",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/leaf.png",
+        "backgroundColor": "#103C34"
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#103C34",
+          "image": "./assets/leaf.png",
+          "imageWidth": 160
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification.png",
+          "color": "#00684F",
+          "defaultChannel": "bookings"
+        }
+      ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "8775cffc-3a6c-4cbf-9f9d-6bb5cc275a0c"
+      }
+    },
+    "owner": "infinity.ge"
+  }
+}
