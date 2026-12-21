@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Platform,
   Pressable,
@@ -21,7 +22,6 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withRepeat,
   withSequence,
   withSpring,
@@ -34,6 +34,7 @@ import { languages, useLanguage, type Language } from './language';
 import { green, line } from './ui';
 import { artwork } from './artwork';
 import { hapticImpact, hapticSelect, SPRING_PILL, SPRING_POP, SPRING_SNAPPY } from './haptics';
+import { ArrowIcon } from './Icons';
 
 export const paper = '#f3f6f2';
 export const center: ViewStyle = { alignItems: 'center', justifyContent: 'center' };
@@ -391,17 +392,6 @@ export function Tick({ u, white = false, size = 19 }: { u: number; white?: boole
   );
 }
 
-function Pin({ x, y }: { x: number; y: number }) {
-  return (
-    <Path
-      transform={`translate(${x} ${y})`}
-      fill="#b3f254"
-      fillRule="evenodd"
-      d="M12 1a8.4 8.4 0 0 1 8.4 8.5c0 4.7-5.8 11.4-7.5 13.1a1.2 1.2 0 0 1-1.8 0C9.4 20.9 3.6 14.2 3.6 9.5A8.4 8.4 0 0 1 12 1Zm0 4.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"
-    />
-  );
-}
-
 function Confirmed({ id, reduce }: { id: number; reduce: boolean }) {
   const { lang, t } = useLanguage();
   const { u } = useSize();
@@ -420,18 +410,18 @@ function Confirmed({ id, reduce }: { id: number; reduce: boolean }) {
       entering={reduce ? undefined : FadeIn.duration(160)}
       style={[StyleSheet.absoluteFill, center]}
     >
-      <Gradient tone="leaf" radius={20} />
+      <Gradient tone="leaf" radius={16} />
       <View style={[row, { gap: 9 * u }]}>
         <Animated.View style={popStyle}>
-          <Tick u={u} white size={24} />
+          <Tick u={u} white size={22} />
         </Animated.View>
         <Text
           numberOfLines={1}
           maxFontSizeMultiplier={1.1}
           style={{
             fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
-            color: 'white',
-            fontSize: Math.max(14.5, 17 * u),
+            color: '#ffffff',
+            fontSize: Math.max(15, 17 * u),
             fontVariant: ['tabular-nums'],
           }}
         >
@@ -442,12 +432,7 @@ function Confirmed({ id, reduce }: { id: number; reduce: boolean }) {
   );
 }
 
-// Taxi lane, as fractions of the button width: idle spot, and the Gori / Tbilisi pins.
-const TAXI_IDLE = 0.694;
-const TAXI_START = 0.04;
-const TAXI_END = 0.76;
-
-/** Signature illustrated road + taxi CTA: shimmer sweep, press detent, in-place submit journey and confirmation morph */
+/** Clean flagship emerald CTA button with tactile press detent, inline loading state, and confirmation morph */
 export function BookButton({
   disabled,
   send,
@@ -462,82 +447,33 @@ export function BookButton({
   confirmedId?: number | null;
 }) {
   const { lang, label, t } = useLanguage();
-  const { u, w } = useSize();
-  const ka = lang === 'ka' && !title;
+  const { u } = useSize();
   const reduce = useReducedMotion();
   const confirmed = confirmedId != null;
   const press = useSharedValue(1);
-  const shimmer = useSharedValue(0);
-  const lead = useSharedValue(0);
-  const drive = useSharedValue(0);
-  const fade = useSharedValue(1);
-  const width = useSharedValue(Math.max(200, w - 2 * Math.max(14, 16 * u)));
+  const arrowX = useSharedValue(0);
 
   useEffect(() => {
     if (!busy || reduce) {
-      lead.set(0);
-      drive.set(0);
-      fade.set(1);
+      arrowX.set(0);
       return;
     }
-    // Hop back to the Gori pin while briefly faded, then glide to the Tbilisi pin.
-    fade.set(withSequence(withTiming(0, { duration: 80 }), withTiming(1, { duration: 140 })));
-    lead.set(withDelay(80, withTiming(1, { duration: 0 })));
-    drive.set(0);
-    drive.set(withDelay(80, withTiming(1, { duration: 700, easing: Easing.inOut(Easing.cubic) })));
-  }, [busy, reduce, lead, drive, fade]);
-
-  useEffect(() => {
-    if (disabled || busy || reduce) {
-      cancelAnimation(shimmer);
-      shimmer.set(0);
-      return;
-    }
-    shimmer.set(
-      withRepeat(
-        withSequence(
-          withDelay(2400, withTiming(1, { duration: 850, easing: Easing.inOut(Easing.quad) })),
-          withTiming(0, { duration: 0 }),
-          withDelay(2200, withTiming(0, { duration: 0 })),
-        ),
-        -1,
-      ),
-    );
-    return () => cancelAnimation(shimmer);
-  }, [disabled, busy, reduce, shimmer]);
+    arrowX.set(withTiming(6, { duration: 220, easing: Easing.out(Easing.cubic) }));
+  }, [busy, reduce, arrowX]);
 
   const motion = useAnimatedStyle(() => ({ transform: [{ scale: press.get() }] }));
-  const sweep = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: interpolate(shimmer.get(), [0, 1], [-w * 0.75, w * 0.75]) },
-      { skewX: '-22deg' },
-    ],
-  }));
-  const taxi = useAnimatedStyle(() => ({
-    opacity: fade.get(),
-    transform: [
-      {
-        translateX:
-          lead.get() *
-          interpolate(drive.get(), [0, 1], [(TAXI_START - TAXI_IDLE) * width.get(), (TAXI_END - TAXI_IDLE) * width.get()]),
-      },
-      { rotate: '-14deg' },
-    ],
-  }));
+  const arrowMotion = useAnimatedStyle(() => ({ transform: [{ translateX: arrowX.get() }] }));
 
-  const dim = confirmed ? 1 : disabled ? (title ? 0.88 : 0.68) : 1;
+  const dim = confirmed ? 1 : disabled ? (title ? 0.88 : 0.62) : 1;
 
   return (
     <Animated.View
-      onLayout={(e) => width.set(e.nativeEvent.layout.width)}
       style={[
         {
-          height: Math.max(54, 64 * u),
-          borderRadius: 20,
-          backgroundColor: '#054424',
-          borderWidth: 1,
-          borderColor: 'rgba(182, 240, 148, 0.25)',
-          boxShadow: '0px 10px 22px -6px rgba(5, 68, 36, 0.36)',
+          height: Math.max(54, 58 * u),
+          borderRadius: 16,
+          backgroundColor: '#074f29',
+          boxShadow: '0px 8px 20px -4px rgba(5, 68, 36, 0.34)',
           overflow: 'hidden',
           opacity: dim,
         },
@@ -556,96 +492,60 @@ export function BookButton({
           hapticImpact();
           send();
         }}
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, row, center, { paddingHorizontal: 18, gap: 10 }]}
       >
-        <Gradient tone="road" radius={20} />
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <Svg viewBox="0 0 400 78" width="100%" height="100%" preserveAspectRatio="none">
-            <Path d="M0 32Q64 8 116 0H0Z" fill="#7be098" opacity={0.22} />
-            <Path d="M11 64Q108 39 178 78H0Z" fill="#4ec26d" opacity={0.16} />
-            <Path d="M240 78Q333 26 400 55Q348 43 300 78Z" fill="#7be098" opacity={0.18} />
-            <Path
-              d={
-                ka
-                  ? 'M46 53 C85 57 103 39 136 39 M264 39 C292 39 330 24 360 39'
-                  : 'M46 53C98 43 149 66 228 59S331 25 360 39'
-              }
-              fill="none"
-              stroke="rgba(255,255,255,0.88)"
-              strokeWidth={2.2}
-              strokeLinecap="round"
-              strokeDasharray="6 7"
-            />
-            <Pin x={25} y={29} />
-            <Pin x={359} y={20} />
-          </Svg>
-        </View>
-
-        {/* Soft diagonal light sweep when ready */}
-        {!disabled && !busy && !reduce && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              {
-                position: 'absolute',
-                top: -20,
-                bottom: -20,
-                width: 76,
-                backgroundColor: 'rgba(255, 255, 255, 0.16)',
-              },
-              sweep,
-            ]}
-          />
-        )}
-
-        {ka && !busy ? (
-          <View style={[StyleSheet.absoluteFill, center]}>
+        <Gradient tone="leaf" radius={16} />
+        {busy ? (
+          <>
+            <ActivityIndicator color="#ffffff" size="small" />
             <Text
               numberOfLines={1}
               maxFontSizeMultiplier={1.1}
               style={{
-                fontFamily: 'FiraGOBold',
+                fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
                 color: '#ffffff',
-                fontSize: Math.max(18, 21 * u),
-                letterSpacing: 0.2,
+                fontSize: Math.max(16, 17.5 * u),
+                letterSpacing: 0.1,
               }}
             >
-              {label('book')}
+              {t('იგზავნება…', 'Sending…', 'Отправка…')}
             </Text>
-          </View>
+          </>
         ) : (
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={1.1}
-            style={{
-              fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
-              color: 'white',
-              fontSize: Math.max(14, (title ? 16 : lang === 'ru' ? 18 : 20) * u),
-              textAlign: 'center',
-              position: 'absolute',
-              top: '23%',
-              left: '13%',
-              width: '55%',
-            }}
-          >
-            {busy ? t('იგზავნება…', 'Sending…', 'Отправка…') : title || label('book')}
-          </Text>
+          <>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.1}
+              style={{
+                fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
+                color: '#ffffff',
+                fontSize: Math.max(16.5, 18 * u),
+                letterSpacing: 0.15,
+              }}
+            >
+              {title || label('book')}
+            </Text>
+            {!title && (
+              <Animated.View
+                style={[
+                  center,
+                  {
+                    position: 'absolute',
+                    right: 12,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 11,
+                    backgroundColor: '#ffffff',
+                  },
+                  arrowMotion,
+                ]}
+              >
+                <ArrowIcon size={17} color={green} />
+              </Animated.View>
+            )}
+          </>
         )}
-        <Animated.Image
-          source={artwork.taxi}
-          resizeMode="contain"
-          style={[
-            {
-              position: 'absolute',
-              width: '17.6%',
-              height: '66%',
-              left: '69.4%',
-              top: '18%',
-            },
-            taxi,
-          ]}
-        />
         {confirmed && <Confirmed id={confirmedId} reduce={reduce} />}
       </Pressable>
     </Animated.View>

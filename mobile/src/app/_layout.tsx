@@ -32,19 +32,19 @@ function TabIcon({
   badge: number;
 }) {
   const reduce = useReducedMotion();
-  const color = focused ? '#ffffff' : '#65756b';
+  const color = focused ? green : '#7b8a80';
   const bounce = useSharedValue(1);
   const pulse = useSharedValue(1);
   const wasFocused = useRef(focused);
   const lastBadge = useRef(badge);
 
-  // Capsule spring bounce whenever the tab becomes focused.
+  // Subtle icon spring bounce whenever the tab becomes focused.
   useEffect(() => {
     const gained = focused && !wasFocused.current;
     wasFocused.current = focused;
     if (!gained || reduce) return;
-    bounce.set(0.88);
-    bounce.set(withSequence(withSpring(1.08, SPRING_POP), withSpring(1, SPRING_SNAPPY)));
+    bounce.set(0.86);
+    bounce.set(withSequence(withSpring(1.12, SPRING_POP), withSpring(1, SPRING_SNAPPY)));
   }, [focused, reduce, bounce]);
 
   // Gentle badge pulse whenever the active-trips count increases.
@@ -64,34 +64,24 @@ function TabIcon({
         <View
           style={{
             height: 3,
-            width: 34,
+            width: 30,
             backgroundColor: green,
-            borderBottomLeftRadius: 4,
-            borderBottomRightRadius: 4,
+            borderBottomLeftRadius: 3,
+            borderBottomRightRadius: 3,
             position: 'absolute',
-            top: -7,
+            top: -8,
           }}
         />
       )}
-      <Animated.View
-        style={[
-          {
-            paddingHorizontal: 16,
-            paddingVertical: 4,
-            borderRadius: 12,
-            backgroundColor: focused ? green : '#ffffff',
-          },
-          capsule,
-        ]}
-      >
-        <Icon color={color} size={20} />
+      <Animated.View style={[{ paddingHorizontal: 6, paddingVertical: 2 }, capsule]}>
+        <Icon color={color} size={22} />
         {badge > 0 && (
           <Animated.View
             style={[
               {
                 position: 'absolute',
-                top: -5,
-                right: -5,
+                top: -4,
+                right: -6,
                 minWidth: 17,
                 height: 17,
                 borderRadius: 9,
