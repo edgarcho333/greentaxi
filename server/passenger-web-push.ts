@@ -71,9 +71,11 @@ export function getPublicPushKey(): string | null {
   return vapidDetails()?.publicKey ?? null;
 }
 
-async function sendExpoBookingPush(token: string, notification: {
-  bookingId: number; decision: 'confirmed' | 'rejected';
-}): Promise<BookingPushResult> {
+async function sendExpoBookingPush(
+  token: string,
+  notification: { bookingId: number; decision: 'confirmed' | 'rejected' },
+  details?: { date?: string; time?: string },
+): Promise<BookingPushResult> {
   const validToken = validateExpoPushToken(token);
   if (!validToken) return 'invalid';
   const headers: Record<string, string> = {
@@ -82,8 +84,9 @@ async function sendExpoBookingPush(token: string, notification: {
   };
   const accessToken = process.env.EXPO_ACCESS_TOKEN?.trim();
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const slotSuffix = details?.date && details?.time ? ` (${details.date.split('-').reverse().slice(0, 2).join('/')} · ${details.time})` : '';
   const body = notification.decision === 'confirmed'
-    ? 'თქვენი ჯავშანი დადასტურებულია.'
+    ? `თქვენი ჯავშანი დადასტურებულია${slotSuffix}.`
     : 'თქვენი განაცხადი ვერ დადასტურდა. გახსენით აპი დეტალებისთვის.';
   try {
     const response = await fetch('https://exp.host/--/api/v2/push/send', {
@@ -117,10 +120,12 @@ async function sendExpoBookingPush(token: string, notification: {
   }
 }
 
-export async function sendBookingPush(subscription: BrowserPushSubscription, notification: {
-  bookingId: number; decision: 'confirmed' | 'rejected';
-}): Promise<BookingPushResult> {
-  if (isExpoSubscription(subscription)) return sendExpoBookingPush(subscription.endpoint, notification);
+export async function sendBookingPush(
+  subscription: BrowserPushSubscription,
+  notification: { bookingId: number; decision: 'confirmed' | 'rejected' },
+  details?: { date?: string; time?: string },
+): Promise<BookingPushResult> {
+  if (isExpoSubscription(subscription)) return sendExpoBookingPush(subscription.endpoint, notification, details);
   // Also validate persisted subscriptions when an outbox worker picks them up.
   const destination = validateBrowserPushSubscription(subscription);
   if (!destination) return 'invalid';

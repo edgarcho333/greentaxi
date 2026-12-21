@@ -46,7 +46,9 @@ export class ApiError extends Error {
 }
 export const offline = 'კავშირი ვერ დამყარდა. შეამოწმეთ ინტერნეტი და სცადეთ ხელახლა.';
 export const explain = (e: unknown) => (e instanceof ApiError ? e.message : offline);
-const configuredSite = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+const rawConfiguredSite = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+const configuredSite =
+  Platform.OS === 'web' && rawConfiguredSite === 'http://10.0.2.2:3000' ? 'https://green-taxi.ge' : rawConfiguredSite;
 export const site = configuredSite || (Platform.OS === 'web' ? location.origin : 'https://green-taxi.ge');
 export const livePreview =
   process.env.EXPO_PUBLIC_SCHEDULE_PREVIEW === '1' ||

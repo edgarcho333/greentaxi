@@ -4,7 +4,7 @@ import { Check, ChevronDown } from 'lucide-react-native';
 import { normalizePhone } from '../../shared/phone';
 import { Flag, lift, paper, row, useSize } from './Journey';
 import { countries, useLanguage } from './language';
-import { Tap, green } from './ui';
+import { Tap, green, ink, line } from './ui';
 
 const codes = [
   ['+995', '555 12 34 56', '🇬🇪', /^5\d{8}$/],
@@ -17,7 +17,9 @@ const codes = [
   ['+1', '202 555 0123', '🇺🇸', /^[2-9]\d{2}[2-9]\d{6}$/],
   ['+', '', '🌐', /^[1-9]\d{8,14}$/],
 ] as const;
+
 export type Phone = { country: number; digits: string };
+
 export function parsePhone(value: string, country = 0): Phone {
   let digits = value.replace(/\D/g, '');
   const international =
@@ -32,10 +34,12 @@ export function parsePhone(value: string, country = 0): Phone {
   }
   return { country, digits };
 }
+
 export function phoneValue({ country, digits }: Phone) {
   const [code, , , valid] = codes[country];
   return valid.test(digits) ? normalizePhone(code + digits) : null;
 }
+
 function display({ country, digits }: Phone) {
   let rest = digits;
   const groups = codes[country][1].split(' ').map((s) => {
@@ -63,29 +67,45 @@ export function PhoneField({
   const [focused, focus] = useState(false);
   const { country } = value;
   const [dial, hint, flag] = codes[country];
+
   return (
     <View
       style={[
         lift,
         row,
-        { height: Math.max(44, 46 * u), borderRadius: 16 * u, borderColor: focused ? green : '#fff9' },
+        {
+          height: Math.max(48, 50 * u),
+          borderRadius: 15 * u,
+          borderWidth: focused ? 1.6 : 1,
+          borderColor: focused ? green : line,
+          overflow: 'hidden',
+        },
       ]}
     >
       <Tap
         accessibilityLabel={label('country') + ' ' + dial}
         onPress={() => choose(true)}
-        style={[row, { width: '40%', paddingLeft: (small ? 13 : 20) * u, height: '100%', gap: 8 * u }]}
+        style={[
+          row,
+          {
+            paddingLeft: (small ? 12 : 16) * u,
+            paddingRight: 11 * u,
+            height: '100%',
+            gap: 7 * u,
+            backgroundColor: '#f5f9f4',
+          },
+        ]}
       >
-        {country === 0 ? <Flag width={29 * u} code="ka" /> : <Text style={{ fontSize: 18 * u }}>{flag}</Text>}
+        {country === 0 ? <Flag width={25 * u} code="ka" /> : <Text style={{ fontSize: 18 * u }}>{flag}</Text>}
         <Text
           maxFontSizeMultiplier={1.12}
-          style={{ fontFamily: 'InterBold', fontSize: Math.max(14, 17 * u), marginLeft: 3 * u }}
+          style={{ fontFamily: 'InterBold', fontSize: Math.max(14, 16 * u), color: ink }}
         >
           {dial}
         </Text>
-        <ChevronDown size={13 * u} strokeWidth={3} color="black" />
+        <ChevronDown size={13 * u} strokeWidth={2.6} color="#5a6e61" />
       </Tap>
-      <View style={{ height: '56%', width: 1, backgroundColor: '#b6b2b2' }} />
+      <View style={{ height: '100%', width: 1, backgroundColor: line }} />
       <TextInput
         ref={input}
         onFocus={() => focus(true)}
@@ -99,18 +119,17 @@ export function PhoneField({
         onChangeText={(v) => onChange(parsePhone(v, country))}
         maxLength={26}
         placeholder={hint || label('international')}
-        placeholderTextColor="#716e6e"
+        placeholderTextColor="#7b8d80"
         selectionColor={green}
         style={{
           flex: 1,
           height: '100%',
           fontFamily: !hint && !value.digits && index === 0 ? 'BPG' : 'InterBold',
-          fontSize: !hint && !value.digits ? Math.max(12, 14 * u) : Math.max(16, 17 * u),
-          letterSpacing: -0.22,
+          fontSize: !hint && !value.digits ? Math.max(12, 13.5 * u) : Math.max(15.5, 16.5 * u),
+          letterSpacing: -0.15,
           paddingVertical: 0,
-          paddingLeft: (small ? 12 : 19) * u,
-          paddingRight: 8,
-          color: '#171717',
+          paddingHorizontal: (small ? 12 : 15) * u,
+          color: ink,
         }}
       />
       <Modal transparent visible={show} animationType="fade" onRequestClose={() => choose(false)}>
@@ -121,19 +140,21 @@ export function PhoneField({
         />
         <View
           style={{
-            backgroundColor: paper,
+            backgroundColor: '#ffffff',
             borderTopLeftRadius: 26,
             borderTopRightRadius: 26,
             padding: 20,
             maxHeight: '78%',
+            borderTopWidth: 1,
+            borderColor: line,
           }}
         >
-          <View style={[row, { justifyContent: 'space-between', marginBottom: 10 }]}>
-            <Text style={{ fontFamily: index === 0 ? 'BPG' : 'InterBold', fontSize: 17 }}>
+          <View style={[row, { justifyContent: 'space-between', marginBottom: 12 }]}>
+            <Text style={{ fontFamily: index === 0 ? 'BPG' : 'InterBold', fontSize: 17, color: ink }}>
               {label('country')}
             </Text>
             <Tap onPress={() => choose(false)} hitSlop={10}>
-              <Text style={{ fontFamily: 'FiraGO', color: green }}>{label('close')}</Text>
+              <Text style={{ fontFamily: 'FiraGOSemi', color: green }}>{label('close')}</Text>
             </Tap>
           </View>
           <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
@@ -141,13 +162,22 @@ export function PhoneField({
               <Tap
                 key={i}
                 accessibilityState={{ selected: country === i }}
-                style={[row, { gap: 10, minHeight: 46 }]}
+                style={[
+                  row,
+                  {
+                    gap: 10,
+                    minHeight: 46,
+                    paddingHorizontal: 10,
+                    borderRadius: 12,
+                    backgroundColor: country === i ? paper : 'transparent',
+                  },
+                ]}
                 onPress={() => {
                   if (i !== country) onChange({ country: i, digits: '' });
                   choose(false);
                 }}
               >
-                <Text style={{ fontFamily: 'FiraGO', fontSize: 16, flex: 1 }}>
+                <Text style={{ fontFamily: 'FiraGO', fontSize: 16, flex: 1, color: ink }}>
                   {emoji} {countries[index][i]} {code}
                 </Text>
                 {country === i && <Check color={green} size={19} />}

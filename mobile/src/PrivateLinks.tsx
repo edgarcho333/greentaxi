@@ -7,6 +7,7 @@ import { ApiError, privateReceipt, readOrder, site } from './api';
 import { useOrders } from './orders';
 import { remember, receipt } from './vault';
 import { T, Tap, Button, s, ink, green } from './ui';
+import { useToast } from './Toast';
 
 export function ImportLink() {
   const { t } = useLanguage();
@@ -50,7 +51,7 @@ export function ImportLink() {
     }
   }
   return (
-    <View style={[s.card, { backgroundColor: '#ebf6f0' }]}>
+    <View style={[s.card, { backgroundColor: '#eaf5ea', borderColor: '#cde3ce' }]}>
       <Tap
         style={s.split}
         accessibilityState={{ expanded }}
@@ -122,6 +123,7 @@ export function ImportLink() {
 
 export function CopyLink({ id }: { id: number }) {
   const { t } = useLanguage();
+  const showToast = useToast();
   const [message, tell] = useState('');
   async function copy() {
     try {
@@ -129,9 +131,13 @@ export function CopyLink({ id }: { id: number }) {
       if (!r || r.id !== id) throw new Error();
       const url = site + '/booking/' + id + '#' + r.token;
       if (!(await setStringAsync(url))) throw new Error();
-      tell(t('ბმული დაკოპირებულია.', 'Link copied.', 'Ссылка скопирована.'));
+      const ok = t('ბმული დაკოპირებულია.', 'Link copied.', 'Ссылка скопирована.');
+      tell(ok);
+      showToast(ok);
     } catch {
-      tell(t('ბმულის კოპირება ვერ მოხერხდა.', 'Could not copy the link.', 'Не удалось скопировать ссылку.'));
+      const fail = t('ბმულის კოპირება ვერ მოხერხდა.', 'Could not copy the link.', 'Не удалось скопировать ссылку.');
+      tell(fail);
+      showToast(fail, 'error');
     }
   }
   return (
@@ -148,7 +154,17 @@ export function CopyLink({ id }: { id: number }) {
         )}
       </T>
       <Tap
-        style={[s.row, { minHeight: 44, justifyContent: 'center', borderRadius: 12, backgroundColor: 'white' }]}
+        style={[
+          s.row,
+          {
+            minHeight: 44,
+            justifyContent: 'center',
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: '#d4e2d5',
+            backgroundColor: '#f3f6f2',
+          },
+        ]}
         onPress={copy}
       >
         <Copy size={18} color={green} />

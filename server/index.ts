@@ -1124,9 +1124,12 @@ export async function createApp(options: Options = {}) {
       (await db.prepare('UPDATE bookings SET assigned_date=?,assigned_time=?,updated_at=? WHERE id=?').run(day, slotTime, now().toISOString(), row.id));
       if (row.booking_type === 'whole_car') await protectWholeCars(day);
       (await audit('move', req.employee, row.id, { fromDate: row.assigned_date, fromTime: row.assigned_time, date: day, time: slotTime }));
-      return booking((await getBooking(row.id)));
+      const moved = row.source === 'public' && (row.assigned_date !== day || row.assigned_time !== slotTime);
+      if (moved) await queuePassengerDecision(db, row.id, 'confirmed', now());
+      return { booking: booking((await getBooking(row.id))), moved };
     });
-    res.json(result);
+    if (result.moved) await flushPassengerPush(result.booking.id);
+    res.json(result.booking);
   });
   app.post('/api/admin/bookings/:id/delete', async (req: ContextRequest, res) => {
     const result = await transaction(async () => {

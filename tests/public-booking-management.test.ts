@@ -325,6 +325,10 @@ test('native mobile push subscriptions support Expo tokens, token rotation, opt-
     assert.deepEqual(delivered.map(d => d.endpoint).sort(), [t3, t4, t5]);
     assert.ok(delivered.every(d => d.bookingId === owner.id && d.decision === 'confirmed'));
     assert.equal((await f.request(path, 'PUT', { token: t1 }, headers)).data.code, 'BOOKING_DECIDED');
+
+    // Moving a confirmed public booking re-notifies the active Expo tokens with the updated schedule.
+    await f.ok(`/admin/bookings/${owner.id}/move`, 'POST', { date: DAY, time: '14:00' });
+    assert.equal(delivered.length, 6);
   } finally {
     await f.close();
   }

@@ -4,6 +4,7 @@ import { isDevice } from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
 import { ApiError, livePreview, subscribe, unsubscribe, type Receipt } from './api';
 import { ids, receipt } from './vault';
+import { clearAllReminders } from './reminders';
 const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
 export const supported =
   !livePreview && Platform.OS !== 'web' && isDevice && !!projectId && Constants.appOwnership !== 'expo';
@@ -62,6 +63,7 @@ async function revokeAll() {
     }
   }
   if (failures) throw new Error('Incomplete opt-out');
+  await clearAllReminders();
   await save(preferenceKey, 'disabled');
 }
 export const disablePush = () => serial(revokeAll);

@@ -12,6 +12,7 @@ import { receipt } from '../vault';
 import { hasDeparted, useOrders } from '../orders';
 import { route, Badge, summary } from '../history';
 import { dayLabel, deadlineLabel } from '../schedule';
+import { useToast } from '../Toast';
 
 export default function Detail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -20,6 +21,7 @@ export default function Detail() {
 function Ticket({ id }: { id: number }) {
   const language = useLanguage();
   const { label, t, lang } = language;
+  const showToast = useToast();
   const { orders, refresh, busy, apply, track } = useOrders();
   const active = useIsFocused();
   const [confirmTarget, ask] = useState<string>();
@@ -58,6 +60,7 @@ function Ticket({ id }: { id: number }) {
       const r = await receipt(id);
       if (!r || r.id !== id) throw new Error();
       apply(await readOrder(r, true));
+      showToast(t('ჯავშანი გაუქმებულია.', 'Booking cancelled.', 'Заказ отменён.'));
     } catch (e) {
       const definitive = e instanceof ApiError && e.status < 500 && e.status !== 408;
       tell({
@@ -113,7 +116,16 @@ function Ticket({ id }: { id: number }) {
               {item.error}
             </T>
           )}
-          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: '#d7e7e0', overflow: 'hidden' }}>
+          <View
+            style={{
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: '#d4e2d5',
+              backgroundColor: '#ffffff',
+              overflow: 'hidden',
+              boxShadow: '0px 10px 26px -8px rgba(6, 58, 34, 0.12)',
+            }}
+          >
             <View style={{ backgroundColor: green }}>
               <Image
                 source={Number(b.time.slice(0, 2)) >= 19 ? artwork.night : artwork.day}

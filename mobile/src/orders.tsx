@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { ApiError, readOrder, type Snapshot, explain, type Receipt } from './api';
 import { ids, receipt } from './vault';
 import { observePush, enablePush } from './push';
+import { syncReminders } from './reminders';
 
 export type Item = { id: number; data?: Snapshot; at?: number; error?: string };
 const lastKnown = 'ნაჩვენებია ბოლო ცნობილი მონაცემები. გადაამოწმეთ კავშირი და განაახლეთ ჯავშანი.';
@@ -32,6 +33,7 @@ function useOrdersState() {
     currentOrders.current = updated;
     setOrders(updated);
     setBusy(false);
+    void syncReminders(updated.flatMap((o) => (o.data ? [o.data] : [])));
   }, []);
   const refresh = useCallback(
     async function loadOrders(focusId = focused.current, automatic = false) {
@@ -88,6 +90,7 @@ function useOrdersState() {
         setOrders(results);
         setMore(saved.length > limit);
         setError('');
+        void syncReminders(results.flatMap((o) => (o.data ? [o.data] : [])));
         if (waiting.length)
           void enablePush(waiting, false, () => {
             if (fresh()) void loadOrders(focusId);

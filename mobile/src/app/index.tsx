@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   KeyboardAvoidingView,
   ScrollView,
   View,
@@ -7,27 +8,43 @@ import {
   TextInput,
   Platform,
   Keyboard,
-  ActivityIndicator,
   type TextStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowRight, MapPin, Plus, Minus, History, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { ArrowRight, MapPin, Plus, Minus, History, ChevronDown, ChevronUp, Info } from 'lucide-react-native';
 import { randomUUID } from 'expo-crypto';
 import { normalizePhone } from '../../../shared/phone';
 import { ApiError, createOrder, livePreview, type Service, type Attempt } from '../api';
 import { save, pending, stage } from '../vault';
 import { dayLabel, useSchedule } from '../schedule';
-import { Button, PhoneButton, T, Tap, s, green } from '../ui';
+import { Button, PhoneButton, T, Tap, s, green, pine, ink, gray, line, selected } from '../ui';
 import { useOrders } from '../orders';
 import { enablePush } from '../push';
 import { useLanguage } from '../language';
-import { BookButton, Choice, Cover, Gradient, Tick, center, lift, paper, row, useSize } from '../Journey';
+import { useToast } from '../Toast';
+import {
+  BookButton,
+  Choice,
+  Cover,
+  Gradient,
+  ShimmerSlots,
+  StaggerSlot,
+  Tick,
+  center,
+  lift,
+  paper,
+  row,
+  useSize,
+} from '../Journey';
 import { PhoneField, parsePhone, phoneValue } from '../PhoneField';
 import { Services } from '../ServiceArt';
 
 export default function Home() {
   const q = useSchedule();
   const { lang, label, t } = useLanguage();
+  const showToast = useToast();
+  const reduce = useReducedMotion();
   const { small, u, w } = useSize();
   const [reverse, direction] = useState(false);
   const [focused, focus] = useState(false);
@@ -59,8 +76,44 @@ export default function Home() {
   const [ready, loaded] = useState(false);
   const lock = useRef(false);
   const scroll = useRef<ScrollView>(null);
+  const [scrollY] = useState(() => new Animated.Value(0));
   const phoneInput = useRef<TextInput>(null);
   const addressInput = useRef<TextInput>(null);
+
+  // Sliding emerald pill state for Route Switcher
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [routeSlide] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const target = reverse ? 1 : 0;
+    if (reduce) {
+      routeSlide.setValue(target);
+      return;
+    }
+    Animated.spring(routeSlide, {
+      toValue: target,
+      speed: 22,
+      bounciness: 5,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [reverse, routeSlide, reduce]);
+
+  // Tactile spring pop for Passenger Counter
+  const [seatsPop] = useState(() => new Animated.Value(1));
+  const firstSeats = useRef(true);
+  useEffect(() => {
+    if (firstSeats.current) {
+      firstSeats.current = false;
+      return;
+    }
+    if (reduce) return;
+    seatsPop.setValue(0.76);
+    Animated.spring(seatsPop, {
+      toValue: 1,
+      speed: 26,
+      bounciness: 12,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [seats, seatsPop, reduce]);
 
   const [storageFailed, fail] = useState(false);
   useEffect(() => {
@@ -71,12 +124,15 @@ export default function Home() {
       })
       .catch(() => fail(true));
   }, []);
+
   function reuse() {
     if (!previous) return;
     if (!phone.digits) setPhone(parsePhone(previous.phone));
     if (!address.trim()) setAddress(previous.goriAddress);
     report('');
+    showToast(t('წინა მონაცემები შეივსო', 'Previous details filled', 'Прошлые данные заполнены'));
   }
+
   async function send() {
     if (reverse || livePreview || lock.current || !ready) return;
     report('');
@@ -132,6 +188,7 @@ export default function Home() {
 
       scroll.current?.scrollTo({ y: 0, animated: false });
       showPolicy(false);
+      showToast(t(`განაცხადი გაიგზავნა · №${r.id}`, `Request sent · #${r.id}`, `Заявка отправлена · №${r.id}`));
       open(r.id);
       void enablePush([r], true, () => void refresh(r.id)).catch(() => {});
     } catch (e) {
@@ -185,59 +242,95 @@ export default function Home() {
 
   const font: TextStyle = {
     fontFamily: ka ? 'BPG' : 'InterBold',
-    color: '#191c18',
+    color: pine,
     letterSpacing: ka ? 0 : -0.15,
     includeFontPadding: false,
   };
-  const section = Math.max(11, 12 * u);
-  const fieldHeight = Math.max(44, 46 * u);
-  function heading(text: string, large = false) {
+  const section = Math.max(14, 15 * u);
+  const fieldHeight = Math.max(48, 50 * u);
+
+  function heading(text: string, right?: string) {
     return (
-      <Text
-        accessibilityRole="header"
-        maxFontSizeMultiplier={1.25}
-        style={[
-          font,
-          {
-            fontSize: ka ? Math.max(12.5, (large ? 14.5 : 14) * u) : Math.max(13.5, (large ? 16 : 15.5) * u),
-            lineHeight: Math.max(17, 19 * u),
-            marginLeft: 3 * u,
-            marginBottom: Math.max(6, 7 * u),
-          },
-        ]}
-      >
-        {text}
-      </Text>
+      <View style={[row, { justifyContent: 'space-between', marginBottom: Math.max(7, 8 * u) }]}>
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.25}
+          style={[
+            font,
+            {
+              fontSize: ka ? Math.max(12.5, 13.8 * u) : Math.max(13.5, 15 * u),
+              lineHeight: Math.max(17, 19 * u),
+              marginLeft: 2 * u,
+            },
+          ]}
+        >
+          {text}
+        </Text>
+        {!!right && (
+          <View
+            style={{
+              backgroundColor: selected,
+              borderRadius: 99,
+              paddingHorizontal: 9,
+              paddingVertical: 3,
+            }}
+          >
+            <Text style={{ fontFamily: 'FiraGOSemi', fontSize: 11.5, color: green }}>{right}</Text>
+          </View>
+        )}
+      </View>
     );
   }
-  const noTrips = !q.error && !q.checking && !q.times.length;
-  const routeHeight = Math.max(40, 43 * u);
+
+  const noTrips = !q.error && !q.checking && !q.times.length && !q.loading;
+  const routeHeight = Math.max(44, 46 * u);
+  const trackPad = 4 * u;
+  const pillWidth = Math.max(0, (trackWidth - trackPad * 2) / 2);
   const showOrder = !reverse && (!retry || busy);
+
   return (
-    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: '#e7efe1' }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: '#e6efe4' }}>
       <KeyboardAvoidingView
         style={{ flex: 1, width: w, alignSelf: 'center', backgroundColor: paper }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView
+        <Animated.ScrollView
           ref={scroll}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator
+          scrollEventThrottle={16}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+            useNativeDriver: Platform.OS !== 'web',
+          })}
           contentContainerStyle={{ flexGrow: 1, backgroundColor: '#91d6fd' }}
         >
-          <Cover />
+          <Cover scrollY={scrollY} />
           <View
             style={{
               flexGrow: 1,
+              marginTop: -22 * u,
               backgroundColor: paper,
-              borderTopLeftRadius: 33 * u,
-              borderTopRightRadius: 33 * u,
-              paddingTop: Math.max(12, 14 * u),
-              paddingHorizontal: (small ? 17 : 21) * u,
-              paddingBottom: 6,
+              borderTopLeftRadius: 30 * u,
+              borderTopRightRadius: 30 * u,
+              paddingTop: 10 * u,
+              paddingHorizontal: (small ? 16 : 19) * u,
+              paddingBottom: 14,
+              boxShadow: '0px -10px 26px rgba(5, 44, 24, 0.14)',
             }}
           >
+            {/* Subtle iOS sheet drag handle */}
+            <View
+              style={{
+                width: 38,
+                height: 4,
+                borderRadius: 4,
+                backgroundColor: '#d4dfd3',
+                alignSelf: 'center',
+                marginBottom: 12 * u,
+              }}
+            />
+
             {retry && !busy ? (
               <View style={s.card}>
                 <T weight="title">{t('გასაგზავნი განაცხადი', 'Pending request', 'Заявка в ожидании')}</T>
@@ -261,70 +354,111 @@ export default function Home() {
               </View>
             ) : (
               <View pointerEvents={busy ? 'none' : 'auto'}>
-                {heading(label('route'), true)}
-                <View style={[row, { gap: 6 * u, marginHorizontal: u }]}>
+                {/* Recessed segmented route track with spring-sliding emerald indicator */}
+                {heading(label('route'))}
+                <View
+                  onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+                  style={[
+                    row,
+                    {
+                      padding: trackPad,
+                      borderRadius: 18 * u,
+                      backgroundColor: '#e6efe5',
+                      borderWidth: 1,
+                      borderColor: '#d7e4d5',
+                      position: 'relative',
+                    },
+                  ]}
+                >
+                  {pillWidth > 0 && (
+                    <Animated.View
+                      pointerEvents="none"
+                      style={{
+                        position: 'absolute',
+                        top: trackPad,
+                        left: trackPad,
+                        width: pillWidth,
+                        height: routeHeight,
+                        borderRadius: 14 * u,
+                        overflow: 'hidden',
+                        boxShadow: '0px 6px 14px -4px rgba(6, 72, 37, 0.34)',
+                        transform: [
+                          {
+                            translateX: routeSlide.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [0, pillWidth],
+                            }),
+                          },
+                        ],
+                      }}
+                    >
+                      <Gradient tone="leaf" radius={14 * u} />
+                    </Animated.View>
+                  )}
                   {[false, true].map((back) => {
                     const active = reverse === back;
-                    const color = active ? 'white' : '#0b0b0b';
+                    const color = active ? '#ffffff' : '#264030';
                     const style: TextStyle = {
                       ...font,
                       color,
-                      fontSize: Math.max(ka ? 11 : 13, (ka ? 13.1 : 15) * u),
+                      fontSize: Math.max(ka ? 11.2 : 13, (ka ? 12.8 : 14.4) * u),
                     };
                     return (
-                      <Choice
+                      <Tap
                         key={String(back)}
-                        active={active}
                         accessibilityLabel={label(back ? 'fromTbilisi' : 'fromGori')}
+                        accessibilityState={{ selected: active }}
                         onPress={() => {
                           direction(back);
                           report('');
                           Keyboard.dismiss();
                         }}
-                        style={{
-                          flex: active ? 1.035 : 1,
-                          height: routeHeight,
-                          gap: 4 * u,
-                          paddingRight: active ? 24 * u : 0,
-                        }}
+                        style={[
+                          row,
+                          center,
+                          {
+                            flex: 1,
+                            height: routeHeight,
+                            gap: 4 * u,
+                            paddingHorizontal: 6 * u,
+                            paddingRight: active ? 24 * u : 6 * u,
+                          },
+                        ]}
                       >
                         <Text style={style} maxFontSizeMultiplier={1.05} numberOfLines={1} adjustsFontSizeToFit>
                           {label(back ? 'tbilisi' : 'gori')}
                         </Text>
                         <View>
-                          <ArrowRight size={16 * u} strokeWidth={2.35} color={color} />
+                          <ArrowRight size={15 * u} strokeWidth={2.5} color={active ? '#ffffff' : '#4a6b57'} />
                         </View>
                         <Text style={style} maxFontSizeMultiplier={1.05} numberOfLines={1} adjustsFontSizeToFit>
                           {label(back ? 'gori' : 'tbilisi')}
                         </Text>
                         {active && (
                           <View style={{ position: 'absolute', right: 7 * u }}>
-                            <Tick u={u} white size={21} />
+                            <Tick u={u} white size={18} />
                           </View>
                         )}
-                      </Choice>
+                      </Tap>
                     );
                   })}
                 </View>
+
                 {reverse ? (
-                  <View style={[s.card, { marginTop: 16, backgroundColor: '#fffdfa' }]}>
+                  <View style={[s.card, { marginTop: 16 }]}>
                     <T weight="title">
                       {label('tbilisi')} → {label('gori')}
                     </T>
-                    <T>{label('toBook')}</T>
+                    <T style={s.text}>{label('toBook')}</T>
                     <PhoneButton />
                   </View>
                 ) : (
                   <>
-                    <View
-                      style={[
-                        row,
-                        { alignItems: 'flex-start', marginHorizontal: u, marginTop: section, gap: 11 * u },
-                      ]}
-                    >
-                      <View style={{ width: '56.9%' }}>
+                    {/* Date & Passengers tactile tiles */}
+                    <View style={[row, { alignItems: 'flex-start', marginTop: section, gap: 10 * u }]}>
+                      <View style={{ flex: 1.38 }}>
                         {heading(label('date'))}
-                        <View style={[row, { gap: 6 * u }]}>
+                        <View style={[row, { gap: 7 * u }]}>
                           {(['today', 'tomorrow'] as const).map((day) => {
                             const date = q.days?.[day];
                             const active = date ? date === q.date : day === 'today';
@@ -332,6 +466,7 @@ export default function Home() {
                               <Choice
                                 key={day}
                                 tone="pale"
+                                radius={15 * u}
                                 active={active}
                                 disabled={!date}
                                 accessibilityLabel={label(day) + (date ? ' · ' + dayLabel(date, lang) : '')}
@@ -340,9 +475,11 @@ export default function Home() {
                                   report('');
                                 }}
                                 style={{
-                                  flex: active ? (ka ? 0.91 : 1.1) : 1,
-                                  height: routeHeight,
-                                  paddingRight: active ? 23 * u : 0,
+                                  flex: 1,
+                                  height: Math.max(54, 56 * u),
+                                  flexDirection: 'column',
+                                  paddingHorizontal: 6 * u,
+                                  gap: 2,
                                 }}
                               >
                                 <Text
@@ -351,24 +488,34 @@ export default function Home() {
                                   adjustsFontSizeToFit
                                   style={[
                                     font,
-                                    { fontSize: Math.max(11.5, (ka ? 13.4 : lang === 'ru' ? 13.2 : 14) * u) },
+                                    {
+                                      color: active ? green : ink,
+                                      fontSize: Math.max(11.5, (ka ? 13.2 : 13.8) * u),
+                                    },
                                   ]}
                                 >
                                   {label(day)}
                                 </Text>
-                                {active && (
-                                  <View style={{ position: 'absolute', right: 7 * u }}>
-                                    <Tick u={u} />
-                                  </View>
+                                {date && (
+                                  <Text
+                                    maxFontSizeMultiplier={1.05}
+                                    numberOfLines={1}
+                                    style={{
+                                      fontFamily: 'FiraGO',
+                                      fontSize: Math.max(10.5, 11.5 * u),
+                                      color: active ? '#216e43' : gray,
+                                    }}
+                                  >
+                                    {dayLabel(date, lang)}
+                                  </Text>
                                 )}
                               </Choice>
                             );
                           })}
                         </View>
                       </View>
-                      <View
-                        style={{ flex: 1, paddingLeft: 14 * u, borderLeftWidth: 1, borderColor: '#d5ceca' }}
-                      >
+
+                      <View style={{ flex: 0.92 }}>
                         {heading(label('passengers'))}
                         <View
                           style={[
@@ -376,8 +523,9 @@ export default function Home() {
                             lift,
                             {
                               justifyContent: 'space-between',
-                              height: routeHeight,
-                              paddingHorizontal: 9 * u,
+                              height: Math.max(54, 56 * u),
+                              borderRadius: 15 * u,
+                              paddingHorizontal: 8 * u,
                             },
                           ]}
                         >
@@ -388,11 +536,11 @@ export default function Home() {
                                   center,
                                   {
                                     borderRadius: 20,
-                                    backgroundColor: '#f6f3f2',
-                                    width: Math.max(27, 30 * u),
-                                    height: Math.max(27, 30 * u),
-                                    borderWidth: 0.7,
-                                    borderColor: '#26190015',
+                                    backgroundColor: '#f2f6f1',
+                                    width: Math.max(30, 32 * u),
+                                    height: Math.max(30, 32 * u),
+                                    borderWidth: 1,
+                                    borderColor: line,
                                   },
                                 ]}
                                 hitSlop={6}
@@ -400,37 +548,49 @@ export default function Home() {
                                 disabled={seats === 1}
                                 onPress={() => count(seats - 1)}
                               >
-                                <Minus size={16 * u} color="#111" />
+                                <Minus size={15 * u} color={ink} strokeWidth={2.4} />
                               </Tap>
-                              <Text
+                              <Animated.Text
                                 accessibilityLiveRegion="polite"
                                 maxFontSizeMultiplier={1.2}
                                 style={{
                                   fontFamily: 'InterBold',
-                                  color: '#111',
-                                  fontSize: Math.max(17, 20 * u),
+                                  color: pine,
+                                  fontSize: Math.max(18, 20 * u),
+                                  fontVariant: ['tabular-nums'],
+                                  transform: [{ scale: seatsPop }],
                                 }}
                               >
                                 {seats}
-                              </Text>
+                              </Animated.Text>
                               <Tap
-                                style={[center, { width: Math.max(27, 30 * u), height: Math.max(27, 30 * u) }]}
+                                style={[
+                                  center,
+                                  {
+                                    borderRadius: 20,
+                                    backgroundColor: selected,
+                                    width: Math.max(30, 32 * u),
+                                    height: Math.max(30, 32 * u),
+                                    borderWidth: 1,
+                                    borderColor: '#b9dec0',
+                                  },
+                                ]}
                                 hitSlop={6}
                                 accessibilityLabel={label('more')}
                                 disabled={seats === 8}
                                 onPress={() => count(seats + 1)}
                               >
-                                <Gradient tone="pale" />
-                                <View>
-                                  <Plus size={17 * u} color="#08700a" />
-                                </View>
+                                <Plus size={16 * u} color={green} strokeWidth={2.5} />
                               </Tap>
                             </>
                           ) : (
                             <Text
                               numberOfLines={1}
                               adjustsFontSizeToFit
-                              style={[font, { flex: 1, fontSize: Math.max(10, 11.4 * u), textAlign: 'center' }]}
+                              style={[
+                                font,
+                                { flex: 1, color: green, fontSize: Math.max(10.5, 11.8 * u), textAlign: 'center' },
+                              ]}
                             >
                               {label(kind === 'parcel' ? 'parcel' : 'car')}
                             </Text>
@@ -438,41 +598,54 @@ export default function Home() {
                         </View>
                       </View>
                     </View>
+
+                    {/* Time slots grid with Shimmer Skeleton + Staggered Entrance */}
                     <View style={{ marginTop: section }}>
-                      {heading(label('time'))}
-                      <View
-                        style={[row, { flexWrap: 'wrap', columnGap: '2%', rowGap: 8, paddingHorizontal: u }]}
-                      >
-                        {q.times.map((time) => (
-                          <Choice
-                            key={time}
-                            accessibilityLabel={time}
-                            active={time === q.time}
-                            disabled={q.checking}
-                            tone="hour"
-                            onPress={() => {
-                              q.setTime(time);
-                              report('');
-                            }}
-                            style={{ width: '23.48%', height: Math.max(36, 38 * u) }}
-                          >
-                            <Text
-                              maxFontSizeMultiplier={1.2}
-                              style={{
-                                fontFamily: 'InterBold',
-                                color: time === q.time ? 'white' : '#111',
-                                fontSize: Math.max(13.5, 15 * u),
-                                letterSpacing: -0.2,
-                              }}
-                            >
-                              {time}
-                            </Text>
-                          </Choice>
-                        ))}
-                      </View>
-                      {q.loading && <ActivityIndicator color={green} />}
+                      {heading(
+                        label('time'),
+                        q.times.length > 0
+                          ? q.times.length + t(' რეისი', ' trips', ' рейс.')
+                          : undefined,
+                      )}
+                      {q.loading && !q.times.length ? (
+                        <ShimmerSlots u={u} />
+                      ) : (
+                        <View style={[row, { flexWrap: 'wrap', columnGap: '2%', rowGap: 8 }]}>
+                          {q.times.map((time, idx) => {
+                            const active = time === q.time;
+                            return (
+                              <StaggerSlot key={`${q.date}-${time}`} index={idx}>
+                                <Choice
+                                  accessibilityLabel={time}
+                                  active={active}
+                                  disabled={q.checking}
+                                  tone="hour"
+                                  radius={13 * u}
+                                  onPress={() => {
+                                    q.setTime(time);
+                                    report('');
+                                  }}
+                                  style={{ width: '100%', height: Math.max(40, 42 * u) }}
+                                >
+                                  <Text
+                                    maxFontSizeMultiplier={1.2}
+                                    style={{
+                                      fontFamily: 'InterBold',
+                                      color: active ? 'white' : '#183324',
+                                      fontSize: Math.max(14, 15 * u),
+                                      fontVariant: ['tabular-nums'],
+                                    }}
+                                  >
+                                    {time}
+                                  </Text>
+                                </Choice>
+                              </StaggerSlot>
+                            );
+                          })}
+                        </View>
+                      )}
                       {!!q.notice && (
-                        <T accessibilityRole="alert" style={s.text}>
+                        <T accessibilityRole="alert" style={[s.text, { marginTop: 8, fontSize: 13 }]}>
                           {t(
                             q.notice,
                             'The schedule changed. Choose a time again.',
@@ -481,7 +654,14 @@ export default function Home() {
                         </T>
                       )}
                       {!!q.error && (
-                        <Tap accessibilityLabel={label('schedule')} onPress={q.refresh} style={s.card}>
+                        <Tap
+                          accessibilityLabel={label('schedule')}
+                          onPress={q.refresh}
+                          style={[
+                            s.card,
+                            { marginTop: 8, backgroundColor: '#fff5f2', borderColor: '#f0cdc2', padding: 14 },
+                          ]}
+                        >
                           <T accessibilityRole="alert" style={s.error}>
                             {t(
                               q.error,
@@ -493,8 +673,8 @@ export default function Home() {
                         </Tap>
                       )}
                       {noTrips && (
-                        <>
-                          <T style={s.text}>
+                        <View style={[s.card, { marginTop: 8 }]}>
+                          <T style={[s.text, { textAlign: 'center' }]}>
                             {t(
                               'ამ დღისთვის თავისუფალი რეისი აღარ არის.',
                               'No more departures on this date.',
@@ -502,19 +682,34 @@ export default function Home() {
                             )}
                           </T>
                           <PhoneButton />
-                        </>
+                        </View>
                       )}
                     </View>
+
                     {previous && (!phone.digits || !address.trim()) && (
                       <Tap
                         accessibilityLabel={label('previous')}
                         onPress={reuse}
-                        style={[row, { gap: 6, minHeight: 39, marginTop: 6 }]}
+                        style={[
+                          row,
+                          {
+                            gap: 8,
+                            marginTop: 12,
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                            borderRadius: 13,
+                            backgroundColor: selected,
+                            borderWidth: 1,
+                            borderColor: '#cde5cf',
+                          },
+                        ]}
                       >
-                        <History size={17} color={green} />
+                        <History size={16} color={green} />
                         <T style={s.link}>{label('previous')}</T>
                       </Tap>
                     )}
+
+                    {/* Phone input */}
                     <View style={{ marginTop: section }}>
                       {heading(label('phone'))}
                       <PhoneField
@@ -527,6 +722,8 @@ export default function Home() {
                         next={() => addressInput.current?.focus()}
                       />
                     </View>
+
+                    {/* Address input */}
                     <View style={{ marginTop: section }}>
                       {heading(label('address'))}
                       <View
@@ -535,33 +732,34 @@ export default function Home() {
                           lift,
                           {
                             height: fieldHeight,
-                            borderRadius: 16 * u,
-                            borderColor: focused ? green : '#fff9',
-                            paddingHorizontal: (small ? 12 : 19) * u,
-                            gap: 15 * u,
+                            borderRadius: 15 * u,
+                            borderWidth: focused ? 1.6 : 1,
+                            borderColor: focused ? green : line,
+                            paddingHorizontal: (small ? 12 : 15) * u,
+                            gap: 11 * u,
                           },
                         ]}
                       >
-                        <MapPin size={22 * u} fill="#747373" color="#747373" />
                         <View
-                          pointerEvents="none"
-                          style={{
-                            position: 'absolute',
-                            left: (small ? 20 : 27) * u,
-                            top: '36%',
-                            width: 6 * u,
-                            height: 6 * u,
-                            borderRadius: 6,
-                            backgroundColor: 'white',
-                          }}
-                        />
+                          style={[
+                            center,
+                            {
+                              width: 30 * u,
+                              height: 30 * u,
+                              borderRadius: 10 * u,
+                              backgroundColor: focused ? selected : '#f2f6f1',
+                            },
+                          ]}
+                        >
+                          <MapPin size={17 * u} color={focused ? green : '#5f7667'} strokeWidth={2.2} />
+                        </View>
                         <TextInput
                           ref={addressInput}
                           accessibilityLabel={label('address')}
                           placeholder={label('addressHint')}
                           onFocus={() => focus(true)}
                           onBlur={() => focus(false)}
-                          placeholderTextColor="#716e6e"
+                          placeholderTextColor="#7b8d80"
                           selectionColor={green}
                           value={address}
                           onChangeText={(v) => {
@@ -575,46 +773,69 @@ export default function Home() {
                             flex: 1,
                             height: '100%',
                             paddingVertical: 0,
-                            color: '#171717',
+                            color: ink,
                             fontFamily: ka && !address ? 'BPG' : 'FiraGO',
-                            fontSize: ka && !address ? Math.max(12, 14 * u) : 16,
+                            fontSize: ka && !address ? Math.max(12, 13.5 * u) : 15.5,
                           }}
                         />
                       </View>
                     </View>
+
+                    {/* Illustrated 3D services */}
                     <View style={{ marginTop: section }}>
-                      {heading(label('extras'), true)}
+                      {heading(label('extras'))}
                       <Services {...{ luggage, dog, kind, bag, pet, type }} />
                     </View>
 
+                    {/* Cancellation policy accordion */}
                     <Tap
                       accessibilityState={{ expanded: policy }}
                       onPress={() => showPolicy(!policy)}
-                      style={[row, center, { gap: 5, minHeight: 40, marginTop: 4 }]}
+                      style={[row, center, { gap: 6, minHeight: 40, marginTop: 8 }]}
                     >
+                      <Info size={14} color={green} />
                       <T style={[s.link, { fontSize: 13 }]}>{label('policy')}</T>
                       {policy ? <ChevronUp size={14} color={green} /> : <ChevronDown size={14} color={green} />}
                     </Tap>
-                    {policy && <T style={[s.text, { fontSize: 13 }]}>{label('policyText')}</T>}
+                    {policy && (
+                      <View style={[s.card, { padding: 14, marginTop: 4 }]}>
+                        <T style={[s.text, { fontSize: 13 }]}>{label('policyText')}</T>
+                      </View>
+                    )}
                   </>
                 )}
               </View>
             )}
           </View>
-        </ScrollView>
+        </Animated.ScrollView>
+
         {showOrder && (
           <View
             style={{
-              paddingHorizontal: Math.max(12, 16 * u),
-              paddingVertical: 8,
-              backgroundColor: paper,
-              boxShadow: '0px -5px 10px rgba(52, 32, 16, 0.06)',
+              paddingHorizontal: Math.max(14, 16 * u),
+              paddingVertical: 10,
+              backgroundColor: '#ffffff',
+              borderTopWidth: 1,
+              borderTopColor: line,
+              boxShadow: '0px -6px 18px rgba(6, 58, 34, 0.06)',
             }}
           >
             {(!!error || storageFailed) && (
-              <T accessibilityRole="alert" style={[s.error, { marginBottom: 6, textAlign: 'center' }]}>
-                {storageFailed ? storageError : error}
-              </T>
+              <View
+                style={{
+                  marginBottom: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  backgroundColor: '#fff3ef',
+                  borderWidth: 1,
+                  borderColor: '#f0cdc2',
+                }}
+              >
+                <T accessibilityRole="alert" style={[s.error, { fontSize: 13.5, textAlign: 'center' }]}>
+                  {storageFailed ? storageError : error}
+                </T>
+              </View>
             )}
             <BookButton
               busy={busy}

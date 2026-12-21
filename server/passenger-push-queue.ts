@@ -50,7 +50,18 @@ export async function drainPassengerPush(db: Database, now: () => Date, deliver 
     .all(lease, stamp + 60_000, stamp, stamp, ...ids, batchSize, stamp, stamp);
   await Promise.all(jobs.map(async job => {
     const subscription = { endpoint: job.endpoint, keys: { p256dh: job.p256dh, auth: job.auth_secret } };
-    const outcome = await deliver(subscription, { bookingId: job.booking_id, decision: job.decision }).catch(() => 'retry' as const);
+    let details: { date?: string; time?: string } | undefined;
+    if (job.p256dh === 'expo' && job.auth_secret === 'expo') {
+      const bookingRow = await db.prepare('SELECT status, assigned_date, assigned_time, requested_date, requested_time FROM bookings WHERE id=?').get(job.booking_id);
+      if (bookingRow) {
+        const confirmed = bookingRow.status === 'confirmed';
+        details = {
+          date: String(confirmed ? bookingRow.assigned_date ?? bookingRow.requested_date : bookingRow.requested_date),
+          time: String(confirmed ? bookingRow.assigned_time ?? bookingRow.requested_time : bookingRow.requested_time),
+        };
+      }
+    }
+    const outcome = await deliver(subscription, { bookingId: job.booking_id, decision: job.decision }, details).catch(() => 'retry' as const);
     if (outcome === 'invalid' || outcome === 'gone') {
       await db.prepare('DELETE FROM passenger_push_subscriptions WHERE id=? AND lease=?').run(job.id, lease);
     } else {
