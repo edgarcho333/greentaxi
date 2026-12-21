@@ -1,16 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import {
-  Animated,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   type TextProps,
   type PressableProps,
-  type ViewStyle,
-  type StyleProp,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -43,46 +39,18 @@ export function T({ style, weight = 'regular', ...p }: TextProps & { weight?: ke
   return <Text {...p} style={[{ fontFamily: face, color: ink, fontSize: 15 }, style]} />;
 }
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-/** Tactile spring press button respecting reduced motion */
-export function Tap({
-  style,
-  disabledOpacity = 0.5,
-  onPressIn,
-  onPressOut,
-  ...props
-}: PressableProps & { disabledOpacity?: number }) {
-  const [scale] = useState(() => new Animated.Value(1));
+/** Tactile press button respecting reduced motion and preserving all layout styles */
+export function Tap({ style, disabledOpacity = 0.5, ...props }: PressableProps & { disabledOpacity?: number }) {
   const reduce = useReducedMotion();
-
-  function springTo(toValue: number) {
-    if (reduce || props.disabled) return;
-    Animated.spring(scale, {
-      toValue,
-      speed: 36,
-      bounciness: 5,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }
-
   return (
-    <AnimatedPressable
+    <Pressable
       accessibilityRole="button"
       {...props}
-      onPressIn={(e) => {
-        springTo(0.965);
-        onPressIn?.(e);
-      }}
-      onPressOut={(e) => {
-        springTo(1);
-        onPressOut?.(e);
-      }}
       style={(p) => [
-        (typeof style === 'function' ? style(p) : style) as StyleProp<ViewStyle>,
+        typeof style === 'function' ? style(p) : style,
         {
-          opacity: props.disabled ? disabledOpacity : p.pressed ? 0.9 : 1,
-          transform: reduce ? undefined : [{ scale }],
+          opacity: props.disabled ? disabledOpacity : p.pressed ? 0.84 : 1,
+          transform: p.pressed && !props.disabled && !reduce ? [{ scale: 0.97 }] : undefined,
         },
       ]}
     />
