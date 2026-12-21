@@ -51,7 +51,7 @@ export function ImportLink() {
     }
   }
   return (
-    <View style={[s.card, { backgroundColor: '#eaf5ea', borderColor: '#cde3ce' }]}>
+    <View style={s.card}>
       <Tap
         style={s.split}
         accessibilityState={{ expanded }}
@@ -62,11 +62,22 @@ export function ImportLink() {
           toggle(!expanded);
         }}
       >
-        <Link2 color={green} size={21} />
-        <T style={[s.link, { flex: 1, marginLeft: 4 }]}>
+        <View
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 17,
+            backgroundColor: green,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Link2 color="#ffffff" size={17} strokeWidth={2.1} />
+        </View>
+        <T weight="semi" style={{ flex: 1, marginLeft: 4, fontSize: 15, color: ink }}>
           {t('პირადი ბმულით გახსნა', 'Open a private link', 'Открыть по личной ссылке')}
         </T>
-        {expanded ? <ChevronUp size={18} color={green} /> : <ChevronDown size={18} color={green} />}
+        {expanded ? <ChevronUp size={18} color={ink} strokeWidth={2} /> : <ChevronDown size={18} color={ink} strokeWidth={2} />}
       </Tap>
       {expanded && (
         <>
@@ -157,18 +168,20 @@ export function CopyLink({ id }: { id: number }) {
         style={[
           s.row,
           {
-            minHeight: 44,
+            minHeight: 46,
             justifyContent: 'center',
-            borderRadius: 12,
+            borderRadius: 13,
             borderWidth: 1,
-            borderColor: '#d4e2d5',
-            backgroundColor: '#f3f6f2',
+            borderColor: '#d0ddd0',
+            backgroundColor: '#ffffff',
           },
         ]}
         onPress={copy}
       >
-        <Copy size={18} color={green} />
-        <T style={s.link}>{t('ბმულის კოპირება', 'Copy link', 'Скопировать ссылку')}</T>
+        <Copy size={17} color={green} strokeWidth={2} />
+        <T weight="semi" style={{ color: ink, fontSize: 14.5 }}>
+          {t('ბმულის კოპირება', 'Copy link', 'Скопировать ссылку')}
+        </T>
       </Tap>
       {!!message && (
         <T accessibilityRole="alert" style={s.text}>

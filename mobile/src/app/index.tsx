@@ -23,13 +23,13 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { ArrowRight, MapPin, Plus, Minus, History, ChevronDown, Info } from 'lucide-react-native';
+import { MoveRight, MapPin, Plus, Minus, RotateCcw, ChevronDown, ChevronRight, ShieldCheck } from 'lucide-react-native';
 import { randomUUID } from 'expo-crypto';
 import { normalizePhone } from '../../../shared/phone';
 import { ApiError, createOrder, livePreview, type Service, type Attempt } from '../api';
 import { save, pending, stage } from '../vault';
 import { dayLabel, useSchedule } from '../schedule';
-import { Button, PhoneButton, T, Tap, s, green, pine, ink, gray, line, selected } from '../ui';
+import { Button, PhoneButton, T, Tap, s, green, pine, ink, gray, line } from '../ui';
 import { useOrders } from '../orders';
 import { enablePush } from '../push';
 import { useLanguage } from '../language';
@@ -328,13 +328,15 @@ export default function Home() {
         {!!right && (
           <View
             style={{
-              backgroundColor: selected,
+              backgroundColor: '#ffffff',
+              borderWidth: 1,
+              borderColor: '#d9e3d8',
               borderRadius: 99,
-              paddingHorizontal: 9,
+              paddingHorizontal: 10,
               paddingVertical: 3,
             }}
           >
-            <Text style={{ fontFamily: 'FiraGOSemi', fontSize: 11.5, color: green }}>{right}</Text>
+            <Text style={{ fontFamily: 'FiraGOSemi', fontSize: 11.5, color: ink }}>{right}</Text>
           </View>
         )}
       </View>
@@ -498,7 +500,7 @@ export default function Home() {
                           {label(back ? 'tbilisi' : 'gori')}
                         </Text>
                         <View>
-                          <ArrowRight size={14 * u} strokeWidth={2.5} color={active ? '#ffffff' : '#4a6b57'} />
+                          <MoveRight size={15 * u} strokeWidth={2.2} color={active ? '#ffffff' : '#4d6155'} />
                         </View>
                         <Text style={style} maxFontSizeMultiplier={1.05} numberOfLines={1} adjustsFontSizeToFit>
                           {label(back ? 'gori' : 'tbilisi')}
@@ -536,7 +538,7 @@ export default function Home() {
                             return (
                               <Choice
                                 key={day}
-                                tone="pale"
+                                tone="leaf"
                                 radius={15 * u}
                                 active={active}
                                 disabled={!date}
@@ -561,7 +563,7 @@ export default function Home() {
                                   style={[
                                     font,
                                     {
-                                      color: active ? green : ink,
+                                      color: active ? '#ffffff' : ink,
                                       fontSize: Math.max(11.5, (ka ? 13.2 : 13.8) * u),
                                     },
                                   ]}
@@ -575,7 +577,7 @@ export default function Home() {
                                     style={{
                                       fontFamily: 'FiraGO',
                                       fontSize: Math.max(10.5, 11.5 * u),
-                                      color: active ? '#216e43' : gray,
+                                      color: active ? '#d8f3df' : gray,
                                     }}
                                   >
                                     {dayLabel(date, lang)}
@@ -608,11 +610,11 @@ export default function Home() {
                                   center,
                                   {
                                     borderRadius: 20,
-                                    backgroundColor: '#f2f6f1',
+                                    backgroundColor: '#eff2ef',
                                     width: Math.max(30, 32 * u),
                                     height: Math.max(30, 32 * u),
                                     borderWidth: 1,
-                                    borderColor: line,
+                                    borderColor: '#d9e1da',
                                   },
                                 ]}
                                 hitSlop={6}
@@ -621,7 +623,7 @@ export default function Home() {
                                 disabled={seats === 1}
                                 onPress={() => count(seats - 1)}
                               >
-                                <Minus size={15 * u} color={ink} strokeWidth={2.4} />
+                                <Minus size={15 * u} color={ink} strokeWidth={2.2} />
                               </Tap>
                               <Animated.Text
                                 accessibilityLiveRegion="polite"
@@ -643,11 +645,9 @@ export default function Home() {
                                   center,
                                   {
                                     borderRadius: 20,
-                                    backgroundColor: selected,
+                                    backgroundColor: green,
                                     width: Math.max(30, 32 * u),
                                     height: Math.max(30, 32 * u),
-                                    borderWidth: 1,
-                                    borderColor: '#b9dec0',
                                   },
                                 ]}
                                 hitSlop={6}
@@ -656,7 +656,7 @@ export default function Home() {
                                 disabled={seats === 8}
                                 onPress={() => count(seats + 1)}
                               >
-                                <Plus size={16 * u} color={green} strokeWidth={2.5} />
+                                <Plus size={15 * u} color="#ffffff" strokeWidth={2.4} />
                               </Tap>
                             </>
                           ) : (
@@ -812,20 +812,31 @@ export default function Home() {
                         onPress={reuse}
                         style={[
                           row,
+                          lift,
                           {
-                            gap: 8,
+                            gap: 10,
                             marginTop: 12,
-                            paddingHorizontal: 14,
+                            paddingHorizontal: 12,
                             paddingVertical: 10,
-                            borderRadius: 13,
-                            backgroundColor: selected,
+                            borderRadius: 14,
+                            backgroundColor: '#ffffff',
                             borderWidth: 1,
-                            borderColor: '#cde5cf',
+                            borderColor: '#d8e3d8',
                           },
                         ]}
                       >
-                        <History size={16} color={green} />
-                        <T style={s.link}>{label('previous')}</T>
+                        <View
+                          style={[
+                            center,
+                            { width: 28, height: 28, borderRadius: 14, backgroundColor: green },
+                          ]}
+                        >
+                          <RotateCcw size={14} color="#ffffff" strokeWidth={2.3} />
+                        </View>
+                        <T weight="semi" style={{ flex: 1, fontSize: 13.8, color: ink }}>
+                          {label('previous')}
+                        </T>
+                        <ChevronRight size={16} color={gray} strokeWidth={2.1} />
                       </Tap>
                     )}
 
@@ -869,11 +880,11 @@ export default function Home() {
                               width: 30 * u,
                               height: 30 * u,
                               borderRadius: 10 * u,
-                              backgroundColor: focused ? selected : '#f2f6f1',
+                              backgroundColor: focused ? green : '#eff2ef',
                             },
                           ]}
                         >
-                          <MapPin size={17 * u} color={focused ? green : '#5f7667'} strokeWidth={2.2} />
+                          <MapPin size={16 * u} color={focused ? '#ffffff' : '#32453a'} strokeWidth={2} />
                         </View>
                         <TextInput
                           ref={addressInput}
@@ -915,10 +926,10 @@ export default function Home() {
                       onPress={() => showPolicy(!policy)}
                       style={[row, center, { gap: 6, minHeight: 40, marginTop: 8 }]}
                     >
-                      <Info size={14} color={green} />
-                      <T style={[s.link, { fontSize: 13 }]}>{label('policy')}</T>
+                      <ShieldCheck size={15} color={pine} strokeWidth={2} />
+                      <T weight="semi" style={{ fontSize: 13, color: pine }}>{label('policy')}</T>
                       <Animated.View style={chevronStyle}>
-                        <ChevronDown size={14} color={green} />
+                        <ChevronDown size={14} color={pine} strokeWidth={2.1} />
                       </Animated.View>
                     </Tap>
                     {policy && (

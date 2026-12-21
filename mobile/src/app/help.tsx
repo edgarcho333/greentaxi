@@ -1,6 +1,6 @@
 import { Linking, View } from 'react-native';
-import { ChevronRight, ExternalLink, FileText, HelpCircle, PhoneCall, ShieldCheck } from 'lucide-react-native';
-import { Page, T, Tap, s, green, gray, line, selected } from '../ui';
+import { ChevronRight, ExternalLink, FileText, LifeBuoy, Phone, ShieldCheck } from 'lucide-react-native';
+import { Page, T, Tap, s, green, gray, ink, line } from '../ui';
 import { useLanguage } from '../language';
 import { office, officeLabel } from '../api';
 import { PUBLIC_TOMORROW_MAX_TIME } from '../../../shared/public-booking';
@@ -25,7 +25,7 @@ export default function Help() {
     {
       title: t('მხარდაჭერა და მონაცემთა წაშლა', 'Support & Data Deletion', 'Поддержка и удаление данных'),
       url: `https://green-taxi.ge/support?lang=${lang}`,
-      Icon: HelpCircle,
+      Icon: LifeBuoy,
     },
   ];
   return (
@@ -37,16 +37,25 @@ export default function Help() {
           accessibilityLabel={name + ' ' + number}
           style={[s.card, s.row]}
         >
-          <View style={{ backgroundColor: selected, padding: 11, borderRadius: 24 }}>
-            <PhoneCall color={green} size={20} />
+          <View
+            style={{
+              backgroundColor: green,
+              width: 42,
+              height: 42,
+              borderRadius: 21,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Phone color="#ffffff" size={19} strokeWidth={2.1} />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
-            <T style={{ fontSize: 13 }}>{name}</T>
-            <T weight="bold" style={{ fontSize: 17 }}>
+            <T style={{ fontSize: 13, color: gray }}>{name}</T>
+            <T weight="bold" style={{ fontSize: 17, color: ink }}>
               {number}
             </T>
           </View>
-          <ChevronRight color={green} size={18} />
+          <ChevronRight color={gray} size={18} strokeWidth={2} />
         </Tap>
       ))}
       <T style={s.text}>
@@ -103,11 +112,22 @@ export default function Help() {
               },
             ]}
           >
-            <Icon color={green} size={18} />
-            <T weight="semi" style={{ flex: 1, fontSize: 14.5 }}>
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                backgroundColor: '#eff3ef',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon color={ink} size={16} strokeWidth={2} />
+            </View>
+            <T weight="semi" style={{ flex: 1, fontSize: 14.5, color: ink }}>
               {title}
             </T>
-            <ExternalLink color={gray} size={16} />
+            <ExternalLink color={gray} size={15} strokeWidth={2} />
           </Tap>
         ))}
       </View>

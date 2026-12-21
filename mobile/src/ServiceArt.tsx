@@ -71,11 +71,11 @@ function ServiceCard({
           width: '48.8%',
           borderRadius: 18 * u,
           height: Math.max(66, 74 * u),
-          borderWidth: on ? 1.6 : 1,
-          backgroundColor: on ? '#ecf9e4' : '#ffffff',
+          borderWidth: on ? 2 : 1,
+          backgroundColor: '#ffffff',
           borderColor: on ? green : line,
           boxShadow: on
-            ? '0px 8px 18px -6px rgba(10, 99, 52, 0.20)'
+            ? '0px 8px 18px -6px rgba(10, 99, 52, 0.22)'
             : '0px 6px 16px -6px rgba(6, 58, 34, 0.08), 0px 1px 4px rgba(6, 58, 34, 0.03)',
         },
         cardStyle,

@@ -254,7 +254,7 @@ export function Cover({ scrollY }: { scrollY?: SharedValue<number> }) {
         />
       </View>
 
-      {/* Frosted glass language selector pill with a spring-sliding active capsule */}
+      {/* Crisp solid white language selector pill */}
       <View
         style={[
           row,
@@ -262,13 +262,13 @@ export function Cover({ scrollY }: { scrollY?: SharedValue<number> }) {
             position: 'absolute',
             right: 16 * u,
             top: (short ? 10 : 18) * u + top,
-            backgroundColor: 'rgba(255, 255, 255, 0.92)',
+            backgroundColor: '#ffffff',
             borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.95)',
+            borderColor: '#e2eae1',
             borderRadius: 14 * u,
             padding: 3 * u,
             gap: 2 * u,
-            boxShadow: '0px 6px 16px rgba(5, 42, 24, 0.14)',
+            boxShadow: '0px 6px 16px rgba(5, 42, 24, 0.16)',
           },
         ]}
       >
@@ -282,8 +282,8 @@ export function Cover({ scrollY }: { scrollY?: SharedValue<number> }) {
               width: itemW,
               height: itemH,
               borderRadius: 10 * u,
-              backgroundColor: '#e7f5e8',
-              borderWidth: 1.3,
+              backgroundColor: '#ffffff',
+              borderWidth: 2,
               borderColor: green,
             },
             capsule,
@@ -383,11 +383,11 @@ export function Tick({ u, white = false, size = 19 }: { u: number; white?: boole
           width: Math.max(17, size * u),
           height: Math.max(17, size * u),
           borderRadius: 20,
-          backgroundColor: white ? 'rgba(255,255,255,0.95)' : green,
+          backgroundColor: white ? '#ffffff' : green,
         },
       ]}
     >
-      <Check color={white ? green : 'white'} size={Math.max(11, size * 0.66 * u)} strokeWidth={3} />
+      <Check color={white ? green : '#ffffff'} size={Math.max(11, size * 0.64 * u)} strokeWidth={2.8} />
     </View>
   );
 }

@@ -15,21 +15,46 @@ import Animated, {
 import { router, useIsFocused } from 'expo-router';
 import { Bell, ChevronRight, RefreshCw, CircleCheck, Clock3, CircleX, Ticket } from 'lucide-react-native';
 import { type Booking, livePreview, stops } from './api';
-import { Page, T, Tap, s, green, gray } from './ui';
+import { Page, T, Tap, s, green, gray, ink } from './ui';
 import { hasDeparted, useOrders } from './orders';
 import { dayLabel } from './schedule';
 import { ImportLink } from './PrivateLinks';
 import { PushControls } from './PushControls';
 
 type Copy = ReturnType<typeof useLanguage>;
-const status = (b: Booking, { t }: Copy) =>
+type BadgeTheme = { text: string; fg: string; bg: string; border: string; dot: string };
+const status = (b: Booking, { t }: Copy): BadgeTheme =>
   b.staffDecision === 'rejected'
-    ? [t('უარყოფილია', 'Declined', 'Отклонено'), '#a32d26']
+    ? {
+        text: t('უარყოფილია', 'Declined', 'Отклонено'),
+        fg: '#8f251c',
+        bg: '#fdeceb',
+        border: '#f0c6c2',
+        dot: '#c93c32',
+      }
     : b.status === 'waiting'
-      ? [t('მოლოდინში', 'Pending', 'Ожидает ответа'), '#885000']
+      ? {
+          text: t('მოლოდინში', 'Pending', 'Ожидает ответа'),
+          fg: '#7a4700',
+          bg: '#fff5df',
+          border: '#eed296',
+          dot: '#d98a00',
+        }
       : b.status === 'confirmed'
-        ? [t('დადასტურებულია', 'Confirmed', 'Подтверждено'), green]
-        : [t('გაუქმებულია', 'Cancelled', 'Отменено'), '#565e65'];
+        ? {
+            text: t('დადასტურებულია', 'Confirmed', 'Подтверждено'),
+            fg: '#ffffff',
+            bg: green,
+            border: green,
+            dot: '#ccf5a5',
+          }
+        : {
+            text: t('გაუქმებულია', 'Cancelled', 'Отменено'),
+            fg: '#3e4742',
+            bg: '#eef1ef',
+            border: '#d6dcd8',
+            dot: '#565e65',
+          };
 export const route = (b: Booking, { label }: Copy) =>
   b.direction === 'gori-tbilisi'
     ? label('gori') + ' → ' + label('tbilisi')
@@ -86,7 +111,7 @@ function LiveDot({ color }: { color: string }) {
 }
 
 export function Badge({ b }: { b: Booking }) {
-  const [text, color] = status(b, useLanguage());
+  const theme = status(b, useLanguage());
   const live = b.staffDecision !== 'rejected' && (b.status === 'waiting' || b.status === 'confirmed');
   const Icon = b.status === 'waiting' ? Clock3 : b.status === 'confirmed' ? CircleCheck : CircleX;
   return (
@@ -95,19 +120,21 @@ export function Badge({ b }: { b: Booking }) {
         s.row,
         {
           alignSelf: 'flex-start',
-          backgroundColor: color + '12',
+          backgroundColor: theme.bg,
+          borderWidth: 1,
+          borderColor: theme.border,
           borderRadius: 20,
-          paddingHorizontal: 11,
-          paddingVertical: 7,
+          paddingHorizontal: 12,
+          paddingVertical: 6,
           gap: 6,
         },
       ]}
     >
-      <Icon size={16} color={color} />
-      <T weight="semi" style={{ color, fontSize: 14 }}>
-        {text}
+      <Icon size={15} color={theme.fg} strokeWidth={2.1} />
+      <T weight="semi" style={{ color: theme.fg, fontSize: 13.5 }}>
+        {theme.text}
       </T>
-      {live && <LiveDot color={b.status === 'waiting' ? '#d98a00' : '#16873b'} />}
+      {live && <LiveDot color={theme.dot} />}
     </View>
   );
 }
@@ -164,9 +191,22 @@ export function History({ alerts = false }: { alerts?: boolean }) {
             accessibilityLabel={label('alerts')}
             style={[s.card, s.row]}
           >
-            <Bell color={green} size={21} />
-            <T style={[s.link, { flex: 1 }]}>{label('alerts')}</T>
-            <ChevronRight color={green} size={18} />
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 17,
+                backgroundColor: green,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Bell color="#ffffff" size={17} strokeWidth={2.1} />
+            </View>
+            <T weight="semi" style={{ flex: 1, fontSize: 15, color: ink }}>
+              {label('alerts')}
+            </T>
+            <ChevronRight color={gray} size={18} strokeWidth={2} />
           </Tap>
           {!livePreview && <ImportLink />}
         </>

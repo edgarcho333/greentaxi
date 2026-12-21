@@ -2,7 +2,7 @@ import { embeddedAndroid } from '../artwork';
 import { Tabs } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { CarTaxiFront, Ticket, PhoneCall, type LucideIcon } from 'lucide-react-native';
+import { CarFront, Ticket, Headset, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { View, Text } from 'react-native';
 import Animated, {
@@ -19,7 +19,7 @@ import { LanguageProvider, useLanguage } from '../language';
 import { ToastProvider } from '../Toast';
 import { useSize } from '../Journey';
 import { hapticSelect, SPRING_POP, SPRING_SNAPPY } from '../haptics';
-import { green, gray, line, selected } from '../ui';
+import { green, gray, line } from '../ui';
 
 function TabIcon({
   Icon,
@@ -31,7 +31,7 @@ function TabIcon({
   badge: number;
 }) {
   const reduce = useReducedMotion();
-  const color = focused ? green : gray;
+  const color = focused ? '#ffffff' : '#5f7065';
   const bounce = useSharedValue(1);
   const pulse = useSharedValue(1);
   const wasFocused = useRef(focused);
@@ -75,20 +75,15 @@ function TabIcon({
       <Animated.View
         style={[
           {
-            paddingHorizontal: 14,
-            paddingVertical: 3,
+            paddingHorizontal: 15,
+            paddingVertical: 4,
             borderRadius: 12,
-            backgroundColor: focused ? selected : 'transparent',
+            backgroundColor: focused ? green : '#ffffff',
           },
           capsule,
         ]}
       >
-        <Icon
-          color={color}
-          size={20}
-          strokeWidth={focused ? 2.25 : 1.85}
-          style={{ transform: [{ rotate: Icon === Ticket ? '-10deg' : '0deg' }] }}
-        />
+        <Icon color={color} size={19} strokeWidth={focused ? 2.15 : 1.85} />
         {badge > 0 && (
           <Animated.View
             style={[
@@ -100,16 +95,16 @@ function TabIcon({
                 height: 16,
                 borderRadius: 9,
                 paddingHorizontal: 4,
-                backgroundColor: '#16873b',
+                backgroundColor: focused ? '#ffffff' : green,
                 borderWidth: 1.5,
-                borderColor: '#ffffff',
+                borderColor: focused ? green : '#ffffff',
                 alignItems: 'center',
                 justifyContent: 'center',
               },
               dot,
             ]}
           >
-            <Text style={{ color: '#ffffff', fontFamily: 'InterBold', fontSize: 9.5, lineHeight: 11 }}>
+            <Text style={{ color: focused ? green : '#ffffff', fontFamily: 'InterBold', fontSize: 9.5, lineHeight: 11 }}>
               {badge > 9 ? '9+' : badge}
             </Text>
           </Animated.View>
@@ -203,9 +198,9 @@ function Navigation() {
           tabBarIconStyle: { height: 28, marginBottom: 1 },
         }}
       >
-        <Tabs.Screen name="index" options={tab(label('home'), CarTaxiFront)} />
+        <Tabs.Screen name="index" options={tab(label('home'), CarFront)} />
         <Tabs.Screen name="bookings" options={tab(label('trips'), Ticket, 1.42, activeCount)} />
-        <Tabs.Screen name="help" options={tab(label('contacts'), PhoneCall)} />
+        <Tabs.Screen name="help" options={tab(label('contacts'), Headset)} />
         <Tabs.Screen name="alerts" options={{ href: null, title: label('alerts') }} />
         <Tabs.Screen name="booking" options={{ href: null, title: label('booking') }} />
       </Tabs>
