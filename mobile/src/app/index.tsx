@@ -339,7 +339,7 @@ export default function Home() {
   const noTrips = !q.error && !q.checking && !q.times.length && !q.loading;
   const routeHeight = Math.max(44, 46 * u);
   const trackPad = 4 * u;
-  const pillWidth = Math.max(0, (trackWidth - trackPad * 2) / 2);
+  const pillWidth = Math.max(0, (trackWidth - 2 - trackPad * 2) / 2);
   const showOrder = !reverse && (!retry || busy);
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: interpolate(routeSlide.get(), [0, 1], [0, pillWidth]) }],
@@ -471,11 +471,11 @@ export default function Home() {
                           row,
                           center,
                           {
-                            flex: 1,
+                            width: '50%',
                             height: routeHeight,
                             gap: 4 * u,
-                            paddingHorizontal: 6 * u,
-                            paddingRight: active ? 24 * u : 6 * u,
+                            paddingLeft: 8 * u,
+                            paddingRight: active ? 28 * u : 8 * u,
                           },
                         ]}
                       >
@@ -483,14 +483,14 @@ export default function Home() {
                           {label(back ? 'tbilisi' : 'gori')}
                         </Text>
                         <View>
-                          <ArrowRight size={15 * u} strokeWidth={2.5} color={active ? '#ffffff' : '#4a6b57'} />
+                          <ArrowRight size={14 * u} strokeWidth={2.5} color={active ? '#ffffff' : '#4a6b57'} />
                         </View>
                         <Text style={style} maxFontSizeMultiplier={1.05} numberOfLines={1} adjustsFontSizeToFit>
                           {label(back ? 'gori' : 'tbilisi')}
                         </Text>
                         {active && (
-                          <View style={{ position: 'absolute', right: 7 * u }}>
-                            <Tick u={u} white size={18} />
+                          <View style={{ position: 'absolute', right: 9 * u }}>
+                            <Tick u={u} white size={16} />
                           </View>
                         )}
                       </Tap>
