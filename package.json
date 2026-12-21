@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "tsx watch server/start.ts",
     "build:html": "node scripts/build-html-preview.mjs",
-    "build": "tsc --noEmit && vite build && node scripts/build-server.mjs",
+    "build": "tsc --noEmit && vite build && tsx scripts/prerender-legal.ts && node scripts/build-server.mjs",
     "db:migrate": "tsx server/database.ts",
     "start": "NODE_ENV=production node dist-server/index.js",
     "typecheck": "tsc --noEmit",

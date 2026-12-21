@@ -43,7 +43,7 @@ function FloatingCar({ source, flip, floating }: { source: ImageSourcePropType; 
   return (
     <Animated.Image
       source={source}
-      style={[{ position: 'absolute', bottom: '5%', left: '29%', width: '42%', height: '56%' }, motion]}
+      style={[{ position: 'absolute', bottom: '1%', left: '29%', width: '42%', height: '60%' }, motion]}
       resizeMode="contain"
     />
   );
@@ -198,10 +198,10 @@ function Ticket({ id }: { id: number }) {
               boxShadow: '0px 10px 26px -8px rgba(6, 58, 34, 0.12)',
             }}
           >
-            <View style={{ backgroundColor: green }}>
+            <View style={{ backgroundColor: green, width: '100%', aspectRatio: 960 / 400, overflow: 'hidden' }}>
               <Image
                 source={Number(b.time.slice(0, 2)) >= 19 ? artwork.night : artwork.day}
-                style={{ width: '100%', aspectRatio: 432 / 180 }}
+                style={{ width: '100%', height: '100%' }}
                 resizeMode="cover"
               />
               <FloatingCar

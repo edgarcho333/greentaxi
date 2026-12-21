@@ -1,15 +1,32 @@
 import { Linking, View } from 'react-native';
-import { ChevronRight, PhoneCall } from 'lucide-react-native';
-import { Page, T, Tap, s, green, selected } from '../ui';
+import { ChevronRight, ExternalLink, FileText, HelpCircle, PhoneCall, ShieldCheck } from 'lucide-react-native';
+import { Page, T, Tap, s, green, gray, line, selected } from '../ui';
 import { useLanguage } from '../language';
 import { office, officeLabel } from '../api';
 import { PUBLIC_TOMORROW_MAX_TIME } from '../../../shared/public-booking';
 
 export default function Help() {
-  const { label, t } = useLanguage();
+  const { lang, label, t } = useLanguage();
   const lines = [
     { name: label('mobile'), tel: office, number: '+995 ' + officeLabel },
     { name: label('landline'), tel: 'tel:+995370228080', number: '+995 370 22 80 80' },
+  ];
+  const legalLinks = [
+    {
+      title: t('კონფიდენციალურობის პოლიტიკა', 'Privacy Policy', 'Политика конфиденциальности'),
+      url: `https://green-taxi.ge/privacy?lang=${lang}`,
+      Icon: ShieldCheck,
+    },
+    {
+      title: t('მომსახურების წესები', 'Terms of Service', 'Условия использования'),
+      url: `https://green-taxi.ge/terms?lang=${lang}`,
+      Icon: FileText,
+    },
+    {
+      title: t('მხარდაჭერა და მონაცემთა წაშლა', 'Support & Data Deletion', 'Поддержка и удаление данных'),
+      url: `https://green-taxi.ge/support?lang=${lang}`,
+      Icon: HelpCircle,
+    },
   ];
   return (
     <Page title={label('call')}>
@@ -67,6 +84,38 @@ export default function Help() {
           'სხვა ტელეფონზე ჯავშნის გასახსნელად დეტალებიდან დააკოპირეთ პირადი ბმული და გახსენით „ჩემი მგზავრობები“. ბმული საიდუმლოდ შეინახეთ. მისი მფლობელი ჯავშნის ნახვას და გაუქმებას შეძლებს.',
           'To open a trip on another phone, copy the private link from the booking and open My trips. Keep the link private. Anyone with it can view and cancel your booking.',
           'Чтобы открыть заказ на другом телефоне, скопируйте личную ссылку из заказа и откройте «Мои поездки». Не передавайте ссылку другим. По ней можно увидеть и отменить заказ.',
+        )}
+      </T>
+      <View style={[s.card, { paddingVertical: 6, gap: 0 }]}>
+        {legalLinks.map(({ title, url, Icon }, index) => (
+          <Tap
+            key={url}
+            accessibilityRole="link"
+            accessibilityLabel={title}
+            onPress={() => void Linking.openURL(url)}
+            style={[
+              s.row,
+              {
+                minHeight: 48,
+                paddingVertical: 10,
+                borderTopWidth: index === 0 ? 0 : 1,
+                borderTopColor: line,
+              },
+            ]}
+          >
+            <Icon color={green} size={18} />
+            <T weight="semi" style={{ flex: 1, fontSize: 14.5 }}>
+              {title}
+            </T>
+            <ExternalLink color={gray} size={16} />
+          </Tap>
+        ))}
+      </View>
+      <T style={{ fontSize: 12.5, lineHeight: 19, color: gray, textAlign: 'center', paddingBottom: 8 }}>
+        {t(
+          'ი/მ სოფიო გუგუტიშვილი · ს/კ 59001039860',
+          'IE Sopio Gugutishvili · ID 59001039860',
+          'ИП Софио Гугутишвили · ID 59001039860',
         )}
       </T>
     </Page>

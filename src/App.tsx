@@ -6,13 +6,15 @@ import AdminDashboard from './components/AdminDashboard';
 import DriverPortal from './components/DriverPortal';
 import PublicBookingManagement from './components/PublicBookingManagement';
 import OperatorBookingReview from './components/admin/OperatorBookingReview';
+import LegalPages, { resolveLegalPage } from './components/LegalPages';
 
 type Session = { user: User | null; needsSetup: boolean; requiresSetupToken?: boolean };
 
 export default function App() {
+  const legalPage = resolveLegalPage(window.location.pathname);
   const isDriver = /^\/driver(?:\/|$)/.test(window.location.pathname);
   const isManagement = /^\/booking(?:\/|$)/.test(window.location.pathname);
-  const isAdmin = !isDriver && !isManagement && window.location.pathname.startsWith('/admin');
+  const isAdmin = !legalPage && !isDriver && !isManagement && window.location.pathname.startsWith('/admin');
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(isAdmin);
@@ -25,6 +27,7 @@ export default function App() {
   };
   useEffect(() => { if (isAdmin) void loadSession(); }, [isAdmin]);
 
+  if (legalPage) return <LegalPages page={legalPage} />;
   if (isDriver) return <DriverPortal />;
   if (isManagement) return <PublicBookingManagement />;
   if (!isAdmin) return <BookingPage />;

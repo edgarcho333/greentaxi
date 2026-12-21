@@ -11,7 +11,14 @@ export async function startServer() {
   if (process.env.NODE_ENV === 'production') {
     const dist = resolve('dist');
     service.app.use(express.static(dist));
-    service.app.get('/{*path}', async (_req, res) => { res.sendFile(resolve(dist, 'index.html')); });
+    service.app.get('/{*path}', async (req, res) => {
+      const clean = req.path.replace(/\/+$/, '');
+      if (clean === '/privacy' || clean === '/terms' || clean === '/support') {
+        res.sendFile(resolve(dist, `${clean.slice(1)}.html`));
+        return;
+      }
+      res.sendFile(resolve(dist, 'index.html'));
+    });
   } else {
     const { createServer } = await import('vite');
     const vite = await createServer({ server: { middlewareMode: true, hmr: { server } }, appType: 'spa' });

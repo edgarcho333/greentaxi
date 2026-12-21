@@ -205,7 +205,7 @@ export function Cover({ scrollY }: { scrollY?: SharedValue<number> }) {
   const capsule = useAnimatedStyle(() => ({ transform: [{ translateX: slide.get() }] }));
 
   return (
-    <View style={{ height: (short ? 176 : 198) * u + top, backgroundColor: '#91d6fd', overflow: 'hidden' }}>
+    <View style={{ height: (short ? 176 : 198) * u + top, backgroundColor: '#a7d5ee', overflow: 'hidden' }}>
       <Animated.View style={[StyleSheet.absoluteFill, parallax]}>
         <Image
           source={artwork.cover}

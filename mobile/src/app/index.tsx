@@ -376,7 +376,7 @@ export default function Home() {
           showsVerticalScrollIndicator
           scrollEventThrottle={16}
           onScroll={onScroll}
-          contentContainerStyle={{ flexGrow: 1, backgroundColor: '#91d6fd' }}
+          contentContainerStyle={{ flexGrow: 1, backgroundColor: '#a7d5ee' }}
         >
           <Cover scrollY={scrollY} />
           <View
