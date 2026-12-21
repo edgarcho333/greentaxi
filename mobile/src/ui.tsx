@@ -152,8 +152,9 @@ export const s = StyleSheet.create({
   split: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   page: {
     paddingHorizontal: 18,
-    paddingVertical: 20,
-    gap: 15,
+    paddingTop: 16,
+    paddingBottom: 28,
+    gap: 14,
     width: '100%',
     maxWidth: 460,
     alignSelf: 'center',

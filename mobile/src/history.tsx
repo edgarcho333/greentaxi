@@ -22,38 +22,34 @@ import { ImportLink } from './PrivateLinks';
 import { PushControls } from './PushControls';
 
 type Copy = ReturnType<typeof useLanguage>;
-type BadgeTheme = { text: string; fg: string; bg: string; border: string; dot: string };
+type BadgeTheme = { text: string; fg: string; bg: string; dot: string };
 const status = (b: Booking, { t }: Copy): BadgeTheme =>
   b.staffDecision === 'rejected'
     ? {
         text: t('უარყოფილია', 'Declined', 'Отклонено'),
-        fg: '#8f251c',
-        bg: '#fdeceb',
-        border: '#f0c6c2',
-        dot: '#c93c32',
+        fg: '#ffffff',
+        bg: '#b42318',
+        dot: '#ffffff',
       }
     : b.status === 'waiting'
       ? {
           text: t('მოლოდინში', 'Pending', 'Ожидает ответа'),
-          fg: '#7a4700',
-          bg: '#fff5df',
-          border: '#eed296',
-          dot: '#d98a00',
+          fg: '#ffffff',
+          bg: '#c87400',
+          dot: '#ffffff',
         }
       : b.status === 'confirmed'
         ? {
             text: t('დადასტურებულია', 'Confirmed', 'Подтверждено'),
             fg: '#ffffff',
             bg: green,
-            border: green,
-            dot: '#ccf5a5',
+            dot: '#ffffff',
           }
         : {
             text: t('გაუქმებულია', 'Cancelled', 'Отменено'),
-            fg: '#3e4742',
-            bg: '#eef1ef',
-            border: '#d6dcd8',
-            dot: '#565e65',
+            fg: '#ffffff',
+            bg: '#4b5750',
+            dot: '#ffffff',
           };
 export const route = (b: Booking, { label }: Copy) =>
   b.direction === 'gori-tbilisi'
@@ -121,16 +117,14 @@ export function Badge({ b }: { b: Booking }) {
         {
           alignSelf: 'flex-start',
           backgroundColor: theme.bg,
-          borderWidth: 1,
-          borderColor: theme.border,
-          borderRadius: 20,
-          paddingHorizontal: 12,
-          paddingVertical: 6,
-          gap: 6,
+          borderRadius: 99,
+          paddingHorizontal: 13,
+          paddingVertical: 7,
+          gap: 7,
         },
       ]}
     >
-      <Icon size={15} color={theme.fg} strokeWidth={2.1} />
+      <Icon size={15} color={theme.fg} strokeWidth={2.2} />
       <T weight="semi" style={{ color: theme.fg, fontSize: 13.5 }}>
         {theme.text}
       </T>

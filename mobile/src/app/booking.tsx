@@ -12,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { router, useLocalSearchParams, useIsFocused } from 'expo-router';
-import { Page, PhoneButton, T, Tap, s, green, gray, mint } from '../ui';
+import { Page, PhoneButton, T, Tap, s, green, gray, ink, line } from '../ui';
 import { ApiError, readOrder, explain, stops } from '../api';
 import { formatPhone } from '../../../shared/phone';
 import { ArrowLeft, MapPin, CircleDot, RefreshCw, Phone, Users, Clock3 } from 'lucide-react-native';
@@ -154,18 +154,18 @@ function Ticket({ id }: { id: number }) {
   }
   return (
     <Page title={label('details')} refreshing={busy} onRefresh={() => void refresh(id)}>
-      <View style={s.split}>
-        <Tap style={[s.row, { minHeight: 44 }]} onPress={() => router.replace('/bookings')}>
-          <ArrowLeft size={18} color={green} />
-          <T style={s.link}>{label('trips')}</T>
+      <View style={[s.split, { marginTop: -8, marginBottom: -4 }]}>
+        <Tap style={[s.row, { minHeight: 40, gap: 7 }]} onPress={() => router.replace('/bookings')}>
+          <ArrowLeft size={17} color={ink} strokeWidth={2.1} />
+          <T weight="semi" style={{ fontSize: 14, color: ink }}>{label('trips')}</T>
         </Tap>
         <Tap
-          style={[s.row, { minHeight: 44 }]}
+          style={[s.row, { minHeight: 40, gap: 7 }]}
           disabled={busy || saving}
           onPress={() => void refresh(id)}
           accessibilityLabel={t('ჯავშნის განახლება', 'Refresh booking', 'Обновить заказ')}
         >
-          <RefreshCw size={17} color={green} />
+          <RefreshCw size={15} color={green} strokeWidth={2.1} />
           <T style={s.link}>{label('refresh')}</T>
         </Tap>
       </View>
@@ -210,47 +210,103 @@ function Ticket({ id }: { id: number }) {
                 floating={b.status === 'waiting' || b.status === 'confirmed'}
               />
             </View>
-            <View style={{ backgroundColor: green, padding: 18, gap: 10 }}>
+            <View style={{ backgroundColor: green, paddingHorizontal: 18, paddingVertical: 16, gap: 8 }}>
               <View style={s.split}>
-                <T weight="title" style={{ color: 'white', fontSize: 18 }}>
+                <T weight="title" style={{ color: '#ffffff', fontSize: 18 }}>
                   {route(b, language)}
                 </T>
-                <T style={{ color: '#c7e4d9' }}>№{id}</T>
+                <View
+                  style={{
+                    backgroundColor: '#ffffff',
+                    borderRadius: 99,
+                    paddingHorizontal: 9,
+                    paddingVertical: 3,
+                  }}
+                >
+                  <T weight="bold" style={{ color: green, fontSize: 12.5 }}>
+                    №{id}
+                  </T>
+                </View>
               </View>
-              <View style={s.split}>
-                <T weight="title" style={{ fontSize: 26, color: mint }}>
+              <View style={[s.split, { alignItems: 'baseline' }]}>
+                <T weight="title" style={{ fontSize: 27, color: '#ffffff', fontVariant: ['tabular-nums'] }}>
                   {b.time}
                 </T>
-                <T weight="semi" style={{ color: 'white' }}>
+                <T weight="semi" style={{ color: '#e6f2ea', fontSize: 14.5 }}>
                   {dayLabel(b.date, lang)} {b.date.slice(0, 4)}
                 </T>
               </View>
             </View>
-            <View style={{ padding: 16, gap: 14 }}>
+            <View style={{ padding: 18, gap: 16 }}>
               <Badge b={b} />
-              {stops(b).map((name, i) => (
-                <View style={s.row} key={i}>
-                  {i ? <MapPin size={20} color={green} /> : <CircleDot size={20} color={green} />}
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <T style={{ fontSize: 13, color: gray }}>
-                      {i
-                        ? t('ჩამოსვლა', 'Arrival', 'Прибытие')
-                        : b.direction === 'gori-tbilisi'
-                          ? t('აყვანის მისამართი', 'Pickup address', 'Адрес подачи')
-                          : t('ჩასხდომის ადგილი', 'Pickup stop', 'Место посадки')}
-                    </T>
-                    <T weight="semi">{name}</T>
+              <View style={{ gap: 13 }}>
+                {stops(b).map((name, i) => (
+                  <View style={[s.row, { gap: 12 }]} key={i}>
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 11,
+                        backgroundColor: i ? '#eff3ef' : green,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {i ? (
+                        <MapPin size={17} color={ink} strokeWidth={2} />
+                      ) : (
+                        <CircleDot size={17} color="#ffffff" strokeWidth={2.1} />
+                      )}
+                    </View>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <T style={{ fontSize: 12.5, color: gray }}>
+                        {i
+                          ? t('ჩამოსვლა', 'Arrival', 'Прибытие')
+                          : b.direction === 'gori-tbilisi'
+                            ? t('აყვანის მისამართი', 'Pickup address', 'Адрес подачи')
+                            : t('ჩასხდომის ადგილი', 'Pickup stop', 'Место посадки')}
+                      </T>
+                      <T weight="semi" style={{ fontSize: 15.5, color: ink }}>
+                        {name}
+                      </T>
+                    </View>
                   </View>
+                ))}
+              </View>
+              <View style={{ borderTopWidth: 1, borderColor: line, paddingTop: 14, gap: 11 }}>
+                <View style={[s.row, { gap: 12 }]}>
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 11,
+                      backgroundColor: '#eff3ef',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Users size={16} color={ink} strokeWidth={2} />
+                  </View>
+                  <T weight="semi" style={{ flex: 1, fontSize: 14.5, color: ink }}>
+                    {summary(b, language)}
+                  </T>
                 </View>
-              ))}
-              <View style={{ borderTopWidth: 1, borderColor: '#dce9e3', paddingTop: 12, gap: 10 }}>
-                <View style={s.row}>
-                  <Users size={19} color={green} />
-                  <T style={{ flex: 1 }}>{summary(b, language)}</T>
-                </View>
-                <View style={s.row}>
-                  <Phone size={18} color={green} />
-                  <T>{formatPhone(b.phone)}</T>
+                <View style={[s.row, { gap: 12 }]}>
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 11,
+                      backgroundColor: '#eff3ef',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Phone size={16} color={ink} strokeWidth={2} />
+                  </View>
+                  <T weight="semi" style={{ fontSize: 14.5, color: ink, fontVariant: ['tabular-nums'] }}>
+                    {formatPhone(b.phone)}
+                  </T>
                 </View>
               </View>
             </View>
