@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  ScrollView,
   View,
   Text,
   TextInput,
@@ -9,6 +10,7 @@ import {
   type TextStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 import Animated, {
   FadeInDown,
   FadeOutUp,
@@ -89,6 +91,9 @@ export default function Home() {
   const [ready, loaded] = useState(false);
   const lock = useRef(false);
   const scroll = useRef<Animated.ScrollView>(null);
+  const timeScroll = useRef<ScrollView>(null);
+  const [timeEndDate, setTimeEndDate] = useState<string | null>(null);
+  const timeFadeId = 'tf' + useId().replace(/[^a-z0-9]/gi, '');
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.set(e.contentOffset.y);
@@ -336,6 +341,16 @@ export default function Home() {
     );
   }
 
+  const sheetPadX = (small ? 16 : 19) * u;
+  const slotWidth = Math.max(74, 80 * u);
+  const slotGap = 8 * u;
+
+  const timeAtEnd = timeEndDate === q.date;
+
+  useEffect(() => {
+    timeScroll.current?.scrollTo({ x: 0, animated: false });
+  }, [q.date]);
+
   const noTrips = !q.error && !q.checking && !q.times.length && !q.loading;
   const routeHeight = Math.max(44, 46 * u);
   const trackPad = 4 * u;
@@ -372,7 +387,7 @@ export default function Home() {
               borderTopLeftRadius: 30 * u,
               borderTopRightRadius: 30 * u,
               paddingTop: 10 * u,
-              paddingHorizontal: (small ? 16 : 19) * u,
+              paddingHorizontal: sheetPadX,
               paddingBottom: 14,
               boxShadow: '0px -10px 26px rgba(5, 44, 24, 0.14)',
             }}
@@ -660,7 +675,7 @@ export default function Home() {
                       </View>
                     </View>
 
-                    {/* Time slots grid with Shimmer Skeleton + Staggered Entrance */}
+                    {/* Single-row horizontal time slots strip with peek + fade cue */}
                     <View style={{ marginTop: section }}>
                       {heading(
                         label('time'),
@@ -670,42 +685,85 @@ export default function Home() {
                       )}
                       {q.loading && !q.times.length ? (
                         <ShimmerSlots u={u} />
-                      ) : (
-                        <View style={[row, { flexWrap: 'wrap', columnGap: '2%', rowGap: 8 }]}>
-                          {q.times.map((time, idx) => {
-                            const active = time === q.time;
-                            return (
-                              <StaggerSlot key={`${q.date}-${time}`} index={idx}>
-                                <Choice
-                                  accessibilityLabel={time}
-                                  active={active}
-                                  disabled={q.checking}
-                                  tone="hour"
-                                  radius={13 * u}
-                                  onPress={() => {
-                                    if (!active) hapticSelect();
-                                    q.setTime(time);
-                                    report('');
-                                  }}
-                                  style={{ width: '100%', height: Math.max(40, 42 * u) }}
-                                >
-                                  <Text
-                                    maxFontSizeMultiplier={1.2}
-                                    style={{
-                                      fontFamily: 'InterBold',
-                                      color: active ? 'white' : '#183324',
-                                      fontSize: Math.max(14, 15 * u),
-                                      fontVariant: ['tabular-nums'],
+                      ) : q.times.length > 0 ? (
+                        <View style={{ marginHorizontal: -sheetPadX, position: 'relative' }}>
+                          <ScrollView
+                            ref={timeScroll}
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            keyboardShouldPersistTaps="handled"
+                            decelerationRate="fast"
+                            scrollEventThrottle={16}
+                            onScroll={(e) => {
+                              const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+                              const atEnd = contentOffset.x + layoutMeasurement.width >= contentSize.width - 12;
+                              setTimeEndDate(atEnd ? q.date : null);
+                            }}
+                            contentContainerStyle={{
+                              paddingHorizontal: sheetPadX,
+                              paddingVertical: 4,
+                              gap: slotGap,
+                            }}
+                          >
+                            {q.times.map((time, idx) => {
+                              const active = time === q.time;
+                              return (
+                                <StaggerSlot key={`${q.date}-${time}`} index={idx} width={slotWidth}>
+                                  <Choice
+                                    accessibilityLabel={time}
+                                    active={active}
+                                    disabled={q.checking}
+                                    tone="hour"
+                                    radius={14 * u}
+                                    onPress={() => {
+                                      if (!active) hapticSelect();
+                                      q.setTime(time);
+                                      report('');
+                                      const targetX = Math.max(0, idx * (slotWidth + slotGap) - slotWidth);
+                                      timeScroll.current?.scrollTo({ x: targetX, animated: !reduce });
                                     }}
+                                    style={{ width: '100%', height: Math.max(42, 44 * u) }}
                                   >
-                                    {time}
-                                  </Text>
-                                </Choice>
-                              </StaggerSlot>
-                            );
-                          })}
+                                    <Text
+                                      maxFontSizeMultiplier={1.2}
+                                      style={{
+                                        fontFamily: 'InterBold',
+                                        color: active ? 'white' : '#183324',
+                                        fontSize: Math.max(14.5, 15.5 * u),
+                                        fontVariant: ['tabular-nums'],
+                                      }}
+                                    >
+                                      {time}
+                                    </Text>
+                                  </Choice>
+                                </StaggerSlot>
+                              );
+                            })}
+                          </ScrollView>
+                          {q.times.length > 4 && !timeAtEnd && (
+                            <View
+                              pointerEvents="none"
+                              style={{
+                                position: 'absolute',
+                                top: 0,
+                                bottom: 0,
+                                right: 0,
+                                width: 32 * u,
+                              }}
+                            >
+                              <Svg width="100%" height="100%">
+                                <Defs>
+                                  <SvgGradient id={timeFadeId} x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <Stop offset="0%" stopColor={paper} stopOpacity={0} />
+                                    <Stop offset="100%" stopColor={paper} stopOpacity={0.96} />
+                                  </SvgGradient>
+                                </Defs>
+                                <Rect width="100%" height="100%" fill={`url(#${timeFadeId})`} />
+                              </Svg>
+                            </View>
+                          )}
                         </View>
-                      )}
+                      ) : null}
                       {!!q.notice && (
                         <T accessibilityRole="alert" style={[s.text, { marginTop: 8, fontSize: 13 }]}>
                           {t(

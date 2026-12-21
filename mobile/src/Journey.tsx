@@ -313,7 +313,7 @@ export function Cover({ scrollY }: { scrollY?: SharedValue<number> }) {
   );
 }
 
-/** Pulsing emerald-tinted skeleton grid while departure times load */
+/** Pulsing emerald-tinted skeleton strip while departure times load */
 export function ShimmerSlots({ u }: { u: number }) {
   const pulse = useSharedValue(0.42);
   const reduce = useReducedMotion();
@@ -332,15 +332,15 @@ export function ShimmerSlots({ u }: { u: number }) {
   const motion = useAnimatedStyle(() => ({ opacity: pulse.get() }));
 
   return (
-    <View style={[row, { flexWrap: 'wrap', columnGap: '2%', rowGap: 8 }]}>
-      {Array.from({ length: 8 }).map((_, i) => (
+    <View style={[row, { gap: 8 * u, paddingVertical: 4, overflow: 'hidden' }]}>
+      {Array.from({ length: 5 }).map((_, i) => (
         <Animated.View
           key={i}
           style={[
             {
-              width: '23.48%',
-              height: Math.max(40, 42 * u),
-              borderRadius: 13 * u,
+              width: Math.max(74, 80 * u),
+              height: Math.max(42, 44 * u),
+              borderRadius: 14 * u,
               backgroundColor: '#e4eee3',
               borderWidth: 1,
               borderColor: '#d7e5d6',
@@ -354,12 +354,20 @@ export function ShimmerSlots({ u }: { u: number }) {
 }
 
 /** Staggered fade + gentle rise entrance for time-slot pills */
-export function StaggerSlot({ index, children }: { index: number; children: ReactNode }) {
+export function StaggerSlot({
+  index,
+  width,
+  children,
+}: {
+  index: number;
+  width?: number;
+  children: ReactNode;
+}) {
   const reduce = useReducedMotion();
   return (
     <Animated.View
-      entering={reduce ? undefined : FadeInDown.delay(Math.min(index, 12) * 24).duration(210)}
-      style={{ width: '23.48%' }}
+      entering={reduce ? undefined : FadeInDown.delay(Math.min(index, 10) * 24).duration(210)}
+      style={width ? { width } : { width: '23.48%' }}
     >
       {children}
     </Animated.View>
