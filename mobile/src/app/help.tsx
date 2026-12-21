@@ -1,5 +1,6 @@
 import { Linking, View } from 'react-native';
-import { ChevronRight, ExternalLink, FileText, LifeBuoy, Phone, ShieldCheck } from 'lucide-react-native';
+import { ExternalLink } from 'lucide-react-native';
+import { ChevronRightIcon, DocIcon, PhoneIcon, ShieldIcon, SupportIcon } from '../Icons';
 import { Page, T, Tap, s, green, gray, ink, line } from '../ui';
 import { useLanguage } from '../language';
 import { office, officeLabel } from '../api';
@@ -15,17 +16,17 @@ export default function Help() {
     {
       title: t('კონფიდენციალურობის პოლიტიკა', 'Privacy Policy', 'Политика конфиденциальности'),
       url: `https://green-taxi.ge/privacy?lang=${lang}`,
-      Icon: ShieldCheck,
+      Icon: ShieldIcon,
     },
     {
       title: t('მომსახურების წესები', 'Terms of Service', 'Условия использования'),
       url: `https://green-taxi.ge/terms?lang=${lang}`,
-      Icon: FileText,
+      Icon: DocIcon,
     },
     {
       title: t('მხარდაჭერა და მონაცემთა წაშლა', 'Support & Data Deletion', 'Поддержка и удаление данных'),
       url: `https://green-taxi.ge/support?lang=${lang}`,
-      Icon: LifeBuoy,
+      Icon: SupportIcon,
     },
   ];
   return (
@@ -47,7 +48,7 @@ export default function Help() {
               justifyContent: 'center',
             }}
           >
-            <Phone color="#ffffff" size={19} strokeWidth={2.1} />
+            <PhoneIcon color="#ffffff" size={19} />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <T style={{ fontSize: 13, color: gray }}>{name}</T>
@@ -55,7 +56,7 @@ export default function Help() {
               {number}
             </T>
           </View>
-          <ChevronRight color={gray} size={18} strokeWidth={2} />
+          <ChevronRightIcon color={gray} size={18} />
         </Tap>
       ))}
       <T style={s.text}>
@@ -122,7 +123,7 @@ export default function Help() {
                 justifyContent: 'center',
               }}
             >
-              <Icon color={ink} size={16} strokeWidth={2} />
+              <Icon color={ink} size={17} />
             </View>
             <T weight="semi" style={{ flex: 1, fontSize: 14.5, color: ink }}>
               {title}

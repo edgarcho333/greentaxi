@@ -1,7 +1,8 @@
 import { useLanguage } from './language';
 import { useState, useRef } from 'react';
 import { TextInput, View } from 'react-native';
-import { ChevronDown, ChevronUp, Link2, Copy, ShieldCheck } from 'lucide-react-native';
+import { ChevronUp } from 'lucide-react-native';
+import { ChevronDownIcon, CopyIcon, LinkIcon, ShieldIcon } from './Icons';
 import { setStringAsync } from 'expo-clipboard';
 import { ApiError, privateReceipt, readOrder, site } from './api';
 import { useOrders } from './orders';
@@ -72,12 +73,12 @@ export function ImportLink() {
             justifyContent: 'center',
           }}
         >
-          <Link2 color="#ffffff" size={17} strokeWidth={2.1} />
+          <LinkIcon color="#ffffff" size={17} />
         </View>
         <T weight="semi" style={{ flex: 1, marginLeft: 4, fontSize: 15, color: ink }}>
           {t('პირადი ბმულით გახსნა', 'Open a private link', 'Открыть по личной ссылке')}
         </T>
-        {expanded ? <ChevronUp size={18} color={ink} strokeWidth={2} /> : <ChevronDown size={18} color={ink} strokeWidth={2} />}
+        {expanded ? <ChevronUp size={18} color={ink} strokeWidth={2.2} /> : <ChevronDownIcon size={18} color={ink} />}
       </Tap>
       {expanded && (
         <>
@@ -90,6 +91,8 @@ export function ImportLink() {
           </T>
           <TextInput
             accessibilityLabel={t('ჯავშნის პირადი ბმული', 'Private booking link', 'Личная ссылка на заказ')}
+            placeholder="https://green-taxi.ge/booking/..."
+            placeholderTextColor="#7b8d80"
             secureTextEntry
             autoComplete="off"
             autoCapitalize="none"
@@ -103,12 +106,15 @@ export function ImportLink() {
             }}
             editable={!busy}
             style={{
-              borderRadius: 12,
-              backgroundColor: 'white',
+              borderRadius: 13,
+              backgroundColor: '#f7faf7',
+              borderWidth: 1.2,
+              borderColor: '#cfdcd0',
               color: ink,
               fontFamily: 'FiraGO',
-              fontSize: 16,
-              padding: 12,
+              fontSize: 15.5,
+              paddingHorizontal: 14,
+              paddingVertical: 12,
               minHeight: 48,
             }}
           />
@@ -154,7 +160,7 @@ export function CopyLink({ id }: { id: number }) {
   return (
     <View style={s.card}>
       <View style={s.row}>
-        <ShieldCheck size={20} color={green} />
+        <ShieldIcon size={20} color={green} />
         <T weight="title">{t('პირადი ბმული', 'Private link', 'Личная ссылка')}</T>
       </View>
       <T style={s.text}>
@@ -178,7 +184,7 @@ export function CopyLink({ id }: { id: number }) {
         ]}
         onPress={copy}
       >
-        <Copy size={17} color={green} strokeWidth={2} />
+        <CopyIcon size={17} color={green} />
         <T weight="semi" style={{ color: ink, fontSize: 14.5 }}>
           {t('ბმულის კოპირება', 'Copy link', 'Скопировать ссылку')}
         </T>

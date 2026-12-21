@@ -15,7 +15,17 @@ import { router, useLocalSearchParams, useIsFocused } from 'expo-router';
 import { Page, PhoneButton, T, Tap, s, green, gray, ink, line } from '../ui';
 import { ApiError, readOrder, explain, stops } from '../api';
 import { formatPhone } from '../../../shared/phone';
-import { ArrowLeft, MapPin, CircleDot, RefreshCw, Phone, Users, Clock3 } from 'lucide-react-native';
+import { RefreshCw } from 'lucide-react-native';
+import {
+  BackArrowIcon,
+  CarIcon,
+  ClockIcon,
+  OriginIcon,
+  ParcelIcon,
+  PassengersIcon,
+  PhoneIcon,
+  PinIcon,
+} from '../Icons';
 import { CopyLink } from '../PrivateLinks';
 import { receipt } from '../vault';
 import { hasDeparted, useOrders } from '../orders';
@@ -102,16 +112,17 @@ function Ticket({ id }: { id: number }) {
   const data = item?.data;
   const b = data?.booking;
   const [now, tick] = useState(() => performance.now());
+  const hasData = !!data;
   useEffect(() => {
     if (!active) return;
     track(id);
-    void refresh(id);
+    void refresh(id, hasData);
     const timer = setInterval(() => tick(performance.now()), 1000);
     return () => {
       track();
       clearInterval(timer);
     };
-  }, [id, active, refresh, track]);
+  }, [id, active, hasData, refresh, track]);
   const target = JSON.stringify(b);
   const check = !!b && confirmTarget === target;
   const deadline = data?.cancellation.deadline;
@@ -156,7 +167,7 @@ function Ticket({ id }: { id: number }) {
     <Page title={label('details')} refreshing={busy} onRefresh={() => void refresh(id)}>
       <View style={[s.split, { marginTop: -8, marginBottom: -4 }]}>
         <Tap style={[s.row, { minHeight: 40, gap: 7 }]} onPress={() => router.replace('/bookings')}>
-          <ArrowLeft size={17} color={ink} strokeWidth={2.1} />
+          <BackArrowIcon size={17} color={ink} />
           <T weight="semi" style={{ fontSize: 14, color: ink }}>{label('trips')}</T>
         </Tap>
         <Tap
@@ -253,9 +264,9 @@ function Ticket({ id }: { id: number }) {
                       }}
                     >
                       {i ? (
-                        <MapPin size={17} color={ink} strokeWidth={2} />
+                        <PinIcon size={17} color={ink} />
                       ) : (
-                        <CircleDot size={17} color="#ffffff" strokeWidth={2.1} />
+                        <OriginIcon size={17} color="#ffffff" />
                       )}
                     </View>
                     <View style={{ flex: 1, gap: 2 }}>
@@ -285,7 +296,13 @@ function Ticket({ id }: { id: number }) {
                       justifyContent: 'center',
                     }}
                   >
-                    <Users size={16} color={ink} strokeWidth={2} />
+                    {b.bookingType === 'parcel' ? (
+                      <ParcelIcon size={17} color={ink} />
+                    ) : b.bookingType === 'whole_car' ? (
+                      <CarIcon size={17} color={ink} />
+                    ) : (
+                      <PassengersIcon size={17} color={ink} />
+                    )}
                   </View>
                   <T weight="semi" style={{ flex: 1, fontSize: 14.5, color: ink }}>
                     {summary(b, language)}
@@ -302,7 +319,7 @@ function Ticket({ id }: { id: number }) {
                       justifyContent: 'center',
                     }}
                   >
-                    <Phone size={16} color={ink} strokeWidth={2} />
+                    <PhoneIcon size={16} color={ink} />
                   </View>
                   <T weight="semi" style={{ fontSize: 14.5, color: ink, fontVariant: ['tabular-nums'] }}>
                     {formatPhone(b.phone)}
@@ -328,7 +345,7 @@ function Ticket({ id }: { id: number }) {
           {b.status === 'confirmed' && allowed && deadline && (
             <View style={s.card}>
               <View style={s.row}>
-                <Clock3 size={19} color={green} />
+                <ClockIcon size={19} color={green} />
                 <T weight="action">
                   {t('უფასო გაუქმების ბოლო ვადა', 'Free cancellation until', 'Бесплатная отмена до')}
                 </T>
@@ -369,24 +386,45 @@ function Ticket({ id }: { id: number }) {
           )}
           {allowed &&
             (check ? (
-              <View style={s.card}>
-                <T weight="title">
+              <View style={[s.card, { borderColor: '#efc7c4', gap: 12 }]}>
+                <T weight="title" style={{ color: '#8f251c' }}>
                   {t('ნამდვილად გსურთ ჯავშნის გაუქმება?', 'Cancel this booking?', 'Отменить этот заказ?')}
                 </T>
                 <T style={s.text}>
                   {route(b, language)} · {dayLabel(b.date, lang)} · {b.time}
                 </T>
-                <Tap disabled={saving} onPress={cancel} style={{ paddingVertical: 12 }}>
-                  <T weight="title" style={s.error}>
+                <Tap
+                  disabled={saving}
+                  onPress={cancel}
+                  style={{
+                    minHeight: 48,
+                    borderRadius: 14,
+                    backgroundColor: '#b42318',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: 16,
+                  }}
+                >
+                  <T weight="title" style={{ color: '#ffffff', fontSize: 15.5 }}>
                     {t('დიახ, გავაუქმო', 'Yes, cancel', 'Да, отменить')}
                   </T>
                 </Tap>
                 <Tap
                   disabled={saving}
-                  style={{ minHeight: 44, justifyContent: 'center' }}
+                  style={{
+                    minHeight: 46,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: line,
+                    backgroundColor: '#ffffff',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
                   onPress={() => ask(undefined)}
                 >
-                  <T style={s.link}>{t('ჯავშნის დატოვება', 'Keep booking', 'Оставить заказ')}</T>
+                  <T weight="semi" style={{ color: ink, fontSize: 14.5 }}>
+                    {t('ჯავშნის დატოვება', 'Keep booking', 'Оставить заказ')}
+                  </T>
                 </Tap>
               </View>
             ) : (
@@ -395,9 +433,16 @@ function Ticket({ id }: { id: number }) {
                   hapticWarning();
                   ask(target);
                 }}
-                style={s.card}
+                style={[
+                  s.card,
+                  {
+                    borderColor: '#efc7c4',
+                    alignItems: 'center',
+                    paddingVertical: 14,
+                  },
+                ]}
               >
-                <T weight="action" style={s.error}>
+                <T weight="action" style={{ color: '#b42318', fontSize: 15 }}>
                   {t('ჯავშნის გაუქმება', 'Cancel booking', 'Отменить заказ')}
                 </T>
               </Tap>

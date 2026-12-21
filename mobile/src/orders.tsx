@@ -20,6 +20,12 @@ export function hasDeparted(data: Snapshot, elapsed = 0) {
 function useOrdersState() {
   const showToast = useToast();
   const { t } = useLanguage();
+  const toastRef = useRef(showToast);
+  const tRef = useRef(t);
+  useEffect(() => {
+    toastRef.current = showToast;
+    tRef.current = t;
+  }, [showToast, t]);
   const [orders, setOrders] = useState<Item[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -28,32 +34,30 @@ function useOrdersState() {
   const generation = useRef(0);
   const focused = useRef<number | undefined>(undefined);
   const currentOrders = useRef<Item[]>([]);
-  const notifyTransition = useCallback(
-    (prev: Snapshot | undefined, next: Snapshot) => {
-      if (!prev || prev.booking.status !== 'waiting') return;
-      if (next.booking.status === 'confirmed') {
-        hapticSuccess();
-        showToast(
-          t(
-            `ჯავშანი №${next.booking.id} დადასტურებულია · ${next.booking.time}`,
-            `Booking #${next.booking.id} confirmed · ${next.booking.time}`,
-            `Заказ №${next.booking.id} подтверждён · ${next.booking.time}`,
-          ),
-        );
-      } else if (next.booking.staffDecision === 'rejected') {
-        hapticWarning();
-        showToast(
-          t(
-            `განაცხადი №${next.booking.id} უარყოფილია`,
-            `Request #${next.booking.id} was declined`,
-            `Заявка №${next.booking.id} отклонена`,
-          ),
-          'error',
-        );
-      }
-    },
-    [showToast, t],
-  );
+  const notifyTransition = useCallback((prev: Snapshot | undefined, next: Snapshot) => {
+    if (!prev || prev.booking.status !== 'waiting') return;
+    const tr = tRef.current;
+    if (next.booking.status === 'confirmed') {
+      hapticSuccess();
+      toastRef.current(
+        tr(
+          `ჯავშანი №${next.booking.id} დადასტურებულია · ${next.booking.time}`,
+          `Booking #${next.booking.id} confirmed · ${next.booking.time}`,
+          `Заказ №${next.booking.id} подтверждён · ${next.booking.time}`,
+        ),
+      );
+    } else if (next.booking.staffDecision === 'rejected') {
+      hapticWarning();
+      toastRef.current(
+        tr(
+          `განაცხადი №${next.booking.id} უარყოფილია`,
+          `Request #${next.booking.id} was declined`,
+          `Заявка №${next.booking.id} отклонена`,
+        ),
+        'error',
+      );
+    }
+  }, []);
   const track = useCallback((id?: number) => {
     focused.current = id;
   }, []);
@@ -70,7 +74,7 @@ function useOrdersState() {
     async function loadOrders(focusId = focused.current, automatic = false) {
       const current = ++generation.current;
       const fresh = () => current === generation.current;
-      setBusy(true);
+      if (!automatic) setBusy(true);
       try {
         const saved = await ids();
         if (!fresh()) return;

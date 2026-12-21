@@ -13,7 +13,16 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { router, useIsFocused } from 'expo-router';
-import { Bell, ChevronRight, RefreshCw, CircleCheck, Clock3, CircleX, Ticket } from 'lucide-react-native';
+import { RefreshCw } from 'lucide-react-native';
+import {
+  BackArrowIcon,
+  BellIcon,
+  CheckCircleIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  TicketIcon,
+  XCircleIcon,
+} from './Icons';
 import { type Booking, livePreview, stops } from './api';
 import { Page, T, Tap, s, green, gray, ink } from './ui';
 import { hasDeparted, useOrders } from './orders';
@@ -109,7 +118,7 @@ function LiveDot({ color }: { color: string }) {
 export function Badge({ b }: { b: Booking }) {
   const theme = status(b, useLanguage());
   const live = b.staffDecision !== 'rejected' && (b.status === 'waiting' || b.status === 'confirmed');
-  const Icon = b.status === 'waiting' ? Clock3 : b.status === 'confirmed' ? CircleCheck : CircleX;
+  const Icon = b.status === 'waiting' ? ClockIcon : b.status === 'confirmed' ? CheckCircleIcon : XCircleIcon;
   return (
     <View
       style={[
@@ -124,7 +133,7 @@ export function Badge({ b }: { b: Booking }) {
         },
       ]}
     >
-      <Icon size={15} color={theme.fg} strokeWidth={2.2} />
+      <Icon size={15} color={theme.fg} />
       <T weight="semi" style={{ color: theme.fg, fontSize: 13.5 }}>
         {theme.text}
       </T>
@@ -177,7 +186,18 @@ export function History({ alerts = false }: { alerts?: boolean }) {
   return (
     <Page title={label(alerts ? 'alerts' : 'trips')} refreshing={busy} onRefresh={() => void refresh()}>
       {alerts ? (
-        <PushControls />
+        <>
+          <Tap
+            style={[s.row, { minHeight: 38, marginTop: -8, marginBottom: -4, gap: 7 }]}
+            onPress={() => router.replace('/bookings')}
+          >
+            <BackArrowIcon size={17} color={ink} />
+            <T weight="semi" style={{ fontSize: 14, color: ink }}>
+              {label('trips')}
+            </T>
+          </Tap>
+          <PushControls />
+        </>
       ) : (
         <>
           <Tap
@@ -195,12 +215,12 @@ export function History({ alerts = false }: { alerts?: boolean }) {
                 justifyContent: 'center',
               }}
             >
-              <Bell color="#ffffff" size={17} strokeWidth={2.1} />
+              <BellIcon color="#ffffff" size={17} />
             </View>
             <T weight="semi" style={{ flex: 1, fontSize: 15, color: ink }}>
               {label('alerts')}
             </T>
-            <ChevronRight color={gray} size={18} strokeWidth={2} />
+            <ChevronRightIcon color={gray} size={18} />
           </Tap>
           {!livePreview && <ImportLink />}
         </>
@@ -229,7 +249,18 @@ export function History({ alerts = false }: { alerts?: boolean }) {
       )}
       {!busy && !error && !incomplete && empty && (
         <View style={[s.card, { alignItems: 'center', paddingVertical: 32 }]}>
-          <Ticket size={32} color={green} />
+          <View
+            style={{
+              width: 52,
+              height: 52,
+              borderRadius: 26,
+              backgroundColor: green,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {alerts ? <BellIcon size={24} color="#ffffff" /> : <TicketIcon size={24} color="#ffffff" />}
+          </View>
           <T weight="semi">
             {!alerts
               ? t('ჯერ არ გაქვთ ჯავშანი.', 'You have no trips yet.', 'У вас пока нет поездок.')
@@ -277,7 +308,7 @@ export function History({ alerts = false }: { alerts?: boolean }) {
                         </T>
                         <View style={s.row}>
                           <T style={{ fontSize: 13, color: gray }}>№{id}</T>
-                          <ChevronRight size={19} color={green} />
+                          <ChevronRightIcon size={18} color={gray} />
                         </View>
                       </View>
                       {b && (

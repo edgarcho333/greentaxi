@@ -23,7 +23,8 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { MoveRight, MapPin, Plus, Minus, RotateCcw, ChevronDown, ChevronRight, ShieldCheck } from 'lucide-react-native';
+import { Plus, Minus } from 'lucide-react-native';
+import { ArrowIcon, ChevronDownIcon, ChevronRightIcon, PinIcon, ReuseIcon, ShieldIcon } from '../Icons';
 import { randomUUID } from 'expo-crypto';
 import { normalizePhone } from '../../../shared/phone';
 import { ApiError, createOrder, livePreview, type Service, type Attempt } from '../api';
@@ -500,7 +501,7 @@ export default function Home() {
                           {label(back ? 'tbilisi' : 'gori')}
                         </Text>
                         <View>
-                          <MoveRight size={15 * u} strokeWidth={2.2} color={active ? '#ffffff' : '#4d6155'} />
+                          <ArrowIcon size={15 * u} color={active ? '#ffffff' : '#4d6155'} />
                         </View>
                         <Text style={style} maxFontSizeMultiplier={1.05} numberOfLines={1} adjustsFontSizeToFit>
                           {label(back ? 'gori' : 'tbilisi')}
@@ -831,12 +832,12 @@ export default function Home() {
                             { width: 28, height: 28, borderRadius: 14, backgroundColor: green },
                           ]}
                         >
-                          <RotateCcw size={14} color="#ffffff" strokeWidth={2.3} />
+                          <ReuseIcon size={14} color="#ffffff" />
                         </View>
                         <T weight="semi" style={{ flex: 1, fontSize: 13.8, color: ink }}>
                           {label('previous')}
                         </T>
-                        <ChevronRight size={16} color={gray} strokeWidth={2.1} />
+                        <ChevronRightIcon size={16} color={gray} />
                       </Tap>
                     )}
 
@@ -884,7 +885,7 @@ export default function Home() {
                             },
                           ]}
                         >
-                          <MapPin size={16 * u} color={focused ? '#ffffff' : '#32453a'} strokeWidth={2} />
+                          <PinIcon size={16 * u} color={focused ? '#ffffff' : '#32453a'} />
                         </View>
                         <TextInput
                           ref={addressInput}
@@ -920,16 +921,22 @@ export default function Home() {
                       <Services {...{ luggage, dog, kind, bag, pet, type }} />
                     </View>
 
-                    {/* Cancellation policy accordion */}
+                    {/* Cancellation policy accordion — auto-scrolls into view when opened */}
                     <Tap
                       accessibilityState={{ expanded: policy }}
-                      onPress={() => showPolicy(!policy)}
+                      onPress={() => {
+                        const next = !policy;
+                        showPolicy(next);
+                        if (next) {
+                          setTimeout(() => scroll.current?.scrollToEnd({ animated: !reduce }), 110);
+                        }
+                      }}
                       style={[row, center, { gap: 6, minHeight: 40, marginTop: 8 }]}
                     >
-                      <ShieldCheck size={15} color={pine} strokeWidth={2} />
+                      <ShieldIcon size={16} color={pine} />
                       <T weight="semi" style={{ fontSize: 13, color: pine }}>{label('policy')}</T>
                       <Animated.View style={chevronStyle}>
-                        <ChevronDown size={14} color={pine} strokeWidth={2.1} />
+                        <ChevronDownIcon size={14} color={pine} />
                       </Animated.View>
                     </Tap>
                     {policy && (

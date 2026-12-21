@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
-import { ArrowRight, Phone } from 'lucide-react-native';
+import { ArrowIcon, PhoneIcon } from './Icons';
 import { useLanguage } from './language';
 import { office, officeLabel } from './api';
 import { hapticImpact, hapticSelect } from './haptics';
@@ -104,11 +104,11 @@ export function Button({
         },
       ]}
     >
-      {call && <Phone color="white" size={19} />}
+      {call && <PhoneIcon color="#ffffff" size={19} />}
       <T weight="title" style={{ fontSize: 16.5, color: 'white', flexShrink: 1, textAlign: 'center' }}>
         {title}
       </T>
-      {!call && <ArrowRight color="white" size={20} />}
+      {!call && <ArrowIcon color="#ffffff" size={19} />}
     </Tap>
   );
 }
