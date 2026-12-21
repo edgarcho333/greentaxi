@@ -6,6 +6,7 @@ import { normalizePhone } from '../shared/phone.js';
 import type { Database, DatabaseRow } from './database.js';
 
 import { clearPassengerDecision, storePassengerSubscription } from './passenger-push-queue.js';
+import { scheduleReminders } from './passenger-reminders.js';
 import { getPublicPushKey, validateBrowserPushSubscription, validateExpoPushToken } from './passenger-web-push.js';
 
 const tokenPattern = /^gtbooking_[A-Za-z0-9_-]{43}$/;
@@ -147,6 +148,7 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
       const stamp = new Date(Math.max(at.getTime(), new Date(row.updated_at).getTime() + 1)).toISOString();
       await database.prepare('UPDATE bookings SET deleted_at=?,updated_at=? WHERE id=?').run(stamp, stamp, row.id);
       await clearPassengerDecision(database, row.id);
+      await scheduleReminders(database, row.id, at);
       await audit('public.cancel', row.id, { source: 'public', previousStatus: row.status });
       return management({ ...row, deleted_at: stamp, updated_at: stamp }, at);
     });

@@ -44,6 +44,9 @@ export async function syncReminders(snapshots: Snapshot[]) {
     for (const snap of snapshots) {
       const b = snap.booking;
       if (b.status !== 'confirmed') continue;
+      // This device is subscribed on the server for this booking, so the server
+      // sends both reminders as push. Local ones remain only as a fallback.
+      if (await SecureStore.getItemAsync('push.' + b.id)) continue;
       const departureMs = Date.parse(`${b.date}T${b.time}:00+04:00`);
       if (!Number.isFinite(departureMs) || departureMs <= nowMs) continue;
 

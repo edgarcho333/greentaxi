@@ -9,13 +9,15 @@ import pg from 'pg';
 import { createDatabase, postgresPoolOptions, type Database } from '../server/database.js';
 import { createApp } from '../server/index.js';
 import { drainPassengerPush } from '../server/passenger-push-queue.js';
+import { sendPassengerReminders } from '../server/passenger-reminders.js';
+import type { PassengerReminder } from '../server/passenger-web-push.js';
 import type { sendBookingPush } from '../server/passenger-web-push.js';
 
 const DAY = '2030-01-02';
 const key = () => ({ 'Idempotency-Key': randomUUID() });
 type Owner = { id: number; token: string; managementUrl: string };
 
-async function fixture(deliverPush?: typeof sendBookingPush) {
+async function fixture(deliverPush?: typeof sendBookingPush, deliverReminder?: (token: string, reminder: PassengerReminder) => Promise<string>) {
   const directory = mkdtempSync(join(tmpdir(), 'greentaxi-public-management-'));
   let pool: pg.Pool | undefined, schema: string | undefined, databaseUrl = '';
   if (process.env.TEST_DATABASE_URL) {
@@ -32,7 +34,7 @@ async function fixture(deliverPush?: typeof sendBookingPush) {
   const measured: Database = { prepare: sql => db.prepare(sql), exec: sql => db.exec(sql), close: () => db.close(),
     transaction: async operation => { transactions++; return db.transaction(operation); },
   };
-  const service = await createApp({ deliverPush, database: measured, production: false, now: () => clock, deferPhoneMigration: false });
+  const service = await createApp({ deliverPush, deliverReminder, database: measured, production: false, now: () => clock, deferPhoneMigration: false });
   const server = await new Promise<Server>(resolve => { const listener = service.app.listen(0, '127.0.0.1', () => resolve(listener)); });
   const address = server.address(); assert.ok(address && typeof address !== 'string');
   const base = `http://127.0.0.1:${address.port}/api`;
@@ -329,6 +331,54 @@ test('native mobile push subscriptions support Expo tokens, token rotation, opt-
     // Moving a confirmed public booking re-notifies the active Expo tokens with the updated schedule.
     await f.ok(`/admin/bookings/${owner.id}/move`, 'POST', { date: DAY, time: '14:00' });
     assert.equal(delivered.length, 6);
+  } finally {
+    await f.close();
+  }
+});
+
+test('native app devices get one reminder an hour and one 15 minutes before a confirmed departure', async () => {
+  const reminded: Array<{ token: string } & PassengerReminder> = [];
+  let outcome = 'sent';
+  const deliver = async (token: string, reminder: PassengerReminder) => { reminded.push({ token, ...reminder }); return outcome; };
+  const f = await fixture(async () => 'sent', deliver);
+  try {
+    const owner = await create(f), waiting = await create(f), cancelled = await create(f);
+    const t1 = 'ExponentPushToken[reminder_device_00001]', t2 = 'ExponentPushToken[reminder_device_00002]';
+    const subscribe = (o: Owner, token: string) => f.ok(`/public/bookings/${o.id}/native-push`, 'PUT', { token }, { Authorization: `Bearer ${o.token}` });
+    await subscribe(owner, t1); await subscribe(owner, t2); await subscribe(waiting, t1); await subscribe(cancelled, t1);
+    await confirm(f, owner); await confirm(f, cancelled);
+    await f.ok(`/public/bookings/${cancelled.id}/cancel`, 'POST', {}, { Authorization: `Bearer ${cancelled.token}` });
+    // 09:30 Tbilisi is 05:30Z. Before the window nothing is sent; a waiting request never gets reminders.
+    const at = (iso: string) => () => new Date(iso);
+    assert.equal(await sendPassengerReminders(f.db, at('2030-01-02T04:29:00Z'), deliver), 0);
+    // Concurrent instances send the hour reminder once per device.
+    await Promise.all([sendPassengerReminders(f.db, at('2030-01-02T04:31:00Z'), deliver), sendPassengerReminders(f.db, at('2030-01-02T04:31:00Z'), deliver)]);
+    assert.deepEqual(reminded.map(r => [r.token, r.bookingId, r.minutes, r.time]).sort(),
+      [[t1, owner.id, 60, '09:30'], [t2, owner.id, 60, '09:30']]);
+    assert.equal(await sendPassengerReminders(f.db, at('2030-01-02T04:40:00Z'), deliver), 0);
+    // A failed delivery is retried while the window is open; a revoked device is removed.
+    outcome = 'retry';
+    assert.equal(await sendPassengerReminders(f.db, at('2030-01-02T05:16:00Z'), deliver), 0);
+    outcome = 'sent';
+    reminded.length = 0;
+    assert.equal(await sendPassengerReminders(f.db, at('2030-01-02T05:17:00Z'), deliver), 2);
+    assert.deepEqual(reminded.map(r => r.minutes), [15, 15]);
+    assert.equal(await sendPassengerReminders(f.db, at('2030-01-02T05:20:00Z'), deliver), 0);
+    // Moving the trip starts the reminders again for the new departure (14:00 Tbilisi is 10:00Z).
+    await f.ok(`/admin/bookings/${owner.id}/move`, 'POST', { date: DAY, time: '14:00' });
+    reminded.length = 0;
+    outcome = 'gone';
+    assert.equal(await sendPassengerReminders(f.db, at('2030-01-02T09:01:00Z'), deliver), 0);
+    assert.equal(reminded.length, 2);
+    assert.equal((await f.db.prepare('SELECT COUNT(*) AS count FROM passenger_push_subscriptions WHERE booking_id=?').get(owner.id))!.count, 0);
+    // The phones' and admin polls deliver due reminders without a separate scheduler.
+    const later = await create(f, { requestedTime: '13:00' });
+    await f.ok(`/public/bookings/${later.id}/native-push`, 'PUT', { token: t1 }, { Authorization: `Bearer ${later.token}` });
+    await confirm(f, later, '13:00');
+    outcome = 'sent'; reminded.length = 0;
+    f.setNow('2030-01-02T08:50:00Z');
+    await f.ok('/admin/incoming-counts');
+    assert.deepEqual(reminded.map(r => [r.bookingId, r.minutes]), [[later.id, 15]]);
   } finally {
     await f.close();
   }

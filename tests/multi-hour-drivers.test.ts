@@ -231,7 +231,7 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
       await db.close();
       for (let pass = 0; pass < 2; pass++) {
         db = await stored.open();
-        assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM schema_versions').get())?.count, 22);
+        assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM schema_versions').get())?.count, 23);
         for (const [table, snapshot] of snapshots) assert.equal(JSON.stringify(await db.prepare(`SELECT ${table === 'bookings' ? pre020BookingColumns : '*'} FROM ${table}${table === 'schema_versions' ? ' WHERE version<17' : ''} ORDER BY 1`).all()), snapshot, table);
         const assignments = await db.prepare('SELECT driver_id,date,time FROM driver_trip_assignments ORDER BY driver_id').all();
         assert.deepEqual(assignments.map(row => ({ ...row })), [{ driver_id: 1, date: DAY, time: '09:30' }, { driver_id: 2, date: DAY, time: '14:00' }]);

@@ -102,7 +102,7 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
         sqlite?.close(); sqlite = undefined;
         for (let pass = 0; pass < 2; pass++) {
           database = await createDatabase({ dbPath, databaseUrl, production: false });
-          assert.equal((await database.prepare('SELECT MAX(version) AS version FROM schema_versions').get())?.version, 22);
+          assert.equal((await database.prepare('SELECT MAX(version) AS version FROM schema_versions').get())?.version, 23);
           for (const [table, snapshot] of snapshots) assert.equal(JSON.stringify(await database.prepare(query(table)).all()), snapshot, `${table}: existing data changed`);
           assert.deepEqual((await database.prepare(tableQuery).all()).map(row => row.name), [...tables, 'public_booking_access', 'passenger_push_subscriptions'].sort());
           assert.equal((await database.prepare('SELECT COUNT(*) AS count FROM public_booking_access').get())?.count, 0, 'Old bookings must not receive invented management capabilities');

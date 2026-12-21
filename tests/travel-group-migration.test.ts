@@ -77,7 +77,7 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
         let previousGroups: string | undefined;
         for (let pass = 0; pass < 2; pass++) {
           db = await open();
-          assert.equal((await db.prepare('SELECT MAX(version) AS version FROM schema_versions').get())?.version, 22);
+          assert.equal((await db.prepare('SELECT MAX(version) AS version FROM schema_versions').get())?.version, 23);
           for (const [table, snapshot] of snapshots) assert.equal(JSON.stringify(await db.prepare(query(table)).all()), snapshot, `${table}: existing business data changed`);
           const grouped = await db.prepare('SELECT id,travel_group_id,travel_group_order FROM bookings ORDER BY id').all();
           for (const pair of [[1, 2], [11, 12]]) {

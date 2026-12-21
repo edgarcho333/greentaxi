@@ -71,11 +71,9 @@ export function getPublicPushKey(): string | null {
   return vapidDetails()?.publicKey ?? null;
 }
 
-async function sendExpoBookingPush(
-  token: string,
-  notification: { bookingId: number; decision: 'confirmed' | 'rejected' },
-  details?: { date?: string; time?: string; direction?: string },
-): Promise<BookingPushResult> {
+type ExpoMessage = { title: string; body: string; data: Record<string, unknown> };
+
+async function sendExpoMessage(token: string, message: ExpoMessage): Promise<BookingPushResult> {
   const validToken = validateExpoPushToken(token);
   if (!validToken) return 'invalid';
   const headers: Record<string, string> = {
@@ -84,29 +82,11 @@ async function sendExpoBookingPush(
   };
   const accessToken = process.env.EXPO_ACCESS_TOKEN?.trim();
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  const route = details?.direction === 'tbilisi-gori' ? 'თბილისი → გორი' : 'გორი → თბილისი';
-  const slot = details?.date && details?.time ? `${details.date.split('-').reverse().slice(0, 2).join('/')}, ${details.time}` : '';
-  const title = notification.decision === 'confirmed'
-    ? 'ჯავშანი დადასტურდა · Green Taxi'
-    : 'განაცხადი უარყოფილია · Green Taxi';
-  const body = notification.decision === 'confirmed'
-    ? (slot
-        ? `№${notification.bookingId} · ${route} · ${slot}. უფასო გაუქმება რეისამდე 1 სთ-ით ადრე.`
-        : `თქვენი ჯავშანი №${notification.bookingId} დადასტურებულია.`)
-    : `№${notification.bookingId} ვერ დადასტურდა. გახსენით აპი სხვა რეისის ასარჩევად ან დაგვიკავშირდით.`;
   try {
     const response = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
       headers,
-      body: JSON.stringify({
-        to: validToken,
-        sound: 'default',
-        priority: 'high',
-        channelId: 'bookings',
-        title,
-        body,
-        data: { bookingId: notification.bookingId, decision: notification.decision },
-      }),
+      body: JSON.stringify({ to: validToken, sound: 'default', priority: 'high', channelId: 'bookings', ...message }),
       redirect: 'manual',
       signal: AbortSignal.timeout(5_000),
     });
@@ -124,6 +104,41 @@ async function sendExpoBookingPush(
   } catch {
     return 'retry';
   }
+}
+
+const routeLabel = (direction?: string) => direction === 'tbilisi-gori' ? 'თბილისი → გორი' : 'გორი → თბილისი';
+
+function sendExpoBookingPush(
+  token: string,
+  notification: { bookingId: number; decision: 'confirmed' | 'rejected' },
+  details?: { date?: string; time?: string; direction?: string },
+): Promise<BookingPushResult> {
+  const route = routeLabel(details?.direction);
+  const slot = details?.date && details?.time ? `${details.date.split('-').reverse().slice(0, 2).join('/')}, ${details.time}` : '';
+  const title = notification.decision === 'confirmed'
+    ? 'ჯავშანი დადასტურდა · Green Taxi'
+    : 'განაცხადი უარყოფილია · Green Taxi';
+  const body = notification.decision === 'confirmed'
+    ? (slot
+        ? `№${notification.bookingId} · ${route} · ${slot}. უფასო გაუქმება რეისამდე 1 სთ-ით ადრე.`
+        : `თქვენი ჯავშანი №${notification.bookingId} დადასტურებულია.`)
+    : `№${notification.bookingId} ვერ დადასტურდა. გახსენით აპი სხვა რეისის ასარჩევად ან დაგვიკავშირდით.`;
+  return sendExpoMessage(token, { title, body, data: { bookingId: notification.bookingId, decision: notification.decision } });
+}
+
+export type PassengerReminder = { bookingId: number; minutes: 60 | 15; time: string; direction: string };
+
+/** Departure reminder for a native app device. Carries no passenger details. */
+export function sendReminderPush(token: string, reminder: PassengerReminder): Promise<BookingPushResult> {
+  const route = routeLabel(reminder.direction);
+  const hour = reminder.minutes === 60;
+  return sendExpoMessage(token, {
+    title: hour ? 'Green Taxi · 1 საათში' : 'Green Taxi · 15 წუთში',
+    body: hour
+      ? `№${reminder.bookingId} · ${route} · რეისი ${reminder.time}-ზე გადის.`
+      : `№${reminder.bookingId} · ${route} · მზად იყავით, გასვლა ${reminder.time}-ზე.`,
+    data: { bookingId: reminder.bookingId, reminder: reminder.minutes },
+  });
 }
 
 export async function sendBookingPush(

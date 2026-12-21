@@ -114,7 +114,7 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
       await db.close();
       for (let reopen = 0; reopen < 2; reopen++) {
         db = await stored.open();
-        assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM schema_versions').get())?.count, 22);
+        assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM schema_versions').get())?.count, 23);
         for (const [table, snapshot] of snapshots) assert.equal(JSON.stringify(await db.prepare(`SELECT ${table === 'drivers' ? 'id,name,capacity,sort_order' : table === 'bookings' ? pre020BookingColumns : '*'} FROM ${table}${table === 'schema_versions' ? ' WHERE version<14' : ''} ORDER BY 1`).all()), snapshot);
         assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM driver_accounts').get())?.count, 0);
         assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM driver_sessions').get())?.count, 0);
@@ -436,7 +436,7 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
       await db.close();
       for (let reopen = 0; reopen < 2; reopen++) {
         db = await stored.open();
-        assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM schema_versions').get())?.count, 22);
+        assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM schema_versions').get())?.count, 23);
         for (const [table, snapshot] of snapshots) assert.equal(JSON.stringify(await db.prepare(`SELECT ${columns(table)} FROM ${table}${table === 'schema_versions' ? ' WHERE version<15' : ''} ORDER BY 1`).all()), snapshot, table);
         assert.deepEqual((await db.prepare('SELECT phone FROM driver_accounts ORDER BY driver_id').all()).map(row => row.phone), [null, null]);
         if (!reopen) await db.close();
@@ -730,7 +730,7 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
       await db.close();
       for (let pass = 0; pass < 2; pass++) {
         db = await stored.open();
-        assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM schema_versions').get())?.count, 22);
+        assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM schema_versions').get())?.count, 23);
         for (const [table, snapshot] of snapshots) assert.equal(JSON.stringify(await db.prepare(`SELECT ${table === 'drivers' ? 'id,name,capacity,sort_order' : table === 'bookings' ? pre020BookingColumns : '*'} FROM ${table}${table === 'schema_versions' ? ' WHERE version<16' : ''} ORDER BY 1`).all()), snapshot, table);
         assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM drivers WHERE deleted_at IS NULL AND revision=1').get())?.count, 43);
         if (!pass) await db.close();

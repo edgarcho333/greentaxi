@@ -20,6 +20,7 @@ import { PUBLIC_BOOKING_DIRECTION, publicBookingWindow, type PublicBookingWindow
 import { issuePublicBookingAccess, mountPublicBookingManagement } from './public-booking-management.js';
 
 import { clearPassengerDecision, drainPassengerPush, pushDueSql, queuePassengerDecision } from './passenger-push-queue.js';
+import { reminderDueSql, scheduleReminders, sendPassengerReminders } from './passenger-reminders.js';
 import { getPublicPushKey, type sendBookingPush } from './passenger-web-push.js';
 
 const scrypt = promisify(scryptCallback);
@@ -28,7 +29,7 @@ const SESSION_LIFETIME = 7 * 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = 'greentaxi_session';
 type Row = Record<string, any>;
 type ContextRequest = Request & { employee?: User };
-type Options = { database?: Database; databaseUrl?: string; dbPath?: string; production?: boolean; setupToken?: string; now?: () => Date; deferPhoneMigration?: boolean; deliverPush?: typeof sendBookingPush };
+type Options = { database?: Database; databaseUrl?: string; dbPath?: string; production?: boolean; setupToken?: string; now?: () => Date; deferPhoneMigration?: boolean; deliverPush?: typeof sendBookingPush; deliverReminder?: Parameters<typeof sendPassengerReminders>[2] };
 
 class HttpError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message); }
@@ -167,6 +168,12 @@ export async function createApp(options: Options = {}) {
   const flushPassengerPush = async (bookingId?: number) => {
     try { await drainPassengerPush(db, now, options.deliverPush, bookingId); }
     catch { /* Delivery retries independently of the operator's successful decision. */ }
+  };
+  // The call phones and the admin poll every few seconds. Their existence check
+  // also covers due departure reminders, so no frequent scheduler is needed.
+  const remindPassengers = async () => {
+    try { await sendPassengerReminders(db, now, options.deliverReminder); }
+    catch { /* A later poll retries while the reminder window is open. */ }
   };
   const app = express();
   app.disable('x-powered-by');
@@ -530,6 +537,7 @@ export async function createApp(options: Options = {}) {
     // Expired subscriptions contain provider capabilities and should be removed.
     await db.prepare('DELETE FROM passenger_push_subscriptions WHERE expires_at<=?').run(now().getTime());
     const processed = await drainPassengerPush(db, now, options.deliverPush);
+    await remindPassengers();
     res.json({ processed });
   });
   mountPublicBookingManagement(app, { database: db, now, reject, rateLimit,
@@ -562,11 +570,12 @@ export async function createApp(options: Options = {}) {
     // Both maxima share one snapshot. An idle poll touches only indexed keys.
     const pending = after === null ? 'NULL' : `(SELECT MAX(id) FROM bookings WHERE id>? AND ${pendingWebsite})`;
     const stamp = now().getTime();
-    const args = [...(after === null ? [] : [after]), stamp, stamp, tokenHash];
-    const row = await db.prepare(`SELECT (SELECT MAX(id) FROM bookings) AS cursor, ${pending} AS latest, ${pushDueSql} AS push_due
+    const args = [...(after === null ? [] : [after]), stamp, stamp, stamp, stamp, tokenHash];
+    const row = await db.prepare(`SELECT (SELECT MAX(id) FROM bookings) AS cursor, ${pending} AS latest, ${pushDueSql} AS push_due, ${reminderDueSql} AS remind_due
       FROM call_devices WHERE token_hash=? AND active=1`).get(...args);
     if (!row) reject(401, 'მოწყობილობის წვდომა გაუქმებულია ან კოდი არასწორია.', 'DEVICE_UNAUTHORIZED');
     if (row.push_due) await flushPassengerPush();
+    if (row.remind_due) await remindPassengers();
     res.json({ cursor: Number(row.cursor ?? 0), latestPendingId: row.latest == null ? null : Number(row.latest) });
   });
   app.get('/api/integrations/android/website-bookings', async (req, res) => {
@@ -760,12 +769,14 @@ export async function createApp(options: Options = {}) {
     const stamp = now().getTime();
     const row = await db.prepare(`SELECT
       ${pushDueSql} AS push_due,
+      ${reminderDueSql} AS remind_due,
       (SELECT COUNT(*) FROM call_inquiries WHERE deleted_at IS NULL AND booking_id IS NULL) AS calls,
       (SELECT COUNT(*) FROM bookings WHERE deleted_at IS NULL AND status='waiting') AS bookings,
       (SELECT COUNT(*) FROM bookings WHERE deleted_at IS NULL AND status='waiting' AND source='public') AS website,
       (SELECT MAX(id) FROM bookings WHERE deleted_at IS NULL AND status='waiting' AND source='public') AS last_website_id,
-      (SELECT MAX(id) FROM bookings WHERE source='public') AS last_created_website_id`).get(stamp, stamp);
+      (SELECT MAX(id) FROM bookings WHERE source='public') AS last_created_website_id`).get(stamp, stamp, stamp, stamp);
     if (row?.push_due) await flushPassengerPush();
+    if (row?.remind_due) await remindPassengers();
     const calls = Number(row?.calls ?? 0);
     const bookings = Number(row?.bookings ?? 0);
     res.json({ calls, bookings, total: calls + bookings, website: Number(row?.website ?? 0), lastWebsiteId: row?.last_website_id == null ? null : Number(row.last_website_id), lastCreatedWebsiteId: row?.last_created_website_id == null ? null : Number(row.last_created_website_id) });
@@ -1019,6 +1030,7 @@ export async function createApp(options: Options = {}) {
       if (row.booking_type === 'whole_car') await protectWholeCars(day);
       await audit('website.confirm', req.employee, row.id, { date: day, time: slotTime });
       await queuePassengerDecision(db, row.id, 'confirmed', now());
+      await scheduleReminders(db, row.id, now());
       const confirmed = await getBooking(row.id);
       await saveProfile(confirmed);
       return booking(confirmed);
@@ -1106,7 +1118,10 @@ export async function createApp(options: Options = {}) {
       (await db.prepare("UPDATE bookings SET assigned_date=?,assigned_time=?,status='confirmed',updated_at=? WHERE id=?").run(day, slotTime, now().toISOString(), row.id));
       if (row.booking_type === 'whole_car') await protectWholeCars(day);
       (await audit('confirm', req.employee, row.id, { date: day, time: slotTime }));
-      if (row.source === 'public') await queuePassengerDecision(db, row.id, 'confirmed', now());
+      if (row.source === 'public') {
+        await queuePassengerDecision(db, row.id, 'confirmed', now());
+        await scheduleReminders(db, row.id, now());
+      }
       const confirmed = await getBooking(row.id);
       await saveProfile(confirmed);
       return booking(confirmed);
@@ -1125,7 +1140,10 @@ export async function createApp(options: Options = {}) {
       if (row.booking_type === 'whole_car') await protectWholeCars(day);
       (await audit('move', req.employee, row.id, { fromDate: row.assigned_date, fromTime: row.assigned_time, date: day, time: slotTime }));
       const moved = row.source === 'public' && (row.assigned_date !== day || row.assigned_time !== slotTime);
-      if (moved) await queuePassengerDecision(db, row.id, 'confirmed', now());
+      if (moved) {
+        await queuePassengerDecision(db, row.id, 'confirmed', now());
+        await scheduleReminders(db, row.id, now());
+      }
       return { booking: booking((await getBooking(row.id))), moved };
     });
     if (result.moved) await flushPassengerPush(result.booking.id);
@@ -1141,6 +1159,7 @@ export async function createApp(options: Options = {}) {
         if (row.source === 'public') {
           if (row.status === 'waiting') await queuePassengerDecision(db, row.id, 'rejected', now());
           else await clearPassengerDecision(db, row.id);
+          await scheduleReminders(db, row.id, now());
         }
       }
       return booking((await getBooking(row.id)));
@@ -1164,7 +1183,10 @@ export async function createApp(options: Options = {}) {
       }
       (await db.prepare('UPDATE bookings SET deleted_at=NULL,assigned_date=?,assigned_time=?,updated_at=? WHERE id=?').run(day, slotTime, now().toISOString(), row.id));
       if (row.booking_type === 'whole_car' && row.status === 'confirmed') await protectWholeCars(day!);
-      if (row.source === 'public') await clearPassengerDecision(db, row.id);
+      if (row.source === 'public') {
+        await clearPassengerDecision(db, row.id);
+        await scheduleReminders(db, row.id, now());
+      }
       (await audit('restore', req.employee, row.id, { date: day, time: slotTime }));
       return booking((await getBooking(row.id)));
     });
