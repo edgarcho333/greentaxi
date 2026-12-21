@@ -5,6 +5,9 @@ import { ApiError, readOrder, type Snapshot, explain, type Receipt } from './api
 import { ids, receipt } from './vault';
 import { observePush, enablePush } from './push';
 import { syncReminders } from './reminders';
+import { useToast } from './Toast';
+import { useLanguage } from './language';
+import { hapticSuccess, hapticWarning } from './haptics';
 
 export type Item = { id: number; data?: Snapshot; at?: number; error?: string };
 const lastKnown = 'ნაჩვენებია ბოლო ცნობილი მონაცემები. გადაამოწმეთ კავშირი და განაახლეთ ჯავშანი.';
@@ -15,6 +18,8 @@ export function hasDeparted(data: Snapshot, elapsed = 0) {
 }
 
 function useOrdersState() {
+  const showToast = useToast();
+  const { t } = useLanguage();
   const [orders, setOrders] = useState<Item[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -23,6 +28,32 @@ function useOrdersState() {
   const generation = useRef(0);
   const focused = useRef<number | undefined>(undefined);
   const currentOrders = useRef<Item[]>([]);
+  const notifyTransition = useCallback(
+    (prev: Snapshot | undefined, next: Snapshot) => {
+      if (!prev || prev.booking.status !== 'waiting') return;
+      if (next.booking.status === 'confirmed') {
+        hapticSuccess();
+        showToast(
+          t(
+            `ჯავშანი №${next.booking.id} დადასტურებულია · ${next.booking.time}`,
+            `Booking #${next.booking.id} confirmed · ${next.booking.time}`,
+            `Заказ №${next.booking.id} подтверждён · ${next.booking.time}`,
+          ),
+        );
+      } else if (next.booking.staffDecision === 'rejected') {
+        hapticWarning();
+        showToast(
+          t(
+            `განაცხადი №${next.booking.id} უარყოფილია`,
+            `Request #${next.booking.id} was declined`,
+            `Заявка №${next.booking.id} отклонена`,
+          ),
+          'error',
+        );
+      }
+    },
+    [showToast, t],
+  );
   const track = useCallback((id?: number) => {
     focused.current = id;
   }, []);
@@ -62,6 +93,7 @@ function useOrdersState() {
             const link = await receipt(id);
             if (!link || link.id !== id) return { id, error: 'ჯავშნის პირადი ბმული ვერ მოიძებნა.' };
             const data = await readOrder(link);
+            notifyTransition(existing?.data, data);
             if (data.booking.status === 'waiting') waiting.push(link);
             return { id, data, at: performance.now() };
           } catch (e) {
@@ -107,7 +139,7 @@ function useOrdersState() {
         if (fresh()) setBusy(false);
       }
     },
-    [limit],
+    [limit, notifyTransition],
   );
 
   const open = useCallback((id: number) => {
@@ -120,6 +152,12 @@ function useOrdersState() {
       if (state === 'active') void refresh();
     });
     const timer = setInterval(() => {
+      if (AppState.currentState === 'active' || !AppState.currentState) {
+        const hasWaiting = currentOrders.current.some((o) => o.data?.booking.status === 'waiting');
+        if (hasWaiting) void refresh(focused.current, true);
+      }
+    }, 15000);
+    const slowTimer = setInterval(() => {
       if (AppState.currentState === 'active' || !AppState.currentState) {
         if (currentOrders.current.length) void refresh(focused.current, true);
       }
@@ -138,6 +176,7 @@ function useOrdersState() {
       clearTimeout(initial);
       active.remove();
       clearInterval(timer);
+      clearInterval(slowTimer);
       stop?.();
     };
   }, [refresh, open]);

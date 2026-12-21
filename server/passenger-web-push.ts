@@ -74,7 +74,7 @@ export function getPublicPushKey(): string | null {
 async function sendExpoBookingPush(
   token: string,
   notification: { bookingId: number; decision: 'confirmed' | 'rejected' },
-  details?: { date?: string; time?: string },
+  details?: { date?: string; time?: string; direction?: string },
 ): Promise<BookingPushResult> {
   const validToken = validateExpoPushToken(token);
   if (!validToken) return 'invalid';
@@ -84,10 +84,16 @@ async function sendExpoBookingPush(
   };
   const accessToken = process.env.EXPO_ACCESS_TOKEN?.trim();
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  const slotSuffix = details?.date && details?.time ? ` (${details.date.split('-').reverse().slice(0, 2).join('/')} · ${details.time})` : '';
+  const route = details?.direction === 'tbilisi-gori' ? 'თბილისი → გორი' : 'გორი → თბილისი';
+  const slot = details?.date && details?.time ? `${details.date.split('-').reverse().slice(0, 2).join('/')}, ${details.time}` : '';
+  const title = notification.decision === 'confirmed'
+    ? 'ჯავშანი დადასტურდა · Green Taxi'
+    : 'განაცხადი უარყოფილია · Green Taxi';
   const body = notification.decision === 'confirmed'
-    ? `თქვენი ჯავშანი დადასტურებულია${slotSuffix}.`
-    : 'თქვენი განაცხადი ვერ დადასტურდა. გახსენით აპი დეტალებისთვის.';
+    ? (slot
+        ? `№${notification.bookingId} · ${route} · ${slot}. უფასო გაუქმება რეისამდე 1 სთ-ით ადრე.`
+        : `თქვენი ჯავშანი №${notification.bookingId} დადასტურებულია.`)
+    : `№${notification.bookingId} ვერ დადასტურდა. გახსენით აპი სხვა რეისის ასარჩევად ან დაგვიკავშირდით.`;
   try {
     const response = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
@@ -97,7 +103,7 @@ async function sendExpoBookingPush(
         sound: 'default',
         priority: 'high',
         channelId: 'bookings',
-        title: 'Green Taxi',
+        title,
         body,
         data: { bookingId: notification.bookingId, decision: notification.decision },
       }),
@@ -123,7 +129,7 @@ async function sendExpoBookingPush(
 export async function sendBookingPush(
   subscription: BrowserPushSubscription,
   notification: { bookingId: number; decision: 'confirmed' | 'rejected' },
-  details?: { date?: string; time?: string },
+  details?: { date?: string; time?: string; direction?: string },
 ): Promise<BookingPushResult> {
   if (isExpoSubscription(subscription)) return sendExpoBookingPush(subscription.endpoint, notification, details);
   // Also validate persisted subscriptions when an outbox worker picks them up.

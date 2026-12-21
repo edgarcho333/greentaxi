@@ -93,7 +93,13 @@ test('native Expo push validates token format and delivers booking decisions via
   const expoSub = { endpoint: validToken, keys: { p256dh: 'expo', auth: 'expo' } };
   assert.equal(await sendBookingPush({ ...expoSub, endpoint: 'bad-token' }, { bookingId: 77, decision: 'confirmed' }), 'invalid');
   assert.equal(fetch.mock.callCount(), 0);
-  assert.equal(await sendBookingPush(expoSub, { bookingId: 77, decision: 'confirmed' }), 'sent');
+  assert.equal(
+    await sendBookingPush(expoSub, { bookingId: 77, decision: 'confirmed' }, { date: '2026-12-22', time: '13:00', direction: 'gori-tbilisi' }),
+    'sent',
+  );
+  const lastBody = JSON.parse(String(fetch.mock.calls.at(-1)?.arguments[1]?.body));
+  assert.equal(lastBody.title, 'ჯავშანი დადასტურდა · Green Taxi');
+  assert.match(lastBody.body, /№77.*გორი → თბილისი.*22\/12, 13:00/);
 
   responseFactory = () => new Response(JSON.stringify({ data: { status: 'error', details: { error: 'DeviceNotRegistered' } } }), { status: 200 });
   assert.equal(await sendBookingPush(expoSub, { bookingId: 77, decision: 'confirmed' }), 'gone');
