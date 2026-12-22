@@ -27,7 +27,7 @@ export const LEGAL_ENTITY = {
   landlineHref: 'tel:+995370228080',
   landlineDisplay: '+995 370 22 80 80',
   website: 'https://green-taxi.ge',
-  effectiveDateIso: '2026-12-21',
+  effectiveDateIso: '2026-12-22',
 } as const;
 
 export interface LegalSection {
@@ -130,7 +130,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
     navSupport: 'Support',
     backToBooking: 'Back to booking',
     lastUpdatedLabel: 'Last updated',
-    effectiveDate: 'December 21, 2026',
+    effectiveDate: 'December 22, 2026',
     entityCardTitle: 'Legal Entity & Data Controller',
     entityFields: {
       brand: 'Service / Brand',
@@ -187,8 +187,8 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
         {
           category: 'Push Notification Token (Optional)',
           details: 'Expo Push Token (iOS/Android) or Web Push subscription (web), strictly opt-in',
-          purpose: 'Send operator confirmation or decline alerts for your pending booking. Local departure reminders (1 hour & 15 minutes prior) run on-device.',
-          retention: 'Automatically deleted after 3 days or immediately when you turn off notifications in the app.',
+          purpose: 'Send operator confirmation or decline alerts, departure reminders (1 hour & 15 minutes prior), and optional Green Taxi service announcements.',
+          retention: 'Booking-specific tokens auto-expire after 3 days; device notification tokens stay active until you turn off notifications in the app or the device becomes inactive.',
         },
         {
           category: 'Technical Security Data',
@@ -211,7 +211,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
           heading: '2. No Account Required & Private Booking Links',
           paragraphs: [
             'Green Taxi does not require you to create an account, username, or password. When you submit a booking request, our server generates a unique, high-entropy private booking link (/booking/<id>#<token>). Only a cryptographic SHA-256 hash of that token is stored on our server.',
-            'On mobile devices, your private booking receipts, notification preference, and chosen interface language (Georgian, English, or Russian) are stored exclusively on your device inside encrypted OS storage (iOS Keychain / Android Keystore via Expo SecureStore, accessible only when unlocked on that device). Keep your private booking link confidential—anyone who possesses it can view or cancel that booking.',
+            'On mobile devices, your private booking receipts, last entered phone number and Gori pickup address (saved purely for convenience on future bookings), notification preference, and chosen interface language (Georgian, English, or Russian) are stored exclusively on your device inside encrypted OS storage (iOS Keychain / Android Keystore via Expo SecureStore, accessible only when unlocked on that device). Keep your private booking link confidential—anyone who possesses it can view or cancel that booking.',
           ],
         },
         {
@@ -234,7 +234,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
           bullets: [
             'Receiving, reviewing, and confirming or declining your Gori → Tbilisi trip or parcel request.',
             'Sharing your pickup address, trip details, and phone number with our dispatch operators and assigned driver so they can complete your pickup.',
-            'Delivering optional push notifications when an operator confirms or declines your request, and scheduling local on-device departure reminders.',
+            'Delivering optional push notifications when an operator confirms or declines your request, departure reminders (1 hour & 15 minutes prior), and important Green Taxi service announcements.',
             'Protecting our systems against spam, automated abuse, and unauthorized requests.',
           ],
         },
@@ -259,7 +259,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
           ],
           bullets: [
             'Cancel an active booking: Open the booking in the mobile app (“My trips”) or via your private web link and tap Cancel (free before confirmation, or at least 60 minutes before confirmed departure).',
-            'Revoke push notifications immediately: In the mobile app, open Notifications (Alerts) and tap “Turn off notifications”. This revokes your device push token from our server (DELETE /api/public/bookings/:id/native-push) and clears all scheduled local reminders.',
+            'Revoke push notifications immediately: In the mobile app, open Notifications (Alerts) and tap “Turn off notifications”. This revokes both your booking and device push tokens from our server (DELETE /api/public/bookings/:id/native-push and DELETE /api/public/push-devices) and clears all scheduled local reminders.',
             'Clear all on-device data: Uninstalling the Green Taxi app immediately deletes all locally saved booking receipts, preferences, and scheduled reminders from your device.',
             'Request deletion of server booking records: Call our dispatch office at +995 597 03 80 80 or +995 370 22 80 80 and provide the phone number used for your booking. After verifying ownership of the phone number, we will delete or anonymize your personal booking records within 14 business days, except where retention is required by Georgian tax or accounting law.',
           ],
@@ -420,7 +420,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
     navSupport: 'მხარდაჭერა',
     backToBooking: 'დაჯავშნაზე დაბრუნება',
     lastUpdatedLabel: 'ბოლო განახლება',
-    effectiveDate: '21 დეკემბერი, 2026',
+    effectiveDate: '22 დეკემბერი, 2026',
     entityCardTitle: 'იურიდიული პირი და მონაცემთა დამმუშავებელი',
     entityFields: {
       brand: 'სერვისი / ბრენდი',
@@ -477,8 +477,8 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
         {
           category: 'Push შეტყობინების ტოკენი (არჩევითი)',
           details: 'Expo Push Token (iOS/Android) ან ბრაუზერის Web Push გამოწერა — მხოლოდ თქვენი თანხმობით',
-          purpose: 'ოპერატორის პასუხის (დადასტურება/უარყოფა) გამოგზავნა. გასვლამდე შეხსენებები (1 სთ და 15 წთ ადრე) მუშაობს მხოლოდ მოწყობილობაზე.',
-          retention: 'ავტომატურად იშლება 3 დღეში ან მყისიერად — აპში შეტყობინებების გამორთვისთანავე.',
+          purpose: 'ოპერატორის პასუხის (დადასტურება/უარყოფა), გასვლამდე შეხსენებების (1 სთ და 15 წთ ადრე) და მწვანე ტაქსის მნიშვნელოვანი სერვისული შეტყობინებების გამოგზავნა.',
+          retention: 'ჯავშნის ტოკენი იშლება 3 დღეში; მოწყობილობის ტოკენი ინახება მანამ, სანამ აპში შეტყობინებებს არ გამორთავთ ან მოწყობილობა არ გახდება არააქტიური.',
         },
         {
           category: 'ტექნიკური უსაფრთხოება',
@@ -501,7 +501,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
           heading: '2. ანგარიშის გარეშე მუშაობა და პირადი ბმული',
           paragraphs: [
             'Green Taxi არ ითხოვს ანგარიშის შექმნას, ელფოსტას ან პაროლს. ჯავშნის გაგზავნისას სერვერი ქმნის უნიკალურ პირად ბმულს (/booking/<id>#<token>). სერვერზე ინახება მხოლოდ ამ ტოკენის კრიპტოგრაფიული SHA-256 ჰეში.',
-            'მობილურ აპლიკაციაში თქვენი ჯავშნების პირადი ქვითრები, შეტყობინებების პარამეტრები და არჩეული ენა (ქართული, ინგლისური, რუსული) ინახება მხოლოდ თქვენს ტელეფონში, დაშიფრულ სისტემურ საცავში (iOS Keychain / Android Keystore — Expo SecureStore). შეინახეთ პირადი ბმული საიდუმლოდ, რადგან მის მფლობელს შეუძლია ჯავშნის ნახვა და გაუქმება.',
+            'მობილურ აპლიკაციაში თქვენი ჯავშნების პირადი ქვითრები, ბოლო შეყვანილი ტელეფონის ნომერი და აყვანის მისამართი (მომდევნო ჯავშნების გასამარტივებლად), შეტყობინებების პარამეტრები და არჩეული ენა (ქართული, ინგლისური, რუსული) ინახება მხოლოდ თქვენს ტელეფონში, დაშიფრულ სისტემურ საცავში (iOS Keychain / Android Keystore — Expo SecureStore). შეინახეთ პირადი ბმული საიდუმლოდ, რადგან მის მფლობელს შეუძლია ჯავშნის ნახვა და გაუქმება.',
           ],
         },
         {
@@ -522,7 +522,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
           bullets: [
             'გორი → თბილისის განაცხადის მიღება, ოპერატორის მიერ გადამოწმება და დადასტურება.',
             'აყვანის მისამართის, ტელეფონისა და რეისის დეტალების გადაცემა ოპერატორისა და დანიშნული მძღოლისთვის.',
-            'თქვენი თანხმობის შემთხვევაში, Push შეტყობინების გაგზავნა და მოწყობილობაზე გამგზავრების შეხსენებების დაყენება.',
+            'თქვენი თანხმობის შემთხვევაში, ოპერატორის პასუხის, გამგზავრების შეხსენებების (1 სთ / 15 წთ ადრე) და სერვისული განცხადებების Push შეტყობინებების გაგზავნა.',
             'სისტემის დაცვა სპამისა და არასანქცირებული მოთხოვნებისგან.',
           ],
         },
@@ -547,7 +547,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
           ],
           bullets: [
             'ჯავშნის გაუქმება: გახსენით „ჩემი მგზავრობები“ ან პირადი ვებ-ბმული და გააუქმეთ ჯავშანი (უფასოა დადასტურებამდე ნებისმიერ დროს, ხოლო დადასტურების შემდეგ — რეისამდე მინიმუმ 60 წუთით ადრე).',
-            'შეტყობინებების გამორთვა: აპში გადადით „შეტყობინებებში“ და დააჭირეთ „შეტყობინებების გამორთვა“ — ტოკენი მყისიერად წაიშლება სერვერიდან და გაუქმდება შეხსენებები.',
+            'შეტყობინებების გამორთვა: აპში გადადით „შეტყობინებებში“ და დააჭირეთ „შეტყობინებების გამორთვა“ — როგორც ჯავშნის, ისე მოწყობილობის ტოკენი მყისიერად წაიშლება სერვერიდან და გაუქმდება შეხსენებები.',
             'მოწყობილობის მონაცემების წაშლა: აპლიკაციის წაშლისას (Uninstall) ყველა ლოკალურად შენახული ბმული და პარამეტრი ავტომატურად იშლება.',
             'სერვერიდან მონაცემების წაშლის მოთხოვნა: დაგვიკავშირდით ოფისის ნომრებზე +995 597 03 80 80 ან +995 370 22 80 80 და მიუთითეთ ჯავშანში გამოყენებული ტელეფონის ნომერი. ნომრის დადასტურების შემდეგ მოთხოვნა შესრულდება მაქსიმუმ 14 სამუშაო დღეში (საქართველოს კანონმდებლობით სავალდებულო საგადასახადო ჩანაწერების გარდა).',
           ],
@@ -707,7 +707,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
     navSupport: 'Поддержка',
     backToBooking: 'К оформлению заказа',
     lastUpdatedLabel: 'Обновлено',
-    effectiveDate: '21 декабря 2026 г.',
+    effectiveDate: '22 декабря 2026 г.',
     entityCardTitle: 'Юридическое лицо и оператор данных',
     entityFields: {
       brand: 'Сервис / Бренд',
@@ -764,8 +764,8 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
         {
           category: 'Токен push-уведомлений (по желанию)',
           details: 'Expo Push Token (iOS/Android) или Web Push подписка — только с вашего согласия',
-          purpose: 'Уведомление о решении оператора (подтверждено/отклонено). Напоминания за 1 час и 15 минут работают локально на устройстве.',
-          retention: 'Автоматически удаляется через 3 дня или сразу при отключении уведомлений в приложении.',
+          purpose: 'Уведомления о решении оператора (подтверждено/отклонено), напоминания за 1 час и 15 минут до отправления и важные сервисные объявления Green Taxi.',
+          retention: 'Подписки по заказу удаляются через 3 дня; токен устройства хранится до отключения уведомлений в приложении или пока устройство активно.',
         },
         {
           category: 'Технические данные безопасности',
@@ -788,7 +788,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
           heading: '2. Работа без аккаунта и личная ссылка заказа',
           paragraphs: [
             'Green Taxi не требует создания учётной записи, электронной почты или пароля. После отправки заявки сервер создаёт уникальную личную ссылку (/booking/<id>#<token>). На сервере хранится только криптографический хэш SHA-256 этого токена.',
-            'В мобильном приложении квитанции заказов, настройки уведомлений и выбранный язык интерфейса хранятся только на вашем устройстве в защищённом хранилище ОС (iOS Keychain / Android Keystore через Expo SecureStore). Не передавайте личную ссылку третьим лицам: по ней можно просмотреть и отменить заказ.',
+            'В мобильном приложении квитанции заказов, последний введённый номер телефона и адрес подачи в Гори (для удобства при повторном заказе), настройки уведомлений и выбранный язык интерфейса хранятся только на вашем устройстве в защищённом хранилище ОС (iOS Keychain / Android Keystore через Expo SecureStore). Не передавайте личную ссылку третьим лицам: по ней можно просмотреть и отменить заказ.',
           ],
         },
         {
@@ -809,7 +809,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
           bullets: [
             'Приём, проверка и подтверждение заявок по маршруту Гори → Тбилиси.',
             'Передача адреса подачи, телефона и параметров поездки оператору и назначенному водителю.',
-            'Отправка push-уведомлений о решении оператора (если вы их включили) и локальных напоминаний о выезде.',
+            'Отправка push-уведомлений о решении оператора, напоминаний о выезде (за 1 час и 15 минут) и важных сервисных объявлений (если вы их включили).',
             'Защита платформы от спама и злоупотреблений.',
           ],
         },
@@ -834,7 +834,7 @@ export const LEGAL_CONTENT: Record<LegalLang, LegalUiCopy> = {
           ],
           bullets: [
             'Отмена заказа: откройте «Мои поездки» или личную ссылку и отмените заказ (бесплатно до подтверждения или минимум за 60 минут до подтверждённого отправления).',
-            'Отключение уведомлений: перейдите в «Уведомления» в приложении и нажмите «Отключить уведомления» — токен сразу удаляется с сервера и локальные напоминания очищаются.',
+            'Отключение уведомлений: перейдите в «Уведомления» в приложении и нажмите «Отключить уведомления» — токены заказа и устройства сразу удаляются с сервера, а напоминания очищаются.',
             'Удаление локальных данных: удаление приложения полностью стирает сохранённые ссылки, настройки и напоминания с устройства.',
             'Удаление записей на сервере: позвоните в офис по номеру +995 597 03 80 80 или +995 370 22 80 80 и назовите номер телефона, указанный в заказе. После подтверждения номера запрос выполняется в течение 14 рабочих дней (с учётом требований налогового законодательства Грузии).',
           ],
