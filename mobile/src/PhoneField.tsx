@@ -81,7 +81,7 @@ export function PhoneField({
         lift,
         row,
         {
-          height: Math.max(48, 50 * u),
+          height: Math.max(50, 52 * u),
           borderRadius: 15 * u,
           borderWidth: focused ? 1.6 : 1,
           borderColor: focused ? green : line,
@@ -167,7 +167,7 @@ export function PhoneField({
           }}
         >
           <View style={[row, { justifyContent: 'space-between', marginBottom: 12 }]}>
-            <Text style={{ fontFamily: index === 0 ? 'FiraGOBold' : 'InterBold', fontSize: 17, color: ink }}>
+            <Text style={{ fontFamily: index === 0 ? 'BPG' : 'InterBold', fontSize: 16.5, color: ink }}>
               {label('country')}
             </Text>
             <Tap onPress={() => choose(false)} hitSlop={10}>

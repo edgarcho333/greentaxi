@@ -15,10 +15,8 @@ import Animated, {
   Easing,
   Extrapolation,
   FadeIn,
-  FadeInDown,
   cancelAnimation,
   interpolate,
-  useAnimatedReaction,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -41,7 +39,7 @@ export const center: ViewStyle = { alignItems: 'center', justifyContent: 'center
 export const row: ViewStyle = { flexDirection: 'row', alignItems: 'center' };
 export const lift: ViewStyle = {
   backgroundColor: '#ffffff',
-  boxShadow: '0px 6px 16px -6px rgba(6, 58, 34, 0.10), 0px 1px 4px rgba(6, 58, 34, 0.04)',
+  boxShadow: '0px 4px 12px -4px rgba(6, 58, 34, 0.08), 0px 1px 3px rgba(6, 58, 34, 0.04)',
   borderColor: line,
   borderWidth: 1,
   borderRadius: 16,
@@ -157,38 +155,20 @@ export function useShake(shakeKey: number) {
   return useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
 }
 
-const PAST_COVER = 240;
-
-/** Sunlit illustrated hero banner with scroll-linked parallax and a slow ambient breath */
+/** Sunlit illustrated hero banner with smooth UI-thread scroll parallax */
 export function Cover({ scrollY }: { scrollY?: SharedValue<number> }) {
   const { u, short, small, top } = useSize();
   const { lang, change } = useLanguage();
   const reduce = useReducedMotion();
-  const logo = (short ? 170 : small ? 174 : 182) * u;
+  const logo = (short ? 168 : small ? 172 : 180) * u;
   const scrimId = 'scrim' + useId().replace(/[^a-z0-9]/gi, '');
-  const breath = useSharedValue(1);
-
-  // Ambient breathing: paused when reduced motion is on or the cover has scrolled away.
-  useAnimatedReaction(
-    () => reduce || (scrollY ? scrollY.get() > PAST_COVER : false),
-    (paused) => {
-      if (paused) {
-        cancelAnimation(breath);
-      } else {
-        breath.set(
-          withRepeat(withTiming(1.02, { duration: 7000, easing: Easing.inOut(Easing.ease) }), -1, true),
-        );
-      }
-    },
-    [reduce],
-  );
 
   const parallax = useAnimatedStyle(() => {
     const y = scrollY && !reduce ? scrollY.get() : 0;
     return {
       transform: [
-        { translateY: interpolate(y, [-80, 0, 220], [-24, 0, 62], Extrapolation.CLAMP) },
-        { scale: interpolate(y, [-80, 0], [1.1, 1], Extrapolation.CLAMP) * breath.get() },
+        { translateY: interpolate(y, [-100, 0, 220], [-28, 0, 52], Extrapolation.CLAMP) },
+        { scale: interpolate(y, [-100, 0], [1.08, 1], Extrapolation.CLAMP) },
       ],
     };
   });
@@ -205,20 +185,21 @@ export function Cover({ scrollY }: { scrollY?: SharedValue<number> }) {
   const capsule = useAnimatedStyle(() => ({ transform: [{ translateX: slide.get() }] }));
 
   return (
-    <View style={{ height: (short ? 176 : 198) * u + top, backgroundColor: '#a7d5ee', overflow: 'hidden' }}>
-      <Animated.View style={[StyleSheet.absoluteFill, parallax]}>
-        <Image
-          source={artwork.cover}
-          resizeMode="cover"
-          blurRadius={5}
-          style={{ position: 'absolute', width: '100%', height: 244 * u, bottom: -32 * u }}
-        />
-        <Image
-          source={artwork.cover}
-          resizeMode="cover"
-          style={{ position: 'absolute', width: '100%', height: 214 * u, bottom: -4 * u }}
-        />
-      </Animated.View>
+    <View style={{ height: (short ? 166 : 186) * u + top, backgroundColor: '#a7d5ee', overflow: 'visible' }}>
+      {/* Sky extension above top edge for smooth iOS pull-down overscroll */}
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', top: -420, left: 0, right: 0, height: 424, backgroundColor: '#a7d5ee' }}
+      />
+      <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, parallax]}>
+          <Image
+            source={artwork.cover}
+            resizeMode="cover"
+            style={{ position: 'absolute', width: '100%', height: 222 * u, bottom: -6 * u }}
+          />
+        </Animated.View>
+      </View>
 
       {/* Soft top-edge contrast scrim behind the logo and language pill */}
       <View
@@ -353,25 +334,16 @@ export function ShimmerSlots({ u }: { u: number }) {
   );
 }
 
-/** Staggered fade + gentle rise entrance for time-slot pills */
+/** Clean container for time-slot pills without re-mount flicker during scroll or date changes */
 export function StaggerSlot({
-  index,
   width,
   children,
 }: {
-  index: number;
+  index?: number;
   width?: number;
   children: ReactNode;
 }) {
-  const reduce = useReducedMotion();
-  return (
-    <Animated.View
-      entering={reduce ? undefined : FadeInDown.delay(Math.min(index, 10) * 24).duration(210)}
-      style={width ? { width } : { width: '23.48%' }}
-    >
-      {children}
-    </Animated.View>
-  );
+  return <View style={width ? { width } : { width: '23.48%' }}>{children}</View>;
 }
 
 export function Tick({ u, white = false, size = 19 }: { u: number; white?: boolean; size?: number }) {
@@ -419,9 +391,9 @@ function Confirmed({ id, reduce }: { id: number; reduce: boolean }) {
           numberOfLines={1}
           maxFontSizeMultiplier={1.1}
           style={{
-            fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
+            fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
             color: '#ffffff',
-            fontSize: Math.max(15, 17 * u),
+            fontSize: Math.max(14.5, 16.5 * u),
             fontVariant: ['tabular-nums'],
           }}
         >
@@ -502,10 +474,10 @@ export function BookButton({
               numberOfLines={1}
               maxFontSizeMultiplier={1.1}
               style={{
-                fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
+                fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
                 color: '#ffffff',
-                fontSize: Math.max(16, 17.5 * u),
-                letterSpacing: 0.1,
+                fontSize: Math.max(15.5, 17 * u),
+                letterSpacing: 0.2,
               }}
             >
               {t('იგზავნება…', 'Sending…', 'Отправка…')}
@@ -518,10 +490,10 @@ export function BookButton({
               adjustsFontSizeToFit
               maxFontSizeMultiplier={1.1}
               style={{
-                fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
+                fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
                 color: '#ffffff',
-                fontSize: Math.max(16.5, 18 * u),
-                letterSpacing: 0.15,
+                fontSize: Math.max(16, 17.5 * u),
+                letterSpacing: 0.25,
               }}
             >
               {title || label('book')}
@@ -623,6 +595,7 @@ export function Choice({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ selected: active, disabled }}
+        unstable_pressDelay={50}
         {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
         disabled={disabled}
         onPressIn={() => {

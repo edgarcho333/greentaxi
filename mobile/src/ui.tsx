@@ -25,20 +25,20 @@ export const green = '#0a6334',
   selected = '#e8f6e8',
   ink = '#12231a',
   gray = '#5a6e61',
-  line = '#e1eae0',
+  line = '#dde7dc',
   fog = '#ffffff';
 
 const faces = {
   regular: 'FiraGO',
   semi: 'FiraGOSemi',
   bold: 'FiraGOBold',
-  title: 'FiraGOBold',
-  action: 'FiraGOBold',
+  title: 'BPG',
+  action: 'BPG',
 } as const;
 
 export function T({ style, weight = 'regular', ...p }: TextProps & { weight?: keyof typeof faces }) {
   const { lang } = useLanguage();
-  const face = lang !== 'ka' && (weight === 'title' || weight === 'action') ? 'InterBold' : faces[weight];
+  const face = lang !== 'ka' && faces[weight] === 'BPG' ? 'InterBold' : faces[weight];
   return <Text {...p} style={[{ fontFamily: face, color: ink, fontSize: 15 }, style]} />;
 }
 
@@ -54,6 +54,7 @@ export function Tap({
   return (
     <Pressable
       accessibilityRole="button"
+      unstable_pressDelay={45}
       {...props}
       onPress={
         haptic && onPress
@@ -158,6 +159,8 @@ export function Page({
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: '#f3f6f2' }}>
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={s.page}
         refreshControl={
           onRefresh ? (
@@ -200,10 +203,10 @@ export const s = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: line,
-    boxShadow: '0px 8px 22px -8px rgba(6, 58, 34, 0.08), 0px 2px 5px rgba(6, 58, 34, 0.03)',
+    boxShadow: '0px 4px 14px -6px rgba(6, 58, 34, 0.08), 0px 1px 3px rgba(6, 58, 34, 0.03)',
     gap: 12,
   },
-  title: { fontSize: 16.5, fontFamily: 'FiraGOBold', color: pine },
+  title: { fontSize: 16, fontFamily: 'BPG', color: pine },
   text: { lineHeight: 22.5, color: gray },
   link: { fontFamily: 'FiraGOSemi', color: green, fontSize: 14 },
   error: { color: '#a53226', lineHeight: 21 },

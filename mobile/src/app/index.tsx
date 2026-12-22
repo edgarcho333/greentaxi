@@ -13,8 +13,6 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 import Animated, {
   FadeInDown,
-  FadeOutUp,
-  LinearTransition,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -28,7 +26,7 @@ import { ArrowIcon, ChevronDownIcon, ChevronRightIcon, PinIcon, ReuseIcon, Shiel
 import { randomUUID } from 'expo-crypto';
 import { normalizePhone } from '../../../shared/phone';
 import { ApiError, createOrder, livePreview, type Service, type Attempt } from '../api';
-import { save, pending, stage } from '../vault';
+import { save, pending, stage, readContact, writeContact } from '../vault';
 import { dayLabel, useSchedule } from '../schedule';
 import { Button, PhoneButton, T, Tap, s, green, pine, ink, gray, line } from '../ui';
 import { useOrders } from '../orders';
@@ -163,14 +161,45 @@ export default function Home() {
   }));
 
   const [storageFailed, fail] = useState(false);
+  const [contactLoaded, setContactLoaded] = useState(false);
+  const editedPhone = useRef(false);
+  const editedAddress = useRef(false);
+  const seededFromHistory = useRef(false);
   useEffect(() => {
-    void pending()
-      .then((saved) => {
+    void Promise.all([pending(), readContact().catch(() => null)])
+      .then(([saved, contact]) => {
         setRetry(saved);
+        if (contact?.phone && !editedPhone.current) setPhone(parsePhone(contact.phone));
+        if (contact?.address && !editedAddress.current) setAddress(contact.address);
+        setContactLoaded(true);
         loaded(true);
       })
       .catch(() => fail(true));
   }, []);
+
+  // For returning users who already booked before this update, auto-fill once from their latest trip.
+  useEffect(() => {
+    if (!contactLoaded || seededFromHistory.current || !previous) return;
+    seededFromHistory.current = true;
+    const nextPhone = !editedPhone.current && !phone.digits ? previous.phone : undefined;
+    const nextAddress = !editedAddress.current && !address.trim() ? previous.goriAddress : undefined;
+    if (nextPhone) setPhone(parsePhone(nextPhone));
+    if (nextAddress) setAddress(nextAddress);
+  }, [contactLoaded, previous, phone.digits, address]);
+
+  // Persist phone and address automatically as the user enters or updates them.
+  useEffect(() => {
+    if (!contactLoaded || (!editedPhone.current && !editedAddress.current)) return;
+    const timer = setTimeout(() => {
+      const validPhone = phoneValue(phone);
+      const cleanAddress = address.trim();
+      void writeContact({
+        ...(validPhone ? { phone: validPhone } : {}),
+        ...(cleanAddress.length >= 3 ? { address: cleanAddress } : {}),
+      }).catch(() => {});
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [contactLoaded, phone, address]);
 
   function reuse() {
     if (!previous) return;
@@ -248,6 +277,7 @@ export default function Home() {
         cancellation: { allowed: true, reason: null, deadline: null },
       });
       await save(r);
+      void writeContact({ phone: attempt.body.phone, address: attempt.body.goriAddress }).catch(() => {});
       setRetry(null);
       q.setTime('');
       if (q.days) q.choose(q.days.today);
@@ -255,8 +285,6 @@ export default function Home() {
       pet(false);
       bag(false);
       count(1);
-      setAddress('');
-      setPhone(parsePhone(''));
 
       scroll.current?.scrollTo({ y: 0, animated: false });
       showPolicy(false);
@@ -322,13 +350,13 @@ export default function Home() {
   }
 
   const font: TextStyle = {
-    fontFamily: ka ? 'FiraGOBold' : 'InterBold',
+    fontFamily: ka ? 'BPG' : 'InterBold',
     color: pine,
-    letterSpacing: ka ? -0.1 : -0.15,
+    letterSpacing: ka ? 0.15 : -0.15,
     includeFontPadding: false,
   };
-  const section = Math.max(14, 15 * u);
-  const fieldHeight = Math.max(48, 50 * u);
+  const section = Math.max(15, 16 * u);
+  const fieldHeight = Math.max(50, 52 * u);
 
   function heading(text: string, right?: string) {
     return (
@@ -339,8 +367,10 @@ export default function Home() {
           style={[
             font,
             {
-              fontSize: ka ? Math.max(12.5, 13.8 * u) : Math.max(13.5, 15 * u),
-              lineHeight: Math.max(17, 19 * u),
+              color: '#3a5445',
+              fontSize: ka ? Math.max(11.8, 12.6 * u) : Math.max(13, 14 * u),
+              lineHeight: Math.max(16, 18 * u),
+              letterSpacing: ka ? 0.35 : -0.1,
               marginLeft: 2 * u,
             },
           ]}
@@ -383,12 +413,10 @@ export default function Home() {
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: interpolate(routeSlide.get(), [0, 1], [0, pillWidth]) }],
   }));
-  const enter = reduce ? undefined : FadeInDown.duration(200);
-  const leave = reduce ? undefined : FadeOutUp.duration(150);
-  const glide = reduce ? undefined : LinearTransition.springify().damping(20).stiffness(220);
+  const enter = reduce ? undefined : FadeInDown.duration(180);
 
   return (
-    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: '#e6efe4' }}>
+    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: paper }}>
       <KeyboardAvoidingView
         style={{ flex: 1, width: w, alignSelf: 'center', backgroundColor: paper }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -397,36 +425,27 @@ export default function Home() {
           ref={scroll}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          showsVerticalScrollIndicator
+          showsVerticalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="never"
           scrollEventThrottle={16}
           onScroll={onScroll}
-          contentContainerStyle={{ flexGrow: 1, backgroundColor: '#a7d5ee' }}
+          style={{ backgroundColor: paper }}
+          contentContainerStyle={{ flexGrow: 1, backgroundColor: paper }}
         >
           <Cover scrollY={scrollY} />
           <View
             style={{
               flexGrow: 1,
-              marginTop: -22 * u,
+              marginTop: -24 * u,
               backgroundColor: paper,
-              borderTopLeftRadius: 30 * u,
-              borderTopRightRadius: 30 * u,
-              paddingTop: 10 * u,
+              borderTopLeftRadius: 28 * u,
+              borderTopRightRadius: 28 * u,
+              paddingTop: 18 * u,
               paddingHorizontal: sheetPadX,
-              paddingBottom: 14,
-              boxShadow: '0px -10px 26px rgba(5, 44, 24, 0.14)',
+              paddingBottom: 20,
+              boxShadow: '0px -8px 22px rgba(5, 44, 24, 0.12)',
             }}
           >
-            {/* Subtle iOS sheet drag handle */}
-            <View
-              style={{
-                width: 38,
-                height: 4,
-                borderRadius: 4,
-                backgroundColor: '#d4dfd3',
-                alignSelf: 'center',
-                marginBottom: 12 * u,
-              }}
-            />
 
             {retry && !busy ? (
               <View style={s.card}>
@@ -537,7 +556,7 @@ export default function Home() {
                   })}
                 </View>
 
-                <Animated.View layout={glide}>
+                <View>
                 <Animated.View key={reverse ? 'office' : 'form'} entering={enter}>
                 {reverse ? (
                   <View style={[s.card, { marginTop: 16 }]}>
@@ -721,6 +740,8 @@ export default function Home() {
                           <ScrollView
                             ref={timeScroll}
                             horizontal
+                            nestedScrollEnabled
+                            directionalLockEnabled
                             showsHorizontalScrollIndicator={false}
                             keyboardShouldPersistTaps="handled"
                             decelerationRate="fast"
@@ -753,7 +774,7 @@ export default function Home() {
                                       const targetX = Math.max(0, idx * (slotWidth + slotGap) - slotWidth);
                                       timeScroll.current?.scrollTo({ x: targetX, animated: !reduce });
                                     }}
-                                    style={{ width: '100%', height: Math.max(42, 44 * u) }}
+                                    style={{ width: '100%', height: Math.max(44, 46 * u) }}
                                   >
                                     <Text
                                       maxFontSizeMultiplier={1.2}
@@ -877,6 +898,7 @@ export default function Home() {
                       <PhoneField
                         value={phone}
                         onChange={(v) => {
+                          editedPhone.current = true;
                           setPhone(v);
                           report('');
                         }}
@@ -927,6 +949,7 @@ export default function Home() {
                           selectionColor={green}
                           value={address}
                           onChangeText={(v) => {
+                            editedAddress.current = true;
                             setAddress(v);
                             report('');
                           }}
@@ -970,7 +993,7 @@ export default function Home() {
                       </Animated.View>
                     </Tap>
                     {policy && (
-                      <Animated.View entering={enter} exiting={leave} layout={glide}>
+                      <Animated.View entering={enter}>
                         <View style={[s.card, { padding: 14, marginTop: 4 }]}>
                           <T style={[s.text, { fontSize: 13 }]}>{label('policyText')}</T>
                         </View>
@@ -979,7 +1002,7 @@ export default function Home() {
                   </>
                 )}
                 </Animated.View>
-                </Animated.View>
+                </View>
               </View>
             )}
           </View>

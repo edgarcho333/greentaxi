@@ -41,5 +41,9 @@ export async function save(received: Receipt) {
   await Promise.all([remember(received), stage(null)]);
 }
 
+export type SavedContact = { phone?: string; address?: string };
+export const readContact = () => get<SavedContact>('contact');
+export const writeContact = (value: SavedContact) => put('contact', value);
+
 export const readLanguage = () => get<string>('language');
 export const writeLanguage = (code: string) => put('language', code);

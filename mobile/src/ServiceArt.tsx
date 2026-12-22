@@ -70,13 +70,13 @@ function ServiceCard({
         {
           width: '48.8%',
           borderRadius: 18 * u,
-          height: Math.max(66, 74 * u),
-          borderWidth: on ? 2 : 1,
-          backgroundColor: '#ffffff',
+          height: Math.max(68, 74 * u),
+          borderWidth: on ? 1.8 : 1,
+          backgroundColor: on ? '#f1faf2' : '#ffffff',
           borderColor: on ? green : line,
           boxShadow: on
-            ? '0px 8px 18px -6px rgba(10, 99, 52, 0.22)'
-            : '0px 6px 16px -6px rgba(6, 58, 34, 0.08), 0px 1px 4px rgba(6, 58, 34, 0.03)',
+            ? '0px 6px 16px -6px rgba(10, 99, 52, 0.20)'
+            : '0px 4px 12px -4px rgba(6, 58, 34, 0.07), 0px 1px 3px rgba(6, 58, 34, 0.03)',
         },
         cardStyle,
       ]}
@@ -85,6 +85,7 @@ function ServiceCard({
         accessibilityRole="button"
         accessibilityLabel={label(name)}
         accessibilityState={{ selected: on }}
+        unstable_pressDelay={50}
         onPressIn={() => {
           if (!reduce) press.set(withSpring(0.97, SPRING));
         }}
@@ -113,9 +114,9 @@ function ServiceCard({
           maxFontSizeMultiplier={1.1}
           style={{
             flex: 1,
-            fontFamily: lang === 'ka' ? 'FiraGOBold' : 'InterBold',
-            fontSize: Math.max(12, (lang === 'ka' ? 13.5 : lang === 'ru' ? 13.5 : 14.2) * u),
-            letterSpacing: -0.2,
+            fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
+            fontSize: Math.max(11.5, (lang === 'ka' ? 12.8 : lang === 'ru' ? 13.5 : 14) * u),
+            letterSpacing: lang === 'ka' ? 0.1 : -0.2,
             lineHeight: Math.max(15, 17 * u),
             includeFontPadding: false,
             marginLeft: (car ? 5 : small ? 3 : 5) * u,
