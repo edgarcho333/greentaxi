@@ -32,39 +32,56 @@ export default function Help() {
   ];
   return (
     <Page title={label('call')}>
-      {lines.map(({ name, tel, number }) => (
-        <Tap
-          key={tel}
-          onPress={() => openLink(tel, number)}
-          accessibilityLabel={name + ' ' + number}
-          style={[s.card, s.row]}
-        >
-          <View
-            style={{
-              backgroundColor: green,
-              width: 42,
-              height: 42,
-              borderRadius: 21,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+      <View style={[s.card, { paddingVertical: 6, gap: 0 }]}>
+        {lines.map(({ name, tel, number }, index) => (
+          <Tap
+            key={tel}
+            onPress={() => openLink(tel, number)}
+            accessibilityLabel={name + ' ' + number}
+            style={[
+              s.row,
+              {
+                paddingVertical: 12,
+                borderTopWidth: index === 0 ? 0 : 1,
+                borderTopColor: line,
+              },
+            ]}
           >
-            <PhoneIcon color="#ffffff" size={19} />
-          </View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <T style={{ fontSize: 13, color: gray }}>{name}</T>
-            <T weight="bold" style={{ fontSize: 17, color: ink }}>
-              {number}
-            </T>
-          </View>
-          <ChevronRightIcon color={gray} size={18} />
-        </Tap>
-      ))}
-      <T style={s.text}>
-        Green Taxi · {label('gori')} - {label('tbilisi')}
-      </T>
+            <View
+              style={{
+                backgroundColor: green,
+                width: 42,
+                height: 42,
+                borderRadius: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <PhoneIcon color="#ffffff" size={19} />
+            </View>
+            <View style={{ flex: 1, gap: 3 }}>
+              <T style={{ fontSize: 12.5, color: gray }}>{name}</T>
+              <T weight="bold" style={{ fontSize: 17, color: ink, fontVariant: ['tabular-nums'] }}>
+                {number}
+              </T>
+            </View>
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                backgroundColor: '#edf5ee',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <ChevronRightIcon color={green} size={17} />
+            </View>
+          </Tap>
+        ))}
+      </View>
       <View style={s.card}>
-        <T weight="title">{t('როგორ დავჯავშნო?', 'How to book', 'Как оформить заказ')}</T>
+        <T weight="title">{t('როგორ დავჯავშნო', 'How to book', 'Как оформить заказ')}</T>
         <T style={s.text}>
           {t(
             'აირჩიეთ დღე, დრო და ადგილების რაოდენობა. მიუთითეთ მობილურის ნომერი და აყვანის მისამართი გორში. განაცხადს ოპერატორი განიხილავს.',

@@ -24,7 +24,7 @@ import {
   XCircleIcon,
 } from './Icons';
 import { type Booking, stops } from './api';
-import { Page, T, Tap, s, green, gray, ink } from './ui';
+import { Button, Page, T, Tap, s, green, gray, ink } from './ui';
 import { hasDeparted, useOrders } from './orders';
 import { dayLabel } from './schedule';
 import { PushControls } from './PushControls';
@@ -253,30 +253,52 @@ export function History({ alerts = false }: { alerts?: boolean }) {
         </T>
       )}
       {!busy && !error && !incomplete && empty && (
-        <View style={[s.card, { alignItems: 'center', paddingVertical: 32 }]}>
+        <View style={[s.card, { alignItems: 'center', paddingVertical: 30, paddingHorizontal: 20, gap: 14 }]}>
           <View
             style={{
-              width: 52,
-              height: 52,
-              borderRadius: 26,
-              backgroundColor: green,
+              width: 72,
+              height: 72,
+              borderRadius: 36,
+              backgroundColor: '#e7f4e9',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            {alerts ? <BellIcon size={24} color="#ffffff" /> : <TicketIcon size={24} color="#ffffff" />}
+            <View
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: 26,
+                backgroundColor: green,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {alerts ? <BellIcon size={23} color="#ffffff" /> : <TicketIcon size={23} color="#ffffff" />}
+            </View>
           </View>
-          <T weight="semi">
-            {!alerts
-              ? t('ჯერ არ გაქვთ ჯავშანი.', 'You have no trips yet.', 'У вас пока нет поездок.')
-              : more
-                ? t('ბოლო ჯავშნებზე პასუხი ჯერ არ არის.', 'No new decisions yet.', 'Новых ответов пока нет.')
-                : t('ჯერ პასუხი არ მიგიღიათ.', 'No notifications yet.', 'Уведомлений пока нет.')}
-          </T>
+          <View style={{ alignItems: 'center', gap: 6 }}>
+            <T weight="title" style={{ fontSize: 16.5, textAlign: 'center' }}>
+              {!alerts
+                ? t('ჯერ არ გაქვთ ჯავშანი', 'No trips yet', 'У вас пока нет поездок')
+                : more
+                  ? t('ბოლო ჯავშნებზე პასუხი ჯერ არ არის', 'No new decisions yet', 'Новых ответов пока нет')
+                  : t('ჯერ პასუხი არ მიგიღიათ', 'No notifications yet', 'Уведомлений пока нет')}
+            </T>
+            {!alerts && (
+              <T style={[s.text, { fontSize: 13.8, textAlign: 'center' }]}>
+                {t(
+                  'აირჩიეთ სასურველი დრო და გაგზავნეთ განაცხადი გორი → თბილისი',
+                  'Pick a departure time and request your Gori → Tbilisi ride',
+                  'Выберите время отправления и оформите поездку Гори → Тбилиси',
+                )}
+              </T>
+            )}
+          </View>
           {!alerts && (
-            <Tap onPress={() => router.navigate('/')} style={{ minHeight: 44, justifyContent: 'center' }}>
-              <T style={s.link}>{label('book')}</T>
-            </Tap>
+            <View style={{ width: '100%', marginTop: 4 }}>
+              <Button title={label('book')} press={() => router.navigate('/')} />
+            </View>
           )}
         </View>
       )}

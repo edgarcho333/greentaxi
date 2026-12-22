@@ -60,28 +60,25 @@ function TabIcon({
 
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-      {focused && (
-        <View
-          style={{
-            height: 3,
-            width: 30,
-            backgroundColor: green,
-            borderBottomLeftRadius: 3,
-            borderBottomRightRadius: 3,
-            position: 'absolute',
-            top: -8,
-          }}
-        />
-      )}
-      <Animated.View style={[{ paddingHorizontal: 6, paddingVertical: 2 }, capsule]}>
-        <Icon color={color} size={22} />
+      <Animated.View
+        style={[
+          {
+            paddingHorizontal: 15,
+            paddingVertical: 4,
+            borderRadius: 14,
+            backgroundColor: focused ? '#e6f4ea' : 'transparent',
+          },
+          capsule,
+        ]}
+      >
+        <Icon color={color} size={21} />
         {badge > 0 && (
           <Animated.View
             style={[
               {
                 position: 'absolute',
-                top: -4,
-                right: -6,
+                top: -2,
+                right: 3,
                 minWidth: 17,
                 height: 17,
                 borderRadius: 9,

@@ -127,14 +127,14 @@ export function PhoneField({
         onChangeText={(v) => onChange(parsePhone(v, country))}
         maxLength={26}
         placeholder={hint || label('international')}
-        placeholderTextColor="#7b8d80"
+        placeholderTextColor="#91a398"
         selectionColor={green}
         style={{
           flex: 1,
           height: '100%',
-          fontFamily: !hint && !value.digits && index === 0 ? 'FiraGO' : 'InterBold',
-          fontSize: !hint && !value.digits ? Math.max(13, 14 * u) : Math.max(15.5, 16.5 * u),
-          letterSpacing: -0.15,
+          fontFamily: !value.digits ? 'FiraGO' : 'InterBold',
+          fontSize: !value.digits ? 15.5 : Math.max(15.5, 16.5 * u),
+          letterSpacing: !value.digits ? 0 : -0.15,
           paddingVertical: 0,
           paddingHorizontal: (small ? 12 : 15) * u,
           color: ink,

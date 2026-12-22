@@ -101,9 +101,9 @@ function ServiceCard({
           resizeMode="contain"
           style={[
             {
-              width: (car ? 74 : 64) * u,
+              width: (car ? 66 : 60) * u,
               height: height * u,
-              marginLeft: (car ? 6 : 8) * u,
+              marginLeft: (car ? 7 : 8) * u,
             },
             artStyle,
           ]}
@@ -115,18 +115,18 @@ function ServiceCard({
           style={{
             flex: 1,
             fontFamily: lang === 'ka' ? 'BPG' : 'InterBold',
-            fontSize: Math.max(11.5, (lang === 'ka' ? 12.8 : lang === 'ru' ? 13.5 : 14) * u),
+            fontSize: Math.max(11.5, (lang === 'ka' ? 12.6 : lang === 'ru' ? 13.5 : 14) * u),
             letterSpacing: lang === 'ka' ? 0.1 : -0.2,
             lineHeight: Math.max(15, 17 * u),
             includeFontPadding: false,
-            marginLeft: (car ? 5 : small ? 3 : 5) * u,
-            marginRight: (car ? 22 : 10) * u,
+            marginLeft: (car ? 6 : small ? 4 : 6) * u,
+            marginRight: (car ? 22 : 24) * u,
             color: on ? '#064725' : ink,
           }}
         >
           {car ? label(name).replace(' ', '\n') : label(name)}
         </Text>
-        <View style={{ position: 'absolute', right: 8 * u, top: 8 * u }}>
+        <View style={{ position: 'absolute', right: 9 * u, top: 9 * u }}>
           {on ? (
             <Animated.View style={checkStyle}>
               <Tick u={u} size={19} />
@@ -134,12 +134,12 @@ function ServiceCard({
           ) : (
             <View
               style={{
-                width: 17 * u,
-                height: 17 * u,
-                borderRadius: 5.5 * u,
-                borderWidth: 1.4,
-                borderColor: '#c3d0c4',
-                backgroundColor: '#f7faf7',
+                width: 18 * u,
+                height: 18 * u,
+                borderRadius: 9 * u,
+                borderWidth: 1.5,
+                borderColor: '#cbd8cc',
+                backgroundColor: '#f6faf6',
               }}
             />
           )}

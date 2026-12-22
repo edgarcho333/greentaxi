@@ -201,15 +201,16 @@ export function Cover({ scrollY }: { scrollY?: SharedValue<number> }) {
         </Animated.View>
       </View>
 
-      {/* Soft top-edge contrast scrim behind the logo and language pill */}
+      {/* Soft top-edge luminous scrim so the Green Taxi logo reads razor-crisp */}
       <View
         pointerEvents="none"
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 72 * u + top }}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 84 * u + top }}
       >
         <Svg width="100%" height="100%">
           <Defs>
             <LinearGradient id={scrimId} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#ffffff" stopOpacity={0.22} />
+              <Stop offset="0" stopColor="#ffffff" stopOpacity={0.56} />
+              <Stop offset="0.55" stopColor="#ffffff" stopOpacity={0.22} />
               <Stop offset="1" stopColor="#ffffff" stopOpacity={0} />
             </LinearGradient>
           </Defs>

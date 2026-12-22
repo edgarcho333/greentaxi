@@ -41,7 +41,6 @@ import {
   Gradient,
   ShimmerSlots,
   StaggerSlot,
-  Tick,
   center,
   lift,
   paper,
@@ -380,15 +379,13 @@ export default function Home() {
         {!!right && (
           <View
             style={{
-              backgroundColor: '#ffffff',
-              borderWidth: 1,
-              borderColor: '#d9e3d8',
+              backgroundColor: '#e7f4e9',
               borderRadius: 99,
               paddingHorizontal: 10,
               paddingVertical: 3,
             }}
           >
-            <Text style={{ fontFamily: 'FiraGOSemi', fontSize: 11.5, color: ink }}>{right}</Text>
+            <Text style={{ fontFamily: 'FiraGOSemi', fontSize: 11.5, color: '#095a30' }}>{right}</Text>
           </View>
         )}
       </View>
@@ -531,9 +528,8 @@ export default function Home() {
                           {
                             width: '50%',
                             height: routeHeight,
-                            gap: 4 * u,
-                            paddingLeft: 8 * u,
-                            paddingRight: active ? 28 * u : 8 * u,
+                            gap: 5 * u,
+                            paddingHorizontal: 10 * u,
                           },
                         ]}
                       >
@@ -546,11 +542,6 @@ export default function Home() {
                         <Text style={style} maxFontSizeMultiplier={1.05} numberOfLines={1} adjustsFontSizeToFit>
                           {label(back ? 'gori' : 'tbilisi')}
                         </Text>
-                        {active && (
-                          <View style={{ position: 'absolute', right: 9 * u }}>
-                            <Tick u={u} white size={16} />
-                          </View>
-                        )}
                       </Tap>
                     );
                   })}
@@ -651,20 +642,21 @@ export default function Home() {
                                   center,
                                   {
                                     borderRadius: 20,
-                                    backgroundColor: '#eff2ef',
-                                    width: Math.max(30, 32 * u),
-                                    height: Math.max(30, 32 * u),
+                                    backgroundColor: '#e9f2ea',
+                                    width: Math.max(32, 34 * u),
+                                    height: Math.max(32, 34 * u),
                                     borderWidth: 1,
-                                    borderColor: '#d9e1da',
+                                    borderColor: '#cfe0d2',
                                   },
                                 ]}
                                 hitSlop={6}
+                                disabledOpacity={0.42}
                                 haptic="select"
                                 accessibilityLabel={label('less')}
                                 disabled={seats === 1}
                                 onPress={() => count(seats - 1)}
                               >
-                                <Minus size={15 * u} color={ink} strokeWidth={2.2} />
+                                <Minus size={15 * u} color={pine} strokeWidth={2.4} />
                               </Tap>
                               <Animated.Text
                                 accessibilityLiveRegion="polite"
@@ -687,8 +679,8 @@ export default function Home() {
                                   {
                                     borderRadius: 20,
                                     backgroundColor: green,
-                                    width: Math.max(30, 32 * u),
-                                    height: Math.max(30, 32 * u),
+                                    width: Math.max(32, 34 * u),
+                                    height: Math.max(32, 34 * u),
                                   },
                                 ]}
                                 hitSlop={6}
