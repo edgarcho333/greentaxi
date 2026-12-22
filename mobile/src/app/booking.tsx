@@ -26,7 +26,6 @@ import {
   PhoneIcon,
   PinIcon,
 } from '../Icons';
-import { CopyLink } from '../PrivateLinks';
 import { receipt } from '../vault';
 import { hasDeparted, useOrders } from '../orders';
 import { route, Badge, summary } from '../history';
@@ -453,7 +452,6 @@ function Ticket({ id }: { id: number }) {
           >
             <T style={s.link}>{t('ახალი განაცხადი', 'New booking', 'Новый заказ')}</T>
           </Tap>
-          <CopyLink id={id} />
           <PhoneButton />
         </>
       )}

@@ -23,11 +23,10 @@ import {
   TicketIcon,
   XCircleIcon,
 } from './Icons';
-import { type Booking, livePreview, stops } from './api';
+import { type Booking, stops } from './api';
 import { Page, T, Tap, s, green, gray, ink } from './ui';
 import { hasDeparted, useOrders } from './orders';
 import { dayLabel } from './schedule';
-import { ImportLink } from './PrivateLinks';
 import { PushControls } from './PushControls';
 
 type Copy = ReturnType<typeof useLanguage>;
@@ -229,7 +228,6 @@ export function History({ alerts = false }: { alerts?: boolean }) {
             </T>
             <ChevronRightIcon color={gray} size={18} />
           </Tap>
-          {!livePreview && <ImportLink />}
         </>
       )}
       <View style={s.split}>

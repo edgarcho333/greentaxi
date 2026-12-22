@@ -90,13 +90,6 @@ export default function Help() {
         <T weight="title">{label('policy')}</T>
         <T style={s.text}>{label('policyText')}</T>
       </View>
-      <T style={s.text}>
-        {t(
-          'სხვა ტელეფონზე ჯავშნის გასახსნელად დეტალებიდან დააკოპირეთ პირადი ბმული და გახსენით „ჩემი მგზავრობები“. ბმული საიდუმლოდ შეინახეთ. მისი მფლობელი ჯავშნის ნახვას და გაუქმებას შეძლებს.',
-          'To open a trip on another phone, copy the private link from the booking and open My trips. Keep the link private. Anyone with it can view and cancel your booking.',
-          'Чтобы открыть заказ на другом телефоне, скопируйте личную ссылку из заказа и откройте «Мои поездки». Не передавайте ссылку другим. По ней можно увидеть и отменить заказ.',
-        )}
-      </T>
       <View style={[s.card, { paddingVertical: 6, gap: 0 }]}>
         {legalLinks.map(({ title, url, Icon }, index) => (
           <Tap
