@@ -19,7 +19,7 @@
       "package": "ge.greentaxi.passenger",
       "adaptiveIcon": {
         "foregroundImage": "./assets/leaf.png",
-        "backgroundColor": "#103C34"
+        "backgroundColor": "#07572A"
       },
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -37,16 +37,16 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#103C34",
+          "backgroundColor": "#07572A",
           "image": "./assets/leaf.png",
-          "imageWidth": 160
+          "imageWidth": 180
         }
       ],
       [
         "expo-notifications",
         {
           "icon": "./assets/notification.png",
-          "color": "#00684F",
+          "color": "#0A6334",
           "defaultChannel": "bookings"
         }
       ]
