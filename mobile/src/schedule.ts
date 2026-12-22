@@ -1,13 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { departures, explain, offline } from './api';
+import { departures, explain, offline, type Service, type SlotInfo } from './api';
 
 type Schedule = Awaited<ReturnType<typeof departures>>;
 const departureAt = (day: string, time: string) => Date.parse(day + 'T' + time + ':00+04:00');
 const serverTime = (list: Schedule) => Date.parse(list.window.serverNow) + performance.now() - list.at;
 const unavailable = 'არჩეული რეისი აღარ არის ხელმისაწვდომი. აირჩიეთ სხვა დრო. სხვა მონაცემები შენახულია.';
 
-export function useSchedule() {
+function slotFits(slot: SlotInfo, kind: Service, seats: number): boolean {
+  if (!slot.totalSeats || slot.totalSeats <= 0) return true;
+  if (slot.freeSeats !== undefined && slot.freeSeats <= 0) return false;
+  if (kind === 'passenger' && slot.freeSeats !== undefined && slot.freeSeats < seats) return false;
+  if (kind === 'whole_car' && slot.freeWholeCars !== undefined && slot.freeWholeCars <= 0) return false;
+  return true;
+}
+
+export function useSchedule(filter: { kind: Service; seats: number } = { kind: 'passenger', seats: 1 }) {
+  const { kind, seats } = filter;
+  const filterRef = useRef({ kind, seats });
+  useEffect(() => {
+    filterRef.current = { kind, seats };
+  }, [kind, seats]);
   const [requested, choose] = useState('');
   const [time, select] = useState('');
   const selected = useRef('');
@@ -41,6 +54,20 @@ export function useSchedule() {
   const [checking, setChecking] = useState(true);
   const reload = useRef<() => void>(() => {});
 
+  const times = useMemo(() => {
+    if (!list || date !== list.date) return [];
+    return list.slots.filter((slot) => slotFits(slot, kind, seats)).map((slot) => slot.time);
+  }, [list, date, kind, seats]);
+
+  useEffect(() => {
+    if (!list || date !== list.date) return;
+    if (selected.current && !times.includes(selected.current)) {
+      lost(times);
+    } else if (!selected.current && auto.current && times.length) {
+      autoPick(times[0]);
+    }
+  }, [list, date, times, lost]);
+
   // Expiry belongs to the last snapshot, independent of connection or request state.
   // Retrying a failed refresh must not cancel the expiry timer.
   useEffect(() => {
@@ -49,9 +76,13 @@ export function useSchedule() {
     const timer = setTimeout(
       () => {
         const now = serverTime(list);
-        const times = list.times.filter((t) => departureAt(date, t) > now);
-        if (selected.current && !times.includes(selected.current)) lost(times);
-        setList((current) => (current === list ? { ...list, times } : current));
+        const remainingSlots = list.slots.filter((s) => departureAt(date, s.time) > now);
+        const remainingTimes = remainingSlots.map((s) => s.time);
+        const visible = remainingSlots
+          .filter((s) => slotFits(s, filterRef.current.kind, filterRef.current.seats))
+          .map((s) => s.time);
+        if (selected.current && !visible.includes(selected.current)) lost(visible);
+        setList((current) => (current === list ? { ...list, slots: remainingSlots, times: remainingTimes } : current));
       },
       Math.max(0, first - serverTime(list)) + 20,
     );
@@ -74,6 +105,9 @@ export function useSchedule() {
       try {
         const next = await departures(requested, force);
         if (!alive || serial !== id) return;
+        const nextVisible = next.slots
+          .filter((s) => slotFits(s, filterRef.current.kind, filterRef.current.seats))
+          .map((s) => s.time);
         // The server controls which departures the public can request.
         if (!next.times.length && next.date === next.window.today && !selected.current) {
           setList(next);
@@ -88,8 +122,8 @@ export function useSchedule() {
           choose('');
           setTime('');
           announce('დღე შეიცვალა. აირჩიეთ გამგზავრების დრო. სხვა მონაცემები შენახულია.');
-        } else if (selected.current && !next.times.includes(selected.current)) lost(next.times);
-        else if (initial && !selected.current && next.times.length) autoPick(next.times[0]);
+        } else if (selected.current && !nextVisible.includes(selected.current)) lost(nextVisible);
+        else if (initial && !selected.current && nextVisible.length) autoPick(nextVisible[0]);
         initial = false;
         previousDay = next.date;
         setList(next);
@@ -160,7 +194,7 @@ export function useSchedule() {
     days: list?.window,
     terminal: list?.terminal,
     notice,
-    times: date === list?.date ? list.times : [],
+    times,
     loading: !error && list?.date !== date,
     checking,
     refresh: () => reload.current(),

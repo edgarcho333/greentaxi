@@ -55,7 +55,9 @@ import { PhoneField, parsePhone, phoneValue } from '../PhoneField';
 import { Services } from '../ServiceArt';
 
 export default function Home() {
-  const q = useSchedule();
+  const [seats, count] = useState(1);
+  const [kind, type] = useState<Service>('passenger');
+  const q = useSchedule({ kind, seats });
   const { lang, label, t } = useLanguage();
   const showToast = useToast();
   const reduce = useReducedMotion();
@@ -82,10 +84,8 @@ export default function Home() {
   const [policy, showPolicy] = useState(false);
   const [phone, setPhone] = useState(() => parsePhone(''));
   const [address, setAddress] = useState('');
-  const [seats, count] = useState(1);
   const [luggage, bag] = useState(false);
   const [dog, pet] = useState(false);
-  const [kind, type] = useState<Service>('passenger');
   const [error, report] = useState('');
   const [retry, setRetry] = useState<Attempt | null>(null);
   const [busy, wait] = useState(false);

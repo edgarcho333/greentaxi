@@ -8,7 +8,15 @@ export type Stop = { id: number; name: string; address: string; active: boolean 
 export type { PublicBookingWindow } from '../shared/public-booking';
 import type { PublicBookingWindow } from '../shared/public-booking';
 export type PublicConfig = { stops: Stop[]; didubeName: string; didubeAddress: string; bookingWindow?: PublicBookingWindow };
-export type Slot = { time: string; active: boolean; bookingCount: number; seatCount: number };
+export type Slot = {
+  time: string;
+  active: boolean;
+  bookingCount: number;
+  seatCount: number;
+  totalSeats?: number;
+  freeSeats?: number;
+  freeWholeCars?: number;
+};
 export type PublicSlots = { slots: Slot[]; bookingWindow: PublicBookingWindow };
 export type PublicBookingManagement = {
   booking: {

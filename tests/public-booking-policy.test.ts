@@ -180,3 +180,61 @@ test('idempotent public retries survive a later day and rejected tomorrow aftern
     assert.equal((await f.db.prepare('SELECT COUNT(*) AS count FROM bookings').get())!.count, 2);
   });
 });
+
+test('public slots hide fully booked departures once drivers are assigned and report remaining seats', async () => {
+  await isolated(async f => {
+    // Assign one 7-seat roster driver (id 1 = რეზო, 7 seats) to 09:30 on DAY.
+    const cap0 = await f.ok(`/admin/trips/capacity?direction=gori-tbilisi&date=${DAY}&time=09:30`);
+    await f.ok('/admin/trips/drivers', 'POST', {
+      direction: 'gori-tbilisi', date: DAY, time: '09:30', action: 'add', driverIds: [1], expectedRevision: cap0.revision,
+    });
+    // Unassigned 13:00 stays open; assigned 09:30 reports 7 free seats and 1 free whole car.
+    const before = await f.ok(`/public/slots?direction=gori-tbilisi&date=${DAY}`);
+    const slot0930 = before.slots.find((s: any) => s.time === '09:30');
+    const slot1300 = before.slots.find((s: any) => s.time === '13:00');
+    assert.ok(slot0930); assert.ok(slot1300);
+    assert.equal(slot0930.totalSeats, 7); assert.equal(slot0930.freeSeats, 7); assert.equal(slot0930.freeWholeCars, 1);
+    assert.equal(slot1300.totalSeats, undefined);
+
+    // Waiting (unconfirmed) public bookings must not consume public availability.
+    await submit(f, { requestedTime: '09:30', seats: 4 });
+    const withWaiting = (await f.ok(`/public/slots?direction=gori-tbilisi&date=${DAY}`)).slots.find((s: any) => s.time === '09:30');
+    assert.equal(withWaiting.freeSeats, 7);
+
+    // Confirm 5 seats: 09:30 stays visible with 2 free seats and 0 free whole cars.
+    const five = await f.ok('/admin/bookings', 'POST', {
+      direction: 'gori-tbilisi', requestedDate: DAY, requestedTime: '09:30', seats: 5,
+      phone: '555981111', goriAddress: 'გორი, ადგილის ტესტი 1',
+    });
+    const partial = (await f.ok(`/public/slots?direction=gori-tbilisi&date=${DAY}`)).slots.find((s: any) => s.time === '09:30');
+    assert.equal(partial.totalSeats, 7); assert.equal(partial.freeSeats, 2); assert.equal(partial.freeWholeCars, 0);
+
+    // Confirm 2 more seats (7/7 full): 09:30 disappears from public slots while 13:00 stays visible.
+    const two = await f.ok('/admin/bookings', 'POST', {
+      direction: 'gori-tbilisi', requestedDate: DAY, requestedTime: '09:30', seats: 2,
+      phone: '555981112', goriAddress: 'გორი, ადგილის ტესტი 2',
+    });
+    const full = await f.ok(`/public/slots?direction=gori-tbilisi&date=${DAY}`);
+    assert.equal(full.slots.some((s: any) => s.time === '09:30'), false);
+    assert.equal(full.slots.some((s: any) => s.time === '13:00'), true);
+
+    // Cancelling/deleting the 2-seat booking re-opens 09:30 with 2 free seats.
+    await f.ok(`/admin/bookings/${two.id}/delete`, 'POST');
+    const reopened = (await f.ok(`/public/slots?direction=gori-tbilisi&date=${DAY}`)).slots.find((s: any) => s.time === '09:30');
+    assert.ok(reopened); assert.equal(reopened.freeSeats, 2);
+
+    // A whole-car reservation filling the only car on 13:00 also hides 13:00.
+    const wholeReq = await submit(f, { requestedTime: '13:00', bookingType: 'whole_car', seats: 0 });
+    const wholeRow = await stored(f, wholeReq.data.id);
+    const car = (await f.ok(`/admin/trips/whole-car-options?direction=gori-tbilisi&date=${DAY}&time=13:00`)).drivers[0];
+    const edited = await f.ok(`/admin/website-bookings/${wholeRow.id}`, 'PATCH', {
+      expectedUpdatedAt: wholeRow.updatedAt, assignedVehicleKey: car.key, expectedVehicleRevision: car.revision,
+    }, mutationKey());
+    await f.ok(`/admin/website-bookings/${wholeRow.id}/confirm`, 'POST', {
+      expectedUpdatedAt: edited.updatedAt, expectedVehicleRevision: car.revision,
+    }, mutationKey());
+    const afterWholeCar = await f.ok(`/public/slots?direction=gori-tbilisi&date=${DAY}`);
+    assert.equal(afterWholeCar.slots.some((s: any) => s.time === '13:00'), false);
+    assert.ok(five.id > 0);
+  });
+});

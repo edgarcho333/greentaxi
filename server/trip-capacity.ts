@@ -36,3 +36,53 @@ export async function readTripCapacity(database: Database, date: string, time: s
     availableDrivers: schedule.drivers.filter(driver => !driver.declined),
   };
 }
+
+export type DaySlotCapacity = { totalSeats: number; freeSeats: number; freeWholeCars: number };
+
+/** Batched per-day capacity calculation for public slot filtering (constant query count). */
+export async function readDaySlotCapacities(
+  database: Database,
+  date: string,
+  times: readonly string[],
+): Promise<Map<string, DaySlotCapacity>> {
+  const result = new Map<string, DaySlotCapacity>();
+  if (times.length === 0) return result;
+  const schedule = await readDriverSchedule(database, date, times);
+  const temporaryRows = await database.prepare(
+    'SELECT id,time,name,capacity,sort_order FROM temporary_trip_drivers WHERE direction=? AND date=? AND removed_at IS NULL ORDER BY sort_order,id',
+  ).all(DRIVER_DIRECTION, date);
+  const countRows = await database.prepare(
+    "SELECT assigned_time AS time, COALESCE(SUM(seats),0) AS seats FROM bookings WHERE direction=? AND assigned_date=? AND status='confirmed' AND deleted_at IS NULL GROUP BY assigned_time",
+  ).all(DRIVER_DIRECTION, date);
+  const reservationRows = await database.prepare(
+    "SELECT id,assigned_time AS time,assigned_vehicle_key,seats FROM bookings WHERE direction=? AND assigned_date=? AND booking_type='whole_car' AND status='confirmed' AND deleted_at IS NULL",
+  ).all(DRIVER_DIRECTION, date);
+
+  const bookedByTime = new Map<string, number>();
+  for (const row of countRows) bookedByTime.set(String(row.time), Number(row.seats ?? 0));
+
+  for (const slotTime of times) {
+    const tempForTime = temporaryRows.filter(row => String(row.time) === slotTime);
+    const assigned = [
+      ...schedule.drivers
+        .filter(driver => !driver.declined && (driver.assignedTimes ?? []).includes(slotTime))
+        .map(driver => ({ key: `roster:${driver.id}`, name: driver.name, capacity: driver.capacity, active: true })),
+      ...tempForTime.map(row => ({ key: `temporary:${row.id}`, name: String(row.name), capacity: Number(row.capacity), active: true })),
+    ];
+    if (assigned.length === 0) {
+      result.set(slotTime, { totalSeats: 0, freeSeats: 0, freeWholeCars: 0 });
+      continue;
+    }
+    const reservations = reservationRows.filter(row => String(row.time) === slotTime);
+    const bookedSeats = bookedByTime.get(slotTime) ?? 0;
+    const reservedSeats = reservations.reduce((sum, row) => sum + Number(row.seats ?? 0), 0);
+    const shared = calculateTripCapacity(
+      assigned.filter(car => !reservations.some(row => row.assigned_vehicle_key === car.key)),
+      Math.max(0, bookedSeats - reservedSeats),
+    );
+    const totalSeats = assigned.reduce((sum, car) => sum + car.capacity, 0);
+    const freeWholeCars = shared.drivers.filter(car => car.filledSeats === 0).length;
+    result.set(slotTime, { totalSeats, freeSeats: shared.freeSeats, freeWholeCars });
+  }
+  return result;
+}

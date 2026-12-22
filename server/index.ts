@@ -9,7 +9,7 @@ import { migratePassengerAddresses, migratePhoneStorage, migratePickupMemory, re
 import { comparePassengerTrips, listPassengers, passengerBookings, passengerSummary } from './passengers.js';
 import { addDriverTripAssignment, readDriverSchedule, removeDriverTripAssignment } from './drivers.js';
 import { DRIVER_DIRECTION } from '../shared/driver-rotation.js';
-import { readTripCapacity } from './trip-capacity.js';
+import { readDaySlotCapacities, readTripCapacity } from './trip-capacity.js';
 import { readWholeCarOptions } from './whole-car-options.js';
 import { mountDriverPortal } from './driver-portal.js';
 import { DriverAccountError, setDriverPhone } from './driver-accounts.js';
@@ -517,8 +517,21 @@ export async function createApp(options: Options = {}) {
     const d = direction(req.query.direction);
     const day = date(req.query.date);
     const window = publicTripWindow(d, day);
-    const slots = (await schedule(d, day)).slots.filter(slot => slot.active && future(day, slot.time)
+    const scheduled = await schedule(d, day);
+    const activeTimes = scheduled.slots.filter(slot => slot.active).map(slot => slot.time);
+    const baseSlots = scheduled.slots.filter(slot => slot.active && future(day, slot.time)
       && (day !== window.tomorrow || slot.time <= window.tomorrowMaxTime));
+    const capacities = d === DRIVER_DIRECTION && baseSlots.length > 0
+      ? await readDaySlotCapacities(db, day, activeTimes)
+      : new Map<string, { totalSeats: number; freeSeats: number; freeWholeCars: number }>();
+    const slots = baseSlots
+      .map(slot => {
+        const cap = capacities.get(slot.time);
+        return cap && cap.totalSeats > 0
+          ? { ...slot, totalSeats: cap.totalSeats, freeSeats: cap.freeSeats, freeWholeCars: cap.freeWholeCars }
+          : slot;
+      })
+      .filter(slot => !(slot.totalSeats !== undefined && slot.totalSeats > 0 && slot.freeSeats !== undefined && slot.freeSeats <= 0));
     res.json({ slots, bookingWindow: window });
   });
   app.post('/api/bookings', rateLimit('public-booking', 40, 15 * 60 * 1000), async (req, res) => {

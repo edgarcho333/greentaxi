@@ -110,13 +110,20 @@ async function request<T>(
   }
 }
 
+export type SlotInfo = {
+  time: string;
+  active: boolean;
+  totalSeats?: number;
+  freeSeats?: number;
+  freeWholeCars?: number;
+};
 type PublicConfig = {
   bookingWindow: DayWindow;
   didubeName: string;
   didubeAddress: string;
 };
 let cachedConfig: { data: PublicConfig; at: number } | null = null;
-const cachedSlots = new Map<string, { slots: { time: string; active: boolean }[]; window: DayWindow; at: number }>();
+const cachedSlots = new Map<string, { slots: SlotInfo[]; window: DayWindow; at: number }>();
 
 async function loadConfig(force = false): Promise<PublicConfig> {
   if (!force && cachedConfig && performance.now() - cachedConfig.at < 45_000) return cachedConfig.data;
@@ -129,7 +136,7 @@ async function loadSlots(date: string, force = false) {
   const hit = cachedSlots.get(date);
   if (!force && hit && performance.now() - hit.at < 20_000) return hit;
   const { slots, bookingWindow: window } = await request<{
-    slots: { time: string; active: boolean }[];
+    slots: SlotInfo[];
     bookingWindow: DayWindow;
   }>('/public/slots?direction=gori-tbilisi&date=' + encodeURIComponent(date));
   const entry = { slots, window, at: performance.now() };
@@ -147,18 +154,19 @@ export async function departures(chosen: string, force = false) {
   const now = Date.parse(window.serverNow);
   if (!Number.isFinite(now) || (date !== window.today && date !== window.tomorrow))
     throw new Error('Invalid booking window');
+  const open = slots.filter(
+    (s) =>
+      s.active &&
+      !(s.totalSeats && s.totalSeats > 0 && s.freeSeats !== undefined && s.freeSeats <= 0) &&
+      Date.parse(date + 'T' + s.time + ':00+04:00') > now &&
+      (date === window.today || s.time <= window.tomorrowMaxTime),
+  );
   return {
     window,
     date,
     terminal: destination(didubeName, didubeAddress),
-    times: slots
-      .filter(
-        (s) =>
-          s.active &&
-          Date.parse(date + 'T' + s.time + ':00+04:00') > now &&
-          (date === window.today || s.time <= window.tomorrowMaxTime),
-      )
-      .map((s) => s.time),
+    slots: open,
+    times: open.map((s) => s.time),
     at: performance.now(),
   };
 }

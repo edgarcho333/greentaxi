@@ -63,7 +63,12 @@ export default function BookingPage() {
   const slotKey = `${date}:${currentDay}`;
   const maxTomorrowTime = bookingWindow?.tomorrowMaxTime ?? '13:00';
   const currentSlots = slotsState.key === slotKey ? slotsState.slots.filter(slot => slot.active && future(date, slot.time, serverTime)
-    && (date === currentDay || date === tomorrow && slot.time <= maxTomorrowTime)) : [];
+    && (date === currentDay || date === tomorrow && slot.time <= maxTomorrowTime)
+    && !(slot.totalSeats && slot.totalSeats > 0 && (
+      (slot.freeSeats !== undefined && slot.freeSeats <= 0)
+      || (bookingType === 'passenger' && slot.freeSeats !== undefined && slot.freeSeats < seats)
+      || (bookingType === 'whole_car' && slot.freeWholeCars !== undefined && slot.freeWholeCars <= 0)
+    ))) : [];
   const loadingSlots = slotsState.key !== slotKey || slotsState.loading && !slotsState.slots.length;
   const locked = submitting || retryPending;
 
