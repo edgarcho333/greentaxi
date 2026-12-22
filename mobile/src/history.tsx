@@ -24,7 +24,7 @@ import {
   XCircleIcon,
 } from './Icons';
 import { type Booking, stops } from './api';
-import { Button, Page, T, Tap, s, green, gray, ink } from './ui';
+import { Button, Page, T, Tap, s, green, gray, ink, pine } from './ui';
 import { hasDeparted, useOrders } from './orders';
 import { dayLabel } from './schedule';
 import { PushControls } from './PushControls';
@@ -340,7 +340,7 @@ export function History({ alerts = false }: { alerts?: boolean }) {
                       </View>
                       {b && (
                         <>
-                          <T style={s.title}>
+                          <T weight="bold" style={{ fontSize: 15.5, color: pine, fontVariant: ['tabular-nums'] }}>
                             {dayLabel(b.date, lang)} {b.date.slice(0, 4)} · {b.time}
                           </T>
                           <Badge b={b} ended={!!data && !isActive({ id, data })} />

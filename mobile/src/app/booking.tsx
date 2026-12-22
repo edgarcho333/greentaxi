@@ -239,7 +239,7 @@ function Ticket({ id }: { id: number }) {
                 </View>
               </View>
               <View style={[s.split, { alignItems: 'baseline' }]}>
-                <T weight="title" style={{ fontSize: 27, color: '#ffffff', fontVariant: ['tabular-nums'] }}>
+                <T style={{ fontFamily: 'InterBold', fontSize: 27, color: '#ffffff', fontVariant: ['tabular-nums'] }}>
                   {b.time}
                 </T>
                 <T weight="semi" style={{ color: '#e6f2ea', fontSize: 14.5 }}>
@@ -349,7 +349,7 @@ function Ticket({ id }: { id: number }) {
                   {t('უფასო გაუქმების ბოლო ვადა', 'Free cancellation until', 'Бесплатная отмена до')}
                 </T>
               </View>
-              <T style={s.title}>{deadlineLabel(deadline)}</T>
+              <T style={[s.title, { fontFamily: 'InterBold', fontVariant: ['tabular-nums'] }]}>{deadlineLabel(deadline)}</T>
               <DeadlineBar deadline={deadline} now={serverNow} />
               <T style={s.text}>
                 {t(
