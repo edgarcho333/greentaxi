@@ -22,7 +22,7 @@ export type DatabaseOptions = { dbPath?: string; databaseUrl?: string; productio
 
 type SqlPart = { kind: 'code' | 'quoted' | 'comment'; text: string };
 type Migration = { version: number; name: string; sql: string; checksum: string };
-const ID_TABLES = new Set(['users', 'stops', 'bookings', 'audit_log', 'call_devices', 'call_inquiries']);
+const ID_TABLES = new Set(['users', 'stops', 'bookings', 'audit_log', 'call_devices', 'call_inquiries', 'push_broadcasts']);
 const MIGRATION_LOCK = [817305621, 1] as const;
 const TRANSACTION_LOCK = [817305621, 2] as const;
 

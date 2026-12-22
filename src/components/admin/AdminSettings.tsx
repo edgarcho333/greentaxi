@@ -3,6 +3,7 @@ import { AlertCircle, CalendarDays, Check, CheckCircle2, Clock3, Copy, LoaderCir
 import { addDays, directions, request, today, type CallDevice, type Direction, type Schedule, type Stop, type User } from '../../api';
 import DriverRoster from './DriverRoster';
 import DriversPrint from './DriversPrint';
+import PushBroadcastPanel from './PushBroadcastPanel';
 import { CallDeviceConnectionBadge, CallDeviceTelemetry, callDeviceTime, useCallDevices } from './CallPhoneStatus';
 import './settings.css';
 
@@ -283,6 +284,8 @@ export default function AdminSettings({ onChange }: { onChange: () => void }) {
         </div><div className="admin-config-subsection admin-config-didube"><span className="admin-config-eyebrow">გორი → თბილისი</span><h3>დიდუბის ჩამოსვლის პუნქტი</h3><p>თბილისში ყველა მგზავრი ამ ერთ პუნქტში ჩამოდის. გორში მისამართს თავად მიუთითებს.</p><label>პუნქტის სახელი<input value={locations.didubeName} onChange={event => setLocations({ ...locations, didubeName: event.target.value })} maxLength={120} disabled={!!locationBusy} /></label><label>ზუსტი მისამართი<textarea rows={3} value={locations.didubeAddress} onChange={event => setLocations({ ...locations, didubeAddress: event.target.value })} placeholder="მიუთითეთ დიდუბის ზუსტი მისამართი" maxLength={500} disabled={!!locationBusy} /></label><button type="button" className="admin-config-button primary" onClick={saveDidube} disabled={!!locationBusy || locations.didubeName.trim().length < 2 || locations.didubeAddress.trim().length < 3}>{locationBusy === 'didube' ? loadingIcon : <Save size={16} />}მისამართის შენახვა</button><div className="admin-config-route-note"><MapPin size={17} /><span>გორში ჩასხდომა და ჩამოსვლა ხდება მგზავრის მიერ მითითებულ მისამართზე, ქალაქის ფარგლებში.</span></div></div></div>
       </>}
     </section>
+
+    <PushBroadcastPanel />
 
     <section className="admin-config-card admin-config-devices">
       <div className="admin-config-heading"><div className="admin-config-icon"><Smartphone size={23} /></div><div><h2>ტელეფონის დაკავშირება</h2><p>პასუხგაცემული შემომავალი SIM ზარები ოპერატორის Android ტელეფონიდან.</p></div></div>

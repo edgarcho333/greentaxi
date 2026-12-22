@@ -6,6 +6,7 @@ import { normalizePhone } from '../shared/phone.js';
 import type { Database, DatabaseRow } from './database.js';
 
 import { clearPassengerDecision, storePassengerSubscription } from './passenger-push-queue.js';
+import { removePushDevice, upsertPushDevice } from './passenger-broadcast-push.js';
 import { scheduleReminders } from './passenger-reminders.js';
 import { getPublicPushKey, validateBrowserPushSubscription, validateExpoPushToken } from './passenger-web-push.js';
 
@@ -121,6 +122,7 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
       if (!await storePassengerSubscription(database, row.id, subscription, now())) {
         reject(409, 'ამ ჯავშნისთვის მოწყობილობების ლიმიტი შევსებულია.', 'DEVICE_LIMIT');
       }
+      await upsertPushDevice(database, token!, { previousToken, now: now() });
     });
     res.json({ subscribed: true });
   });
@@ -130,6 +132,7 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
     if (!token) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
     await database.prepare('DELETE FROM passenger_push_subscriptions WHERE booking_id=? AND endpoint_hash=?')
       .run(row.id, createHash('sha256').update(token!).digest('hex'));
+    await removePushDevice(database, token!);
     res.json({ subscribed: false });
   });
   app.post('/api/public/bookings/:id/cancel', requireFormat, rateLimit('public-booking-cancel', 40, 15 * 60 * 1_000), async (req, res) => {

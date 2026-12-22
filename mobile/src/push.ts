@@ -2,14 +2,17 @@ import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { isDevice } from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
-import { ApiError, livePreview, subscribe, unsubscribe, type Receipt } from './api';
+import { ApiError, livePreview, registerDevice, subscribe, unregisterDevice, unsubscribe, type Receipt } from './api';
 import { ids, receipt } from './vault';
 import { clearAllReminders } from './reminders';
 const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
 export const supported =
   !livePreview && Platform.OS !== 'web' && isDevice && !!projectId && Constants.appOwnership !== 'expo';
 const sent = new Map<number, string>();
+let sentDeviceToken: string | null = null;
 const preferenceKey = 'push.preference';
+const deviceTokenKey = 'push.device';
+const devicePendingKey = 'push.device.pending';
 const tokenKey = (id: number) => 'push.' + id;
 const pendingKey = (id: number) => 'push.pending.' + id;
 const save = (key: string, value: string) =>
@@ -31,14 +34,28 @@ function serial<T>(work: () => Promise<T>) {
 export async function pushState(waiting: number[]) {
   const preference = await get(preferenceKey);
   const attached = await Promise.all(waiting.map((id) => get(tokenKey(id))));
+  const deviceToken = await get(deviceTokenKey);
   const notifications = await import('expo-notifications');
   const permission = await notifications.getPermissionsAsync();
   return {
     removing: preference === 'removing',
-    enabled: preference === 'enabled' || (!preference && attached.some(Boolean)),
+    enabled: preference === 'enabled' || (!preference && (!!deviceToken || attached.some(Boolean))),
     unregistered: attached.some((token) => !token),
     denied: !permission.granted && !permission.canAskAgain,
   };
+}
+
+async function saveDeviceRegistration(data: string, locale = 'ka') {
+  if (sentDeviceToken === data) return;
+  const previous = await get(deviceTokenKey);
+  const pending = await get(devicePendingKey);
+  if (pending && pending !== previous && pending !== data) await unregisterDevice(pending);
+  if (previous !== data) await save(devicePendingKey, data);
+  const platform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'unknown';
+  await registerDevice(data, previous, platform, locale);
+  if (previous !== data) await save(deviceTokenKey, data);
+  if (previous !== data || pending) await SecureStore.deleteItemAsync(devicePendingKey);
+  sentDeviceToken = data;
 }
 
 async function revokeAll() {
@@ -46,7 +63,18 @@ async function revokeAll() {
   // for a later retry even when their booking has already been decided.
   await save(preferenceKey, 'removing');
   sent.clear();
+  sentDeviceToken = null;
   let failures = 0;
+  try {
+    const deviceKeys = [deviceTokenKey, devicePendingKey];
+    const deviceTokens = new Set(
+      (await Promise.all(deviceKeys.map((key) => get(key)))).filter((token) => token !== null),
+    );
+    for (const token of deviceTokens) await unregisterDevice(token);
+    for (const key of deviceKeys) await SecureStore.deleteItemAsync(key);
+  } catch {
+    failures++;
+  }
   for (const id of await ids()) {
     try {
       const keys = [tokenKey(id), pendingKey(id)];
@@ -68,9 +96,30 @@ async function revokeAll() {
 }
 export const disablePush = () => serial(revokeAll);
 
+// Register this device for general announcements whenever notification
+// permission is already granted and the passenger has not opted out.
+export function syncDevicePush(locale = 'ka') {
+  return serial(async () => {
+    if (!supported) return false;
+    const preference = await get(preferenceKey);
+    if (preference === 'removing' || preference === 'disabled') return false;
+    const n = await import('expo-notifications');
+    const permission = await n.getPermissionsAsync();
+    if (!permission.granted) return false;
+    if (Platform.OS === 'android')
+      await n.setNotificationChannelAsync('bookings', {
+        name: 'ჯავშნები',
+        importance: n.AndroidImportance.HIGH,
+      });
+    const { data } = await n.getExpoPushTokenAsync({ projectId });
+    await saveDeviceRegistration(data, locale);
+    return true;
+  });
+}
+
 // true = an order just created here. false = background refresh/rotation.
 // Only a specific action in PushControls reverses a previous opt-out.
-export function enablePush(tickets: Receipt[], ask: boolean | 'opt-in', onChanged: () => void) {
+export function enablePush(tickets: Receipt[], ask: boolean | 'opt-in', onChanged: () => void, locale = 'ka') {
   return serial(async () => {
     if (!supported) return false;
     const preference = await get(preferenceKey);
@@ -95,10 +144,15 @@ export function enablePush(tickets: Receipt[], ask: boolean | 'opt-in', onChange
     if (!permission.granted && ask) permission = await n.requestPermissionsAsync();
     if (!permission.granted) return false;
     if (preference !== 'enabled') await save(preferenceKey, 'enabled');
+    const { data } = await n.getExpoPushTokenAsync({ projectId });
+    let changed = false;
+    let failures = 0;
+    try {
+      await saveDeviceRegistration(data, locale);
+    } catch {
+      failures++;
+    }
     if (eligible.length) {
-      const { data } = await n.getExpoPushTokenAsync({ projectId });
-      let changed = false;
-      let failures = 0;
       for (const { link: r, previous, pending } of eligible) {
         if (sent.get(r.id) === data) continue;
         try {
@@ -114,9 +168,9 @@ export function enablePush(tickets: Receipt[], ask: boolean | 'opt-in', onChange
           else failures++;
         }
       }
-      if (changed) onChanged();
-      if (failures) throw new Error('Some subscriptions could not be saved');
     }
+    if (changed) onChanged();
+    if (failures) throw new Error('Some subscriptions could not be saved');
     return true;
   });
 }
@@ -136,7 +190,10 @@ export function observePush(open: (id: number) => void, refresh: () => void) {
   listeners.push(
     AppState.addEventListener('change', (state) => {
       if (state === 'active') retryOptOut();
-      else if (state === 'background') sent.clear();
+      else if (state === 'background') {
+        sent.clear();
+        sentDeviceToken = null;
+      }
     }),
   );
   void import('expo-notifications')
@@ -164,6 +221,7 @@ export function observePush(open: (id: number) => void, refresh: () => void) {
         n.addNotificationResponseReceivedListener(onTap),
         n.addPushTokenListener(() => {
           sent.clear();
+          sentDeviceToken = null;
           refresh();
         }),
       );

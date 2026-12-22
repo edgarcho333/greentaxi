@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { router } from 'expo-router';
 import { ApiError, readOrder, type Snapshot, explain, type Receipt } from './api';
 import { ids, receipt } from './vault';
-import { observePush, enablePush } from './push';
+import { observePush, enablePush, syncDevicePush } from './push';
 import { syncReminders } from './reminders';
 import { useToast } from './Toast';
 import { useLanguage } from './language';
@@ -19,13 +19,15 @@ export function hasDeparted(data: Snapshot, elapsed = 0) {
 
 function useOrdersState() {
   const showToast = useToast();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
   const toastRef = useRef(showToast);
   const tRef = useRef(t);
   useEffect(() => {
+    langRef.current = lang;
     toastRef.current = showToast;
     tRef.current = t;
-  }, [showToast, t]);
+  }, [lang, showToast, t]);
   const [orders, setOrders] = useState<Item[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -130,10 +132,16 @@ function useOrdersState() {
         setMore(saved.length > limit);
         setError('');
         void syncReminders(results.flatMap((o) => (o.data ? [o.data] : [])));
+        void syncDevicePush(langRef.current).catch(() => {});
         if (waiting.length)
-          void enablePush(waiting, false, () => {
-            if (fresh()) void loadOrders(focusId);
-          }).catch(() => {
+          void enablePush(
+            waiting,
+            false,
+            () => {
+              if (fresh()) void loadOrders(focusId);
+            },
+            langRef.current,
+          ).catch(() => {
             if (fresh()) setError('ყველა ჯავშანზე შეტყობინება ვერ ჩაირთო. გადაამოწმეთ სტატუსი აპში.');
           });
       } catch {

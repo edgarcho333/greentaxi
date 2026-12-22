@@ -20,8 +20,9 @@ import { PUBLIC_BOOKING_DIRECTION, publicBookingWindow, type PublicBookingWindow
 import { issuePublicBookingAccess, mountPublicBookingManagement } from './public-booking-management.js';
 
 import { clearPassengerDecision, drainPassengerPush, pushDueSql, queuePassengerDecision } from './passenger-push-queue.js';
+import { readPushBroadcastSummary, removePushDevice, sendPushBroadcast, upsertPushDevice, type PushBroadcastDeliver } from './passenger-broadcast-push.js';
 import { reminderDueSql, scheduleReminders, sendPassengerReminders } from './passenger-reminders.js';
-import { getPublicPushKey, type sendBookingPush } from './passenger-web-push.js';
+import { getPublicPushKey, validateExpoPushToken, type sendBookingPush } from './passenger-web-push.js';
 
 const scrypt = promisify(scryptCallback);
 const DIRECTIONS: Direction[] = ['gori-tbilisi', 'tbilisi-gori'];
@@ -29,7 +30,7 @@ const SESSION_LIFETIME = 7 * 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = 'greentaxi_session';
 type Row = Record<string, any>;
 type ContextRequest = Request & { employee?: User };
-type Options = { database?: Database; databaseUrl?: string; dbPath?: string; production?: boolean; setupToken?: string; now?: () => Date; deferPhoneMigration?: boolean; deliverPush?: typeof sendBookingPush; deliverReminder?: Parameters<typeof sendPassengerReminders>[2] };
+type Options = { database?: Database; databaseUrl?: string; dbPath?: string; production?: boolean; setupToken?: string; now?: () => Date; deferPhoneMigration?: boolean; deliverPush?: typeof sendBookingPush; deliverReminder?: Parameters<typeof sendPassengerReminders>[2]; deliverBroadcast?: PushBroadcastDeliver };
 
 class HttpError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message); }
@@ -543,6 +544,30 @@ export async function createApp(options: Options = {}) {
   });
   app.get('/api/public/push/config', (_req, res) => {
     res.json({ publicKey: getPublicPushKey() });
+  });
+  app.put('/api/public/push-devices', rateLimit('public-push-device', 60, 15 * 60 * 1_000), async (req, res) => {
+    const token = validateExpoPushToken(req.body?.token);
+    if (!token) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
+    const rawPrevious = req.body?.previousToken;
+    const previousToken = rawPrevious === undefined || rawPrevious === null || rawPrevious === ''
+      ? null
+      : validateExpoPushToken(rawPrevious);
+    if (rawPrevious !== undefined && rawPrevious !== null && rawPrevious !== '' && !previousToken) {
+      reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
+    }
+    await upsertPushDevice(db, token, {
+      previousToken,
+      platform: req.body?.platform,
+      locale: req.body?.locale,
+      now: now(),
+    });
+    res.json({ registered: true });
+  });
+  app.delete('/api/public/push-devices', rateLimit('public-push-device', 60, 15 * 60 * 1_000), async (req, res) => {
+    const token = validateExpoPushToken(req.body?.token);
+    if (!token) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
+    await removePushDevice(db, token);
+    res.json({ registered: false });
   });
   app.get('/api/internal/passenger-push/drain', async (req, res) => {
     const secret = process.env.CRON_SECRET;
@@ -1416,6 +1441,19 @@ export async function createApp(options: Options = {}) {
       (await audit('settings.edit', req.employee));
     });
     res.json((await settings()));
+  });
+  app.get('/api/admin/push/broadcast', async (_req, res) => {
+    res.json(await readPushBroadcastSummary(db));
+  });
+  app.post('/api/admin/push/broadcast', rateLimit('admin-push-broadcast', 20, 15 * 60 * 1_000), async (req: ContextRequest, res) => {
+    const title = text(req.body?.title, 'შეტყობინების სათაური', 2, 100);
+    const body = text(req.body?.body, 'შეტყობინების ტექსტი', 2, 500);
+    const result = await sendPushBroadcast(db, { title, body, employeeId: req.employee!.id, now: now() }, options.deliverBroadcast);
+    await audit('push.broadcast', req.employee, undefined, {
+      broadcastId: result.id, totalDevices: result.totalDevices, sentCount: result.sentCount, failedCount: result.failedCount, removedCount: result.removedCount,
+    });
+    const summary = await readPushBroadcastSummary(db);
+    res.status(201).json({ broadcast: result, ...summary });
   });
   app.get('/api/admin/passengers/profile', async (req, res) => {
     res.json({ profile: await profile(phone(req.query.phone)) });

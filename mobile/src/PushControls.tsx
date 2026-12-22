@@ -7,7 +7,7 @@ import { receipt } from './vault';
 import { T, Tap, green, s } from './ui';
 
 export function PushControls() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { orders, refresh } = useOrders();
   const [state, setState] = useState<Awaited<ReturnType<typeof pushState>>>();
   const [busy, setBusy] = useState(false);
@@ -41,6 +41,7 @@ export function PushControls() {
           links.filter((link) => link !== null),
           'opt-in',
           () => void refresh(),
+          lang,
         );
         if (!granted)
           setError(

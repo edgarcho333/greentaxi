@@ -71,21 +71,25 @@ export function getPublicPushKey(): string | null {
   return vapidDetails()?.publicKey ?? null;
 }
 
-type ExpoMessage = { title: string; body: string; data: Record<string, unknown> };
+export type ExpoMessage = { title: string; body: string; data: Record<string, unknown> };
 
-async function sendExpoMessage(token: string, message: ExpoMessage): Promise<BookingPushResult> {
-  const validToken = validateExpoPushToken(token);
-  if (!validToken) return 'invalid';
+function expoHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Content-Type': 'application/json',
   };
   const accessToken = process.env.EXPO_ACCESS_TOKEN?.trim();
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  return headers;
+}
+
+async function sendExpoMessage(token: string, message: ExpoMessage): Promise<BookingPushResult> {
+  const validToken = validateExpoPushToken(token);
+  if (!validToken) return 'invalid';
   try {
     const response = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
-      headers,
+      headers: expoHeaders(),
       body: JSON.stringify({ to: validToken, sound: 'default', priority: 'high', channelId: 'bookings', ...message }),
       redirect: 'manual',
       signal: AbortSignal.timeout(5_000),
@@ -103,6 +107,49 @@ async function sendExpoMessage(token: string, message: ExpoMessage): Promise<Boo
     return 'retry';
   } catch {
     return 'retry';
+  }
+}
+
+/** Sends one notification payload to a batch of up to 100 Expo push tokens. */
+export async function sendExpoPushBatch(tokens: readonly string[], message: ExpoMessage): Promise<BookingPushResult[]> {
+  const validated = tokens.map(token => validateExpoPushToken(token));
+  const results: BookingPushResult[] = validated.map(token => (token ? 'retry' : 'invalid'));
+  const validIndices: number[] = [];
+  const body: Array<Record<string, unknown>> = [];
+  for (let i = 0; i < validated.length; i++) {
+    const token = validated[i];
+    if (!token) continue;
+    validIndices.push(i);
+    body.push({ to: token, sound: 'default', priority: 'high', channelId: 'bookings', ...message });
+  }
+  if (!body.length) return results;
+  try {
+    const response = await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: expoHeaders(),
+      body: JSON.stringify(body),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      const status: BookingPushResult = response.status === 400 ? 'invalid' : 'retry';
+      for (const index of validIndices) results[index] = status;
+      return results;
+    }
+    const payload = await response.json().catch(() => null) as {
+      data?: Array<{ status?: string; details?: { error?: string } }>;
+    } | null;
+    const tickets = Array.isArray(payload?.data) ? payload.data : [];
+    for (let i = 0; i < validIndices.length; i++) {
+      const ticket = tickets[i];
+      if (ticket?.status === 'ok') results[validIndices[i]] = 'sent';
+      else if (ticket?.status === 'error' && ticket.details?.error === 'DeviceNotRegistered') results[validIndices[i]] = 'gone';
+      else results[validIndices[i]] = 'retry';
+    }
+    return results;
+  } catch {
+    return results;
   }
 }
 

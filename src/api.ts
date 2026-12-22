@@ -17,6 +17,20 @@ export type Slot = {
   freeSeats?: number;
   freeWholeCars?: number;
 };
+export type PushBroadcastRecord = {
+  id: number;
+  title: string;
+  body: string;
+  sentCount: number;
+  failedCount: number;
+  removedCount: number;
+  createdAt: string;
+  createdByName: string | null;
+};
+export type PushBroadcastSummary = {
+  deviceCount: number;
+  recent: PushBroadcastRecord[];
+};
 export type PublicSlots = { slots: Slot[]; bookingWindow: PublicBookingWindow };
 export type PublicBookingManagement = {
   booking: {

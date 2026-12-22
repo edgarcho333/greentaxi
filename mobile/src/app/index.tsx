@@ -271,7 +271,7 @@ export default function Home() {
         confirm(null);
         open(r.id);
       }, 180);
-      void enablePush([r], true, () => void refresh(r.id, true)).catch(() => {});
+      void enablePush([r], true, () => void refresh(r.id, true), lang).catch(() => {});
     } catch (e) {
       if (e instanceof ApiError && e.status >= 400 && e.status < 500 && ![408, 429].includes(e.status)) {
         try {

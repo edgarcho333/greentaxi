@@ -203,3 +203,7 @@ export const subscribe = (r: Receipt, token: string, previousToken: string | nul
   request('/public/bookings/' + r.id + '/native-push', 'PUT', { token, previousToken }, owner(r));
 export const unsubscribe = (r: Receipt, token: string) =>
   request('/public/bookings/' + r.id + '/native-push', 'DELETE', { token }, owner(r));
+export const registerDevice = (token: string, previousToken: string | null, platform: string, locale: string) =>
+  request('/public/push-devices', 'PUT', { token, previousToken, platform, locale });
+export const unregisterDevice = (token: string) =>
+  request('/public/push-devices', 'DELETE', { token });
