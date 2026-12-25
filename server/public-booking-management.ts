@@ -76,11 +76,11 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
     return row ?? unavailable();
   }
 
-  app.get('/api/public/bookings/:id', requireFormat, rateLimit('public-booking-management-read', 600, 15 * 60 * 1_000), async (req, res) => {
+  app.get('/api/public/bookings/:id', requireFormat, rateLimit('public-booking-management-read', 6000, 15 * 60 * 1_000), async (req, res) => {
     const row = await owned(String(req.params.id), req.get('Authorization'));
     res.json(management(row, now()));
   });
-  app.put('/api/public/bookings/:id/push', requireFormat, rateLimit('public-booking-push', 60, 15 * 60 * 1_000), async (req, res) => {
+  app.put('/api/public/bookings/:id/push', requireFormat, rateLimit('public-booking-push', 300, 15 * 60 * 1_000), async (req, res) => {
     await owned(String(req.params.id), req.get('Authorization'));
     const subscription = validateBrowserPushSubscription(req.body);
     if (!subscription) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
@@ -92,7 +92,7 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
     });
     res.json({ subscribed: true });
   });
-  app.delete('/api/public/bookings/:id/push', requireFormat, rateLimit('public-booking-push', 60, 15 * 60 * 1_000), async (req, res) => {
+  app.delete('/api/public/bookings/:id/push', requireFormat, rateLimit('public-booking-push', 300, 15 * 60 * 1_000), async (req, res) => {
     const row = await owned(String(req.params.id), req.get('Authorization'));
     const endpoint = req.body.endpoint;
     if (typeof endpoint !== 'string' || !endpoint.length || endpoint.length > 4096) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
@@ -100,7 +100,7 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
       .run(row.id, createHash('sha256').update(endpoint).digest('hex'));
     res.json({ subscribed: false });
   });
-  app.put('/api/public/bookings/:id/native-push', requireFormat, rateLimit('public-booking-push', 60, 15 * 60 * 1_000), async (req, res) => {
+  app.put('/api/public/bookings/:id/native-push', requireFormat, rateLimit('public-booking-push', 300, 15 * 60 * 1_000), async (req, res) => {
     await owned(String(req.params.id), req.get('Authorization'));
     const token = validateExpoPushToken(req.body?.token);
     if (!token) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
@@ -126,7 +126,7 @@ export function mountPublicBookingManagement(app: Express, { database, now, reje
     });
     res.json({ subscribed: true });
   });
-  app.delete('/api/public/bookings/:id/native-push', requireFormat, rateLimit('public-booking-push', 60, 15 * 60 * 1_000), async (req, res) => {
+  app.delete('/api/public/bookings/:id/native-push', requireFormat, rateLimit('public-booking-push', 300, 15 * 60 * 1_000), async (req, res) => {
     const row = await owned(String(req.params.id), req.get('Authorization'));
     const token = validateExpoPushToken(req.body?.token);
     if (!token) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');

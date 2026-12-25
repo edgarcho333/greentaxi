@@ -94,8 +94,9 @@ function useOrdersState() {
             existing?.data &&
             !existing.error &&
             id !== focusId &&
-            selection.indexOf(id) >= 10 &&
-            existing.data.booking.status !== 'waiting'
+            existing.data.booking.status !== 'waiting' &&
+            (existing.data.booking.status === 'cancelled' ||
+              hasDeparted(existing.data, Math.max(0, performance.now() - (existing.at ?? performance.now()))))
           )
             return existing;
           try {

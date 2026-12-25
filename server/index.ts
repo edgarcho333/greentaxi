@@ -213,7 +213,8 @@ export async function createApp(options: Options = {}) {
         lastLimitCleanup = current;
         await db.prepare('DELETE FROM rate_limits WHERE reset_at<=?').run(current);
       }
-      const key = `${scope}:${req.ip}`;
+      const clientIp = (production ? req.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() : undefined) || req.ip;
+      const key = `${scope}:${clientIp}`;
       const entry = (await db.prepare(`INSERT INTO rate_limits(scope_key,count,reset_at) VALUES (?,1,?)
         ON CONFLICT(scope_key) DO UPDATE SET
           count=CASE WHEN rate_limits.reset_at<=? THEN 1 ELSE rate_limits.count+1 END,
@@ -545,7 +546,7 @@ export async function createApp(options: Options = {}) {
   app.get('/api/public/push/config', (_req, res) => {
     res.json({ publicKey: getPublicPushKey() });
   });
-  app.put('/api/public/push-devices', rateLimit('public-push-device', 60, 15 * 60 * 1_000), async (req, res) => {
+  app.put('/api/public/push-devices', rateLimit('public-push-device', 300, 15 * 60 * 1_000), async (req, res) => {
     const token = validateExpoPushToken(req.body?.token);
     if (!token) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
     const rawPrevious = req.body?.previousToken;
@@ -563,7 +564,7 @@ export async function createApp(options: Options = {}) {
     });
     res.json({ registered: true });
   });
-  app.delete('/api/public/push-devices', rateLimit('public-push-device', 60, 15 * 60 * 1_000), async (req, res) => {
+  app.delete('/api/public/push-devices', rateLimit('public-push-device', 300, 15 * 60 * 1_000), async (req, res) => {
     const token = validateExpoPushToken(req.body?.token);
     if (!token) reject(400, 'შეტყობინებების პარამეტრები არასწორია.', 'VALIDATION');
     await removePushDevice(db, token);
