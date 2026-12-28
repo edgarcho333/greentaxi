@@ -15,15 +15,27 @@
 }
 
 .admin-brand {
-  height: 94px;
-  padding: 29px 14px 0;
-  margin: 0 0 16px;
+  height: auto;
+  padding: 20px 12px 10px;
+  margin: 0 0 18px;
   font-family: var(--font-body);
-  font-size: 40px;
+  font-size: 31px;
   font-weight: 800;
   line-height: 1.05;
-  letter-spacing: -1.3px;
+  letter-spacing: -1px;
   flex-shrink: 0;
+}
+.admin-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin-brand-mark {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
 }
 .admin-brand b { color: #00dc8a; }
 .admin-brand small {
@@ -270,7 +282,8 @@
 }
 @media (max-width: 1260px) {
   .admin-sidebar { width: 230px; flex-basis: 230px; }
-  .admin-brand { font-size: 35px; padding-inline: 10px; }
+  .admin-brand { font-size: 27px; padding-inline: 8px; }
+  .admin-brand-mark { width: 30px; height: 30px; }
   .admin-brand small { font-size: 8px; }
   .admin-brand-leaf.admin-logo-leaves { right: 14px; }
   .admin-nav-button { font-size: 18px; gap: 17px; }
@@ -287,7 +300,9 @@
 }
 @media (max-width: 1000px) {
   .admin-sidebar { width: 210px; flex-basis: 210px; }
-  .admin-brand { font-size: 32px; padding-inline: 7px; }
+  .admin-brand { font-size: 24px; padding-inline: 6px; }
+  .admin-brand-row { gap: 8px; }
+  .admin-brand-mark { width: 26px; height: 26px; }
   .admin-brand small { font-size: 7px; }
   .admin-nav-button { gap: 13px; font-size: 16px; padding-inline: 11px; }
   .admin-nav-button svg { width: 28px; height: 28px; }
@@ -310,7 +325,8 @@
 }
 @media (max-width: 760px) {
   .admin-sidebar { width: 260px; flex-basis: 260px; padding: 12px 10px 0; }
-  .admin-brand { font-size: 40px; padding-inline: 14px; }
+  .admin-brand { font-size: 31px; padding-inline: 12px; }
+  .admin-brand-mark { width: 34px; height: 34px; }
   .admin-brand small { font-size: 9px; }
   .admin-nav-button { font-size: 19px; gap: 20px; height: 52px; min-height: 52px; }
   .admin-nav-button > span:not(.admin-nav-count) { font-size: .9em; }

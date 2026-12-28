@@ -75,7 +75,7 @@ function Login({ session, error: outerError, onLogin }: { session: Session; erro
   };
   return <main className="auth-page">
     <div className="auth-brand-panel">
-      <a className="auth-logo" href="/" aria-label="GreenTaxi"><img src="/brand-mark.png" alt="" width={36} height={36} style={{ objectFit: 'contain' }} /><span><b>Green</b>Taxi</span></a>
+      <a className="auth-logo" href="/" aria-label="GreenTaxi"><img src="/brand-mark-white.png" alt="" width={36} height={36} style={{ objectFit: 'contain' }} /><span><b>Green</b>Taxi</span></a>
       <div className="auth-brand-copy"><span className="auth-eyebrow">გორი ↔ თბილისი</span><h1>ყველა ჯავშანი.<br />ერთ სივრცეში.</h1><p>მართეთ მგზავრობა მარტივად — შემოსული განაცხადიდან დადასტურებულ ჯავშნამდე.</p></div>
       <div className="auth-brand-bottom"><span className="auth-dot" /> GREEN TAXI · ყოველდღე თქვენთან</div>
     </div>
