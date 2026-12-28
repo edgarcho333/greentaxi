@@ -39,6 +39,7 @@ export default function PassengerInstallOffer() {
   const [isInstalled, setInstalled] = useState(installed);
   const [open, setOpen] = useState(() => !dismissed());
   const [barDismissed, setBarDismissed] = useState(barDismissedInit);
+  const [scrolled, setScrolled] = useState(() => typeof window !== 'undefined' && window.scrollY > 160);
   const dialog = useRef<HTMLDialogElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
@@ -47,11 +48,15 @@ export default function PassengerInstallOffer() {
   useEffect(() => {
     const mode = window.matchMedia('(display-mode: standalone)');
     const updateMode = () => setInstalled(installed());
+    const onScroll = () => setScrolled(window.scrollY > 160);
     window.addEventListener('appinstalled', updateMode);
+    window.addEventListener('scroll', onScroll, { passive: true });
     mode.addEventListener?.('change', updateMode);
     updateMode();
+    onScroll();
     return () => {
       window.removeEventListener('appinstalled', updateMode);
+      window.removeEventListener('scroll', onScroll);
       mode.removeEventListener?.('change', updateMode);
     };
   }, []);
@@ -94,17 +99,22 @@ export default function PassengerInstallOffer() {
           <Smartphone size={18} />აპის გადმოწერა
         </button>
         {!barDismissed && (
-          <aside className="passenger-install-bar" aria-label="გადმოწერეთ Green Taxi აპლიკაცია">
-            <img className="passenger-install-bar-icon" src="/driver-icons/icon-192.png" alt="" width={40} height={40} />
+          <aside
+            className={`passenger-install-bar${scrolled ? ' is-visible' : ''}`}
+            aria-label="გადმოწერეთ Green Taxi აპლიკაცია"
+            aria-hidden={!scrolled}
+          >
+            <img className="passenger-install-bar-icon" src="/driver-icons/icon-192.png" alt="" width={38} height={38} />
             <div className="passenger-install-bar-copy">
               <strong>Green Taxi აპი</strong>
-              <span>უფასო · Push შეტყობინება</span>
+              <span>უფასო · სწრაფი ჯავშანი</span>
             </div>
             <a
               className={`passenger-install-bar-cta ${ios ? 'is-apple' : 'is-google'}`}
               href={storeUrl}
               target="_blank"
               rel="noopener noreferrer"
+              tabIndex={scrolled ? 0 : -1}
             >
               {ios ? <AppleIcon /> : <GooglePlayIcon />}
               <span>გადმოწერა</span>
@@ -113,6 +123,7 @@ export default function PassengerInstallOffer() {
               className="passenger-install-bar-close"
               type="button"
               aria-label="ზოლის დახურვა"
+              tabIndex={scrolled ? 0 : -1}
               onClick={dismissBar}
             >
               <X size={16} />
