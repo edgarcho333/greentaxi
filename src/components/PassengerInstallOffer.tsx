@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Smartphone, X } from 'lucide-react';
+import { BellRing, CalendarDays, Smartphone, Ticket, X, Zap } from 'lucide-react';
 import { APP_STORE_URL, AppleIcon, GOOGLE_PLAY_URL, GooglePlayIcon } from './AppStoreBadges';
 import './passenger-install.css';
 
@@ -60,6 +60,7 @@ export default function PassengerInstallOffer() {
     if (!element) return;
     if (typeof element.showModal === 'function') element.showModal();
     else element.setAttribute('open', '');
+    element.focus({ preventScroll: true });
     return () => { if (element.open && typeof element.close === 'function') element.close(); };
   }, [visible]);
 
@@ -87,29 +88,58 @@ export default function PassengerInstallOffer() {
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className="passenger-install-dialog"
       aria-labelledby="passenger-install-heading"
       aria-describedby="passenger-install-description"
       onCancel={event => { event.preventDefault(); dismiss(); }}
     >
+      <div className="passenger-install-handle" aria-hidden="true" />
       <div className="passenger-install-top">
-        <span className="passenger-install-icon"><Smartphone size={25} aria-hidden="true" /></span>
-        <button className="passenger-install-close" type="button" aria-label="დახურვა" onClick={dismiss}><X size={22} /></button>
+        <div className="passenger-install-app-head">
+          <img
+            className="passenger-install-app-icon"
+            src="/driver-icons/icon-192.png"
+            alt=""
+            width={56}
+            height={56}
+          />
+          <div className="passenger-install-app-meta">
+            <span className="passenger-install-pill">ახალი აპლიკაცია</span>
+            <strong>Green Taxi</strong>
+            <small>{ios ? 'უფასო · App Store' : 'უფასო · Google Play'}</small>
+          </div>
+        </div>
+        <button className="passenger-install-close" type="button" aria-label="დახურვა" onClick={dismiss}><X size={20} /></button>
       </div>
       <h2 id="passenger-install-heading">გადმოწერეთ Green Taxi აპლიკაცია</h2>
-      <p id="passenger-install-description">
-        დაჯავშნეთ წამებში და მიიღეთ მყისიერი Push შეტყობინებები, როცა ოპერატორი ჯავშანს დაადასტურებს ან უარყოფს.
+      <p id="passenger-install-description" className="passenger-install-lead">
+        იმგზავრეთ გორი ↔ თბილისი უფრო სწრაფად და კომფორტულად — ტელეფონიდან ერთი შეხებით.
       </p>
+      <ul className="passenger-install-perks">
+        <li>
+          <span className="passenger-install-perk-icon is-amber" aria-hidden="true"><BellRing size={16} /></span>
+          <span><strong>მყისიერი Push შეტყობინება</strong> — წამებში გაიგეთ, როცა ოპერატორი ჯავშანს დაადასტურებს ან უარყოფს</span>
+        </li>
+        <li>
+          <span className="passenger-install-perk-icon is-blue" aria-hidden="true"><Zap size={16} /></span>
+          <span><strong>სწრაფი დაჯავშნა</strong> — ტელეფონი და მისამართი ავტომატურად იმახსოვრება</span>
+        </li>
+        <li>
+          <span className="passenger-install-perk-icon is-emerald" aria-hidden="true"><Ticket size={16} /></span>
+          <span><strong>ბილეთი სულ ხელთ გაქვთ</strong> — აქტიური რეისი და გაუქმება ერთ ეკრანზე</span>
+        </li>
+      </ul>
       <div className="passenger-install-actions">
         <a
-          className="passenger-install-primary"
+          className={`passenger-install-primary ${ios ? 'is-apple' : 'is-google'}`}
           href={storeUrl}
           target="_blank"
           rel="noopener noreferrer"
           onClick={dismiss}
         >
           {ios ? <AppleIcon /> : <GooglePlayIcon />}
-          {storeLabel}
+          <span>{storeLabel}</span>
         </a>
         <button className="passenger-install-later" type="button" onClick={dismiss}>
           დაჯავშნის გაგრძელება საიტზე
