@@ -11,8 +11,11 @@ export function AppleIcon() {
 
 export function GooglePlayIcon() {
   return (
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M3.61 1.814L13.793 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .61-.92Zm11.213 11.214 2.302 2.302-10.937 6.333 8.635-8.635Zm3.671-2.126 2.807 1.626a1 1 0 0 1 0 1.73l-2.808 1.626L15.96 12l2.534-2.098ZM6.188 2.337l10.937 6.333-2.302 2.302-8.635-8.635Z" />
+    <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M3.609 1.814L13.792 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92Z" />
+      <path fill="#34A853" d="M14.5 11.293 17.347 8.446 5.263 1.564a1.05 1.05 0 0 0-.968-.022L14.5 11.293Z" />
+      <path fill="#FBBC05" d="M20.992 10.525l-2.94-1.675L14.897 12l3.155 3.15 2.94-1.675a1.69 1.69 0 0 0 0-2.95Z" />
+      <path fill="#EA4335" d="M14.5 12.707 4.295 22.458a1.05 1.05 0 0 0 .968-.022l12.084-6.882L14.5 12.707Z" />
     </svg>
   );
 }
@@ -21,7 +24,7 @@ export default function AppStoreBadges({ className = '' }: { className?: string 
   return (
     <div className={`public-app-badges${className ? ` ${className}` : ''}`} role="group" aria-label="გადმოწერეთ Green Taxi აპლიკაცია">
       <a
-        className="public-store-badge"
+        className="public-store-badge public-store-badge-apple"
         href={APP_STORE_URL}
         target="_blank"
         rel="noopener noreferrer"
@@ -34,7 +37,7 @@ export default function AppStoreBadges({ className = '' }: { className?: string 
         </span>
       </a>
       <a
-        className="public-store-badge"
+        className="public-store-badge public-store-badge-google"
         href={GOOGLE_PLAY_URL}
         target="_blank"
         rel="noopener noreferrer"

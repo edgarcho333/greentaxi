@@ -137,11 +137,17 @@
 .public-office-note>a { display:flex;align-items:center;gap:9px;min-height:47px;font-size:23px;font-weight:700;color:#145f34; }
 .public-app-badges { display:flex;flex-wrap:wrap;gap:10px; }
 .public-hero-badges { margin-top:16px; }
-.public-store-badge { display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:8px 15px;border-radius:11px;background:#0e2e22;color:#fff;border:1px solid #0e2e22;text-decoration:none;transition:background-color .15s ease,transform .15s ease; }
-.public-store-badge:hover { background:#00533e;border-color:#00533e;color:#fff;transform:translateY(-1px); }
+.public-store-badge { display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:8px 16px;border-radius:12px;color:#fff;text-decoration:none;transition:background-color .15s ease,box-shadow .15s ease,transform .15s ease; }
+.public-store-badge:hover { transform:translateY(-1px); }
+.public-store-badge-apple { background:linear-gradient(180deg,#1a8cff 0%,#0066e0 100%);border:1px solid #0066e0;box-shadow:0 4px 12px rgba(0,102,224,.22); }
+.public-store-badge-apple:hover { background:linear-gradient(180deg,#2b96ff 0%,#005bcc 100%);border-color:#005bcc;color:#fff;box-shadow:0 6px 16px rgba(0,102,224,.30); }
+.public-store-badge-apple small { color:#dcecff; }
+.public-store-badge-google { background:#15181e;border:1px solid #262b35;box-shadow:0 4px 12px rgba(17,20,26,.16); }
+.public-store-badge-google:hover { background:#20252e;border-color:#343b48;color:#fff;box-shadow:0 6px 16px rgba(17,20,26,.24); }
+.public-store-badge-google small { color:#b8c0cc; }
 .public-store-badge svg { flex-shrink:0; }
 .public-store-badge span { display:flex;flex-direction:column;line-height:1.2;text-align:left; }
-.public-store-badge small { font-size:10.5px;font-weight:500;color:#b8d7c6; }
+.public-store-badge small { font-size:10.5px;font-weight:500; }
 .public-store-badge strong { font-size:14.5px;font-weight:700;letter-spacing:-.2px; }
 .public-app-card { margin-top:24px;padding-top:22px;border-top:1px solid #d5e1d1; }
 .public-app-card h3 { margin:0 0 5px;font-size:15px;font-weight:700;color:#142c23; }
