@@ -6,7 +6,7 @@ const dialog = (page: Page) => page.getByRole('dialog', { name: 'გადმო
 
 test.describe('Android passenger app offer', () => {
   test.use({ userAgent: android, viewport: { width: 360, height: 740 } });
-  test('the offer opens with the Google Play link, can be dismissed and reopened in the same tab', async ({ page }) => {
+  test('the offer opens with the Google Play link, stays dismissed and shows bottom bar on scroll', async ({ page }) => {
     await page.goto('/');
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page)).toContainText('დაადასტურებს ან უარყოფს');
@@ -17,10 +17,9 @@ test.describe('Android passenger app offer', () => {
     await page.reload();
     await expect(page.getByRole('heading', { name: 'დაჯავშნე მგზავრობა' })).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
-    await page.getByRole('button', { name: 'აპის გადმოწერა' }).click();
-    await expect(dialog(page)).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'აპის გადმოწერა' })).toBeFocused();
+    await expect(page.locator('.passenger-install-bar')).not.toHaveClass(/is-visible/);
+    await page.evaluate(() => window.scrollTo(0, 320));
+    await expect(page.locator('.passenger-install-bar')).toHaveClass(/is-visible/);
   });
 });
 

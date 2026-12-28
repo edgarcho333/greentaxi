@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Smartphone, X } from 'lucide-react';
+import { CalendarDays, X } from 'lucide-react';
 import { APP_STORE_URL, AppleIcon, GOOGLE_PLAY_URL, GooglePlayIcon } from './AppStoreBadges';
 import './passenger-install.css';
 
@@ -41,8 +41,6 @@ export default function PassengerInstallOffer() {
   const [barDismissed, setBarDismissed] = useState(barDismissedInit);
   const [scrolled, setScrolled] = useState(() => typeof window !== 'undefined' && window.scrollY > 160);
   const dialog = useRef<HTMLDialogElement>(null);
-  const launcher = useRef<HTMLButtonElement>(null);
-  const restoreFocus = useRef(false);
   const visible = !!device && !isInstalled && open && location.pathname === '/';
 
   useEffect(() => {
@@ -62,11 +60,7 @@ export default function PassengerInstallOffer() {
   }, []);
 
   useEffect(() => {
-    if (!visible) {
-      if (restoreFocus.current) launcher.current?.focus({ preventScroll: true });
-      restoreFocus.current = false;
-      return;
-    }
+    if (!visible) return;
     const element = dialog.current;
     if (!element) return;
     if (typeof element.showModal === 'function') element.showModal();
@@ -80,7 +74,6 @@ export default function PassengerInstallOffer() {
 
   function dismiss() {
     try { sessionStorage.setItem(dismissalKey, '1'); } catch { /* The current tab still remembers its state. */ }
-    restoreFocus.current = true;
     setOpen(false);
   }
   function dismissBar() {
@@ -93,44 +86,38 @@ export default function PassengerInstallOffer() {
   const storeLabel = ios ? 'გადმოწერა App Store-დან' : 'გადმოწერა Google Play-დან';
 
   if (!open) {
+    if (barDismissed) return null;
     return (
-      <>
-        <button className="passenger-install-link" type="button" ref={launcher} onClick={() => setOpen(true)}>
-          <Smartphone size={18} />აპის გადმოწერა
+      <aside
+        className={`passenger-install-bar${scrolled ? ' is-visible' : ''}`}
+        aria-label="გადმოწერეთ Green Taxi აპლიკაცია"
+        aria-hidden={!scrolled}
+      >
+        <img className="passenger-install-bar-icon" src="/driver-icons/icon-192.png" alt="" width={38} height={38} />
+        <div className="passenger-install-bar-copy">
+          <strong>Green Taxi აპი</strong>
+          <span>უფასო · სწრაფი ჯავშანი</span>
+        </div>
+        <a
+          className={`passenger-install-bar-cta ${ios ? 'is-apple' : 'is-google'}`}
+          href={storeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          tabIndex={scrolled ? 0 : -1}
+        >
+          {ios ? <AppleIcon /> : <GooglePlayIcon />}
+          <span>გადმოწერა</span>
+        </a>
+        <button
+          className="passenger-install-bar-close"
+          type="button"
+          aria-label="ზოლის დახურვა"
+          tabIndex={scrolled ? 0 : -1}
+          onClick={dismissBar}
+        >
+          <X size={16} />
         </button>
-        {!barDismissed && (
-          <aside
-            className={`passenger-install-bar${scrolled ? ' is-visible' : ''}`}
-            aria-label="გადმოწერეთ Green Taxi აპლიკაცია"
-            aria-hidden={!scrolled}
-          >
-            <img className="passenger-install-bar-icon" src="/driver-icons/icon-192.png" alt="" width={38} height={38} />
-            <div className="passenger-install-bar-copy">
-              <strong>Green Taxi აპი</strong>
-              <span>უფასო · სწრაფი ჯავშანი</span>
-            </div>
-            <a
-              className={`passenger-install-bar-cta ${ios ? 'is-apple' : 'is-google'}`}
-              href={storeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              tabIndex={scrolled ? 0 : -1}
-            >
-              {ios ? <AppleIcon /> : <GooglePlayIcon />}
-              <span>გადმოწერა</span>
-            </a>
-            <button
-              className="passenger-install-bar-close"
-              type="button"
-              aria-label="ზოლის დახურვა"
-              tabIndex={scrolled ? 0 : -1}
-              onClick={dismissBar}
-            >
-              <X size={16} />
-            </button>
-          </aside>
-        )}
-      </>
+      </aside>
     );
   }
 
