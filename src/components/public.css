@@ -134,3 +134,19 @@
 .public-office-note { display:grid;gap:7px;margin-top:25px;padding-top:23px;border-top:1px solid #d5e1d1; }
 .public-office-note>span { color:#6a7b6d;font-size:13px; }
 .public-office-note>a { display:flex;align-items:center;gap:9px;min-height:47px;font-size:23px;font-weight:700;color:#145f34; }
+.public-app-badges { display:flex;flex-wrap:wrap;gap:10px; }
+.public-hero-badges { margin-top:16px; }
+.public-store-badge { display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:8px 15px;border-radius:11px;background:#0e2e22;color:#fff;border:1px solid #0e2e22;text-decoration:none;transition:background-color .15s ease,transform .15s ease; }
+.public-store-badge:hover { background:#00533e;border-color:#00533e;color:#fff;transform:translateY(-1px); }
+.public-store-badge svg { flex-shrink:0; }
+.public-store-badge span { display:flex;flex-direction:column;line-height:1.2;text-align:left; }
+.public-store-badge small { font-size:10.5px;font-weight:500;color:#b8d7c6; }
+.public-store-badge strong { font-size:14.5px;font-weight:700;letter-spacing:-.2px; }
+.public-app-card { margin-top:24px;padding-top:22px;border-top:1px solid #d5e1d1; }
+.public-app-card h3 { margin:0 0 5px;font-size:15px;font-weight:700;color:#142c23; }
+.public-app-card p { margin:0 0 13px;color:#6a7b6d;font-size:13px;line-height:1.75; }
+.public-sidebar-badges .public-store-badge { flex:1 1 135px;justify-content:center; }
+@media (max-width:600px) {
+  .public-hero-badges { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px; }
+  .public-hero-badges .public-store-badge { justify-content:center;padding:8px 10px; }
+}

@@ -12,8 +12,9 @@
 .passenger-install-dialog .passenger-install-version { margin-top: 9px; color: #52675a; font-size: 13px; }
 .passenger-install-steps svg { vertical-align: text-bottom; color: #087345; }
 .passenger-install-actions { display: grid; gap: 8px; margin-top: 20px; }
-.passenger-install-actions button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 10px; font-size: 15px; font-weight: 700; }
+.passenger-install-actions button, .passenger-install-actions a { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 10px 14px; border: 1px solid transparent; border-radius: 10px; font-size: 15px; font-weight: 700; text-decoration: none; }
 .passenger-install-primary { background: #086b44; color: #fff; border-color: #086b44; }
+.passenger-install-primary:hover { background: #065737; }
 .passenger-install-later { background: #fff; color: #244d37; border-color: #c4d6c8; }
 @media (min-width: 600px) {
   .passenger-install-dialog { inset: 0; margin: auto; border-radius: 22px; }
