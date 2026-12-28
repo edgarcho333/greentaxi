@@ -14,6 +14,7 @@ declare global {
 }
 
 const dismissalKey = 'greentaxi-passenger-install-dismissed';
+const barDismissalKey = 'greentaxi-passenger-bar-dismissed';
 function mobilePlatform() {
   if (/iPhone|iPad|iPod/i.test(navigator.userAgent)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
@@ -28,11 +29,16 @@ function dismissed() {
   try { return sessionStorage.getItem(dismissalKey) === '1'; }
   catch { return false; }
 }
+function barDismissedInit() {
+  try { return sessionStorage.getItem(barDismissalKey) === '1'; }
+  catch { return false; }
+}
 
 export default function PassengerInstallOffer() {
   const [device] = useState(mobilePlatform);
   const [isInstalled, setInstalled] = useState(installed);
   const [open, setOpen] = useState(() => !dismissed());
+  const [barDismissed, setBarDismissed] = useState(barDismissedInit);
   const dialog = useRef<HTMLDialogElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
@@ -72,6 +78,10 @@ export default function PassengerInstallOffer() {
     restoreFocus.current = true;
     setOpen(false);
   }
+  function dismissBar() {
+    try { sessionStorage.setItem(barDismissalKey, '1'); } catch { /* The current tab still remembers its state. */ }
+    setBarDismissed(true);
+  }
 
   const ios = device === 'ios';
   const storeUrl = ios ? APP_STORE_URL : GOOGLE_PLAY_URL;
@@ -79,9 +89,37 @@ export default function PassengerInstallOffer() {
 
   if (!open) {
     return (
-      <button className="passenger-install-link" type="button" ref={launcher} onClick={() => setOpen(true)}>
-        <Smartphone size={18} />აპის გადმოწერა
-      </button>
+      <>
+        <button className="passenger-install-link" type="button" ref={launcher} onClick={() => setOpen(true)}>
+          <Smartphone size={18} />აპის გადმოწერა
+        </button>
+        {!barDismissed && (
+          <aside className="passenger-install-bar" aria-label="გადმოწერეთ Green Taxi აპლიკაცია">
+            <img className="passenger-install-bar-icon" src="/driver-icons/icon-192.png" alt="" width={40} height={40} />
+            <div className="passenger-install-bar-copy">
+              <strong>Green Taxi აპი</strong>
+              <span>უფასო · Push შეტყობინება</span>
+            </div>
+            <a
+              className={`passenger-install-bar-cta ${ios ? 'is-apple' : 'is-google'}`}
+              href={storeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {ios ? <AppleIcon /> : <GooglePlayIcon />}
+              <span>გადმოწერა</span>
+            </a>
+            <button
+              className="passenger-install-bar-close"
+              type="button"
+              aria-label="ზოლის დახურვა"
+              onClick={dismissBar}
+            >
+              <X size={16} />
+            </button>
+          </aside>
+        )}
+      </>
     );
   }
 
