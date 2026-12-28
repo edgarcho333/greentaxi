@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BellRing, CalendarDays, Smartphone, Ticket, X, Zap } from 'lucide-react';
+import { CalendarDays, Smartphone, X } from 'lucide-react';
 import { APP_STORE_URL, AppleIcon, GOOGLE_PLAY_URL, GooglePlayIcon } from './AppStoreBadges';
 import './passenger-install.css';
 
@@ -150,11 +150,10 @@ export default function PassengerInstallOffer() {
             className="passenger-install-app-icon"
             src="/driver-icons/icon-192.png"
             alt=""
-            width={56}
-            height={56}
+            width={52}
+            height={52}
           />
           <div className="passenger-install-app-meta">
-            <span className="passenger-install-pill">ახალი აპლიკაცია</span>
             <strong>Green Taxi</strong>
             <small>{ios ? 'უფასო · App Store' : 'უფასო · Google Play'}</small>
           </div>
@@ -163,22 +162,8 @@ export default function PassengerInstallOffer() {
       </div>
       <h2 id="passenger-install-heading">გადმოწერეთ Green Taxi აპლიკაცია</h2>
       <p id="passenger-install-description" className="passenger-install-lead">
-        იმგზავრეთ გორი ↔ თბილისი უფრო სწრაფად და კომფორტულად — ტელეფონიდან ერთი შეხებით.
+        დაჯავშნეთ 1 შეხებით და მიიღეთ Push შეტყობინება, როცა ოპერატორი ჯავშანს დაადასტურებს ან უარყოფს.
       </p>
-      <ul className="passenger-install-perks">
-        <li>
-          <span className="passenger-install-perk-icon is-amber" aria-hidden="true"><BellRing size={16} /></span>
-          <span><strong>მყისიერი Push შეტყობინება</strong> — წამებში გაიგეთ, როცა ოპერატორი ჯავშანს დაადასტურებს ან უარყოფს</span>
-        </li>
-        <li>
-          <span className="passenger-install-perk-icon is-blue" aria-hidden="true"><Zap size={16} /></span>
-          <span><strong>სწრაფი დაჯავშნა</strong> — ტელეფონი და მისამართი ავტომატურად იმახსოვრება</span>
-        </li>
-        <li>
-          <span className="passenger-install-perk-icon is-emerald" aria-hidden="true"><Ticket size={16} /></span>
-          <span><strong>ბილეთი სულ ხელთ გაქვთ</strong> — აქტიური რეისი და გაუქმება ერთ ეკრანზე</span>
-        </li>
-      </ul>
       <div className="passenger-install-actions">
         <a
           className={`passenger-install-primary ${ios ? 'is-apple' : 'is-google'}`}
