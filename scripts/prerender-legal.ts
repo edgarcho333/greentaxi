@@ -114,7 +114,7 @@ function renderPageBody(page: LegalPageKind): string {
       ${renderEntityHtml()}`;
   }
 
-  return `<div class="legal-page"><header class="legal-header"><a class="legal-brand" href="/"><span>Green<strong>Taxi</strong></span></a><nav class="legal-nav" aria-label="Legal &amp; Support"><a href="/privacy">${escapeHtml(copy.navPrivacy)}</a><a href="/terms">${escapeHtml(copy.navTerms)}</a><a href="/support">${escapeHtml(copy.navSupport)}</a></nav></header><main class="legal-main">${main}</main><footer class="legal-footer"><span>${escapeHtml(copy.footerCopy)}</span><nav class="legal-footer-links"><a href="/">${escapeHtml(copy.navHome)}</a><a href="/support">${escapeHtml(copy.navSupport)}</a><a href="/privacy">${escapeHtml(copy.navPrivacy)}</a><a href="/terms">${escapeHtml(copy.navTerms)}</a></nav></footer></div>`;
+  return `<div class="legal-page"><header class="legal-header"><a class="legal-brand" href="/"><img src="/brand-mark.png" alt="" width="28" height="28" style="object-fit:contain;display:block" /><span>Green<strong>Taxi</strong></span></a><nav class="legal-nav" aria-label="Legal &amp; Support"><a href="/privacy">${escapeHtml(copy.navPrivacy)}</a><a href="/terms">${escapeHtml(copy.navTerms)}</a><a href="/support">${escapeHtml(copy.navSupport)}</a></nav></header><main class="legal-main">${main}</main><footer class="legal-footer"><span>${escapeHtml(copy.footerCopy)}</span><nav class="legal-footer-links"><a href="/">${escapeHtml(copy.navHome)}</a><a href="/support">${escapeHtml(copy.navSupport)}</a><a href="/privacy">${escapeHtml(copy.navPrivacy)}</a><a href="/terms">${escapeHtml(copy.navTerms)}</a></nav></footer></div>`;
 }
 
 const template = await readFile(resolve(distDir, 'index.html'), 'utf8');

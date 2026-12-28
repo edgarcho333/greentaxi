@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Clock3, Dog, Leaf, LoaderCircle, Luggage, MapPin, Phone, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Clock3, Dog, LoaderCircle, Luggage, MapPin, Phone, RefreshCw, X } from 'lucide-react';
 import { ApiError, directions, request, type PublicBookingManagement as Snapshot } from '../api';
 import { PUBLIC_BOOKING_OFFICE_PHONE } from '../../shared/public-booking';
 import { formatPhone } from '../../shared/phone';
@@ -125,7 +125,7 @@ export default function PublicBookingManagement() {
     } finally { if (mounted.current && epoch === sequence.current) { busyRef.current = false; setBusy(false); } }
   }
 
-  return <div className="public-booking-management"><header className="public-management-header"><a className="public-management-brand" href="/"><Leaf size={29} /><span>Green<strong>Taxi</strong></span></a><a href="/">ახალი განაცხადი<ArrowRight size={18} /></a></header><main className="public-management-main">
+  return <div className="public-booking-management"><header className="public-management-header"><a className="public-management-brand" href="/"><img src="/brand-mark.png" alt="" width={32} height={32} style={{ objectFit: 'contain' }} /><span>Green<strong>Taxi</strong></span></a><a href="/">ახალი განაცხადი<ArrowRight size={18} /></a></header><main className="public-management-main">
     <a className="public-management-back" href={isList ? '/' : '/booking'}><ArrowLeft size={18} />{isList ? 'დაჯავშნაზე დაბრუნება' : 'ჩემი ჯავშნები'}</a>
     <div className="public-management-title"><h1 ref={heading} tabIndex={-1}>{isList ? 'ჩემი ჯავშნები' : booking?.staffDecision === 'rejected' ? 'განაცხადი უარყოფილია' : booking?.status === 'cancelled' ? 'ჯავშანი გაუქმებულია' : 'ჯავშნის მართვა'}</h1><button type="button" className="public-management-refresh" disabled={loading || busy} onClick={() => { setSaved(readPublicBookingLinks()); setRefresh(value => value + 1); }}><RefreshCw size={18} />განახლება</button></div>
     {isList ? <><p className="public-management-intro">ამ ბრაუზერში შენახული ბოლო 20 განაცხადი. სხვა ტელეფონზე ჯავშნის გასახსნელად გამოიყენეთ თქვენი პირადი ბმული.</p><ImportBookingLink notificationId={notificationId} />{saved.length ? <div className="public-saved-bookings">{saved.map(item => <SavedBookingCard key={item.id} link={item} refresh={refresh} />)}</div> : <div className="public-management-empty"><CalendarDays size={34} /><h2>შენახული განაცხადები ჯერ არ არის</h2><p>განაცხადის გაგზავნის შემდეგ აქ შეინახება მისი პირადი ბმული.</p><a className="public-management-button" href="/">ახალი განაცხადი<ArrowRight size={19} /></a></div>}</> : !link ? <div className="public-management-error" role="alert"><h2>გახსენით ჯავშნის პირადი ბმული</h2><p>ჯავშნის სანახავად საჭიროა განაცხადის შემდეგ მიღებული სრული პირადი ბმული.</p><a href="/booking">ამ ბრაუზერში შენახული ჯავშნები</a></div> : <>

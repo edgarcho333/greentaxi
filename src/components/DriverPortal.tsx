@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, CarFront, CheckCircle2, Clock3, Dog, Leaf, LoaderCircle, LogOut, Luggage, MapPin, Package, Phone, RefreshCw, UsersRound, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CarFront, CheckCircle2, Clock3, Dog, LoaderCircle, LogOut, Luggage, MapPin, Package, Phone, RefreshCw, UsersRound, X } from 'lucide-react';
 import { ApiError, directions, request, type DriverBooking, type DriverDashboard, type DriverDayStatus, type DriverIdentity, type DriverSession } from '../api';
 import { formatPhone, normalizePhone, phoneDialNumber } from '../../shared/phone';
 import { groupTravelBookings, type TravelBookingGroup } from '../../shared/travel-groups';
@@ -49,7 +49,7 @@ export default function DriverPortal() {
 }
 
 function DriverBrand() {
-  return <a href="/" className="driver-brand" aria-label="GreenTaxi — მთავარი გვერდი"><Leaf size={31} /><span><strong>Green</strong>Taxi</span></a>;
+  return <a href="/" className="driver-brand" aria-label="GreenTaxi — მთავარი გვერდი"><img src="/brand-mark.png" alt="" width={34} height={34} style={{ objectFit: 'contain' }} /><span><strong>Green</strong>Taxi</span></a>;
 }
 
 function DriverLogin({ notice, install, onLogin }: { notice: string; install: DriverInstallState; onLogin: (session: DriverSession) => void }) {

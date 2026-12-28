@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, CheckCircle2, FileText, HelpCircle, Leaf, Phone, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, CheckCircle2, FileText, HelpCircle, Phone, ShieldCheck } from 'lucide-react';
 import {
   LEGAL_CONTENT,
   LEGAL_ENTITY,
@@ -115,7 +115,7 @@ export default function LegalPages({ page, initialLang }: { page: LegalPageKind;
     <div className="legal-page">
       <header className="legal-header">
         <a className="legal-brand" href="/" aria-label="GreenTaxi">
-          <Leaf size={28} aria-hidden="true" />
+          <img src="/brand-mark.png" alt="" width={32} height={32} style={{ objectFit: 'contain' }} />
           <span>
             Green<strong>Taxi</strong>
           </span>
