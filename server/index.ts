@@ -21,6 +21,20 @@ import { issuePublicBookingAccess, mountPublicBookingManagement } from './public
 
 import { clearPassengerDecision, drainPassengerPush, pushDueSql, queuePassengerDecision } from './passenger-push-queue.js';
 import { readPushBroadcastSummary, removePushDevice, sendPushBroadcast, upsertPushDevice, type PushBroadcastDeliver } from './passenger-broadcast-push.js';
+import {
+  createSmsCampaign,
+  fetchSenderGeBalance,
+  normalizeGeorgianMobile9,
+  pauseSmsCampaign,
+  readSmsApiKey,
+  readSmsBroadcastSummary,
+  saveSmsApiKey,
+  sendSenderGeSms,
+  stepSmsCampaign,
+  type SmsAudience,
+  type SmsBalanceFetcher,
+  type SmsDeliver,
+} from './sms-broadcast.js';
 import { reminderDueSql, scheduleReminders, sendPassengerReminders } from './passenger-reminders.js';
 import { getPublicPushKey, validateExpoPushToken, type sendBookingPush } from './passenger-web-push.js';
 
@@ -30,7 +44,7 @@ const SESSION_LIFETIME = 7 * 24 * 60 * 60 * 1000;
 const SESSION_COOKIE = 'greentaxi_session';
 type Row = Record<string, any>;
 type ContextRequest = Request & { employee?: User };
-type Options = { database?: Database; databaseUrl?: string; dbPath?: string; production?: boolean; setupToken?: string; now?: () => Date; deferPhoneMigration?: boolean; deliverPush?: typeof sendBookingPush; deliverReminder?: Parameters<typeof sendPassengerReminders>[2]; deliverBroadcast?: PushBroadcastDeliver };
+type Options = { database?: Database; databaseUrl?: string; dbPath?: string; production?: boolean; setupToken?: string; now?: () => Date; deferPhoneMigration?: boolean; deliverPush?: typeof sendBookingPush; deliverReminder?: Parameters<typeof sendPassengerReminders>[2]; deliverBroadcast?: PushBroadcastDeliver; deliverSms?: SmsDeliver; fetchSmsBalance?: SmsBalanceFetcher };
 
 class HttpError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message); }
@@ -1511,6 +1525,76 @@ export async function createApp(options: Options = {}) {
     });
     const summary = await readPushBroadcastSummary(db);
     res.status(201).json({ broadcast: result, ...summary });
+  });
+  app.get('/api/admin/sms/summary', async (_req, res) => {
+    res.json(await readSmsBroadcastSummary(db, now(), options.fetchSmsBalance ?? fetchSenderGeBalance));
+  });
+  app.put('/api/admin/sms/config', rateLimit('admin-sms-config', 30, 15 * 60 * 1_000), async (req: ContextRequest, res) => {
+    const apiKey = text(req.body?.apiKey, 'Sender.ge API გასაღები', 12, 128);
+    if (!/^[a-zA-Z0-9_-]+$/.test(apiKey)) reject(400, 'API გასაღების ფორმატი არასწორია.', 'VALIDATION');
+    await saveSmsApiKey(db, apiKey);
+    await audit('sms.config', req.employee);
+    res.json(await readSmsBroadcastSummary(db, now(), options.fetchSmsBalance ?? fetchSenderGeBalance));
+  });
+  app.post('/api/admin/sms/test', rateLimit('admin-sms-test', 30, 15 * 60 * 1_000), async (req: ContextRequest, res) => {
+    const apiKey = await readSmsApiKey(db);
+    if (!apiKey) reject(400, 'ჯერ შეიყვანეთ და შეინახეთ Sender.ge API გასაღები.', 'SMS_NOT_CONFIGURED');
+    const target = normalizeGeorgianMobile9(req.body?.phone);
+    if (!target) reject(400, 'მიუთითეთ სწორი ქართული მობილური ნომერი (მაგ. 579 53 53 20).', 'VALIDATION');
+    const content = text(req.body?.content, 'SMS ტექსტი', 2, 500);
+    const smsno: 1 | 2 = Number(req.body?.smsno) === 1 ? 1 : 2;
+    const deliver = options.deliverSms ?? sendSenderGeSms;
+    const outcome = await deliver(apiKey, { phone: target, content, smsno });
+    if (!outcome.ok) reject(502, `SMS ვერ გაიგზავნა: ${outcome.error}`, 'SMS_SEND_FAILED');
+    await audit('sms.test', req.employee, undefined, { phone: target, smsno, qnt: outcome.qnt, messageId: outcome.messageId });
+    const balance = await (options.fetchSmsBalance ?? fetchSenderGeBalance)(apiKey);
+    res.json({ ok: true, phone: target, messageId: outcome.messageId, qnt: outcome.qnt, balance });
+  });
+  app.post('/api/admin/sms/campaigns', rateLimit('admin-sms-campaign', 20, 15 * 60 * 1_000), async (req: ContextRequest, res) => {
+    const apiKey = await readSmsApiKey(db);
+    if (!apiKey) reject(400, 'ჯერ შეიყვანეთ და შეინახეთ Sender.ge API გასაღები.', 'SMS_NOT_CONFIGURED');
+    const content = text(req.body?.content, 'SMS ტექსტი', 2, 500);
+    const smsno: 1 | 2 = Number(req.body?.smsno) === 1 ? 1 : 2;
+    const rawAudience = req.body?.audience;
+    const audience: SmsAudience = rawAudience === 'ordered' || rawAudience === 'recent30' ? rawAudience : 'all';
+    try {
+      const campaign = await createSmsCampaign(db, { content, smsno, audience, employeeId: req.employee!.id, now: now() });
+      await audit('sms.campaign.create', req.employee, undefined, { campaignId: campaign.id, audience, smsno, totalRecipients: campaign.totalRecipients });
+      const summary = await readSmsBroadcastSummary(db, now(), options.fetchSmsBalance ?? fetchSenderGeBalance);
+      res.status(201).json({ campaign, ...summary });
+    } catch (cause) {
+      if (cause instanceof Error && cause.message === 'NO_RECIPIENTS') reject(400, 'არჩეულ ჯგუფში გასაგზავნი ნომერი ვერ მოიძებნა.', 'NO_RECIPIENTS');
+      throw cause;
+    }
+  });
+  app.post('/api/admin/sms/campaigns/:id/step', async (req: ContextRequest, res) => {
+    const id = numberId(req.params.id);
+    const batchSize = req.body?.batchSize === undefined ? 40 : Number(req.body.batchSize);
+    if (!Number.isFinite(batchSize) || batchSize < 1 || batchSize > 100) reject(400, 'პარტიის ზომა არასწორია.', 'VALIDATION');
+    try {
+      const result = await stepSmsCampaign(db, id, { batchSize, concurrency: 10, now: now() }, options.deliverSms ?? sendSenderGeSms);
+      if (result.campaign.status === 'completed' || result.stoppedReason === 'insufficient_balance') {
+        await audit('sms.campaign.update', req.employee, undefined, {
+          campaignId: result.campaign.id, status: result.campaign.status,
+          sentCount: result.campaign.sentCount, failedCount: result.campaign.failedCount, smsUnits: result.campaign.smsUnits,
+        });
+      }
+      res.json(result);
+    } catch (cause) {
+      if (cause instanceof Error && cause.message === 'NOT_FOUND') reject(404, 'კამპანია ვერ მოიძებნა.', 'NOT_FOUND');
+      if (cause instanceof Error && cause.message === 'NOT_CONFIGURED') reject(400, 'Sender.ge API გასაღები არ არის მითითებული.', 'SMS_NOT_CONFIGURED');
+      throw cause;
+    }
+  });
+  app.post('/api/admin/sms/campaigns/:id/pause', async (req: ContextRequest, res) => {
+    const id = numberId(req.params.id);
+    try {
+      const campaign = await pauseSmsCampaign(db, id, now());
+      res.json({ campaign });
+    } catch (cause) {
+      if (cause instanceof Error && cause.message === 'NOT_FOUND') reject(404, 'კამპანია ვერ მოიძებნა.', 'NOT_FOUND');
+      throw cause;
+    }
   });
   app.get('/api/admin/passengers/profile', async (req, res) => {
     res.json({ profile: await profile(phone(req.query.phone)) });

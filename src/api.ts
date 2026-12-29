@@ -31,6 +31,39 @@ export type PushBroadcastSummary = {
   deviceCount: number;
   recent: PushBroadcastRecord[];
 };
+export type SmsAudience = 'all' | 'ordered' | 'recent30';
+export type SmsCampaignStatus = 'pending' | 'sending' | 'paused' | 'completed' | 'failed';
+export type SmsBalance = { balance: number; overdraft: number; overdue: number };
+export type SmsAudienceCounts = {
+  totalRecords: number;
+  all: number;
+  ordered: number;
+  recent30: number;
+  excluded: { testOrFake: number; foreign: number; landline: number; invalid: number };
+};
+export type SmsBroadcastRecord = {
+  id: number;
+  content: string;
+  smsno: 1 | 2;
+  audience: SmsAudience;
+  totalRecipients: number;
+  sentCount: number;
+  failedCount: number;
+  pendingCount: number;
+  smsUnits: number;
+  status: SmsCampaignStatus;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  createdByName: string | null;
+};
+export type SmsBroadcastSummary = {
+  configured: boolean;
+  maskedKey: string | null;
+  balance: SmsBalance | null;
+  counts: SmsAudienceCounts;
+  recent: SmsBroadcastRecord[];
+};
 export type PublicSlots = { slots: Slot[]; bookingWindow: PublicBookingWindow };
 export type PublicBookingManagement = {
   booking: {
