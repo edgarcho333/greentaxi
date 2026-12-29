@@ -71,25 +71,48 @@
 .landing-nav {
   display: flex;
   align-items: center;
-  gap: 28px;
-  font-size: 14.5px;
+  gap: 18px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #3f4a45;
+  color: #365045;
 }
 
 .landing-nav > a {
-  min-height: 40px;
+  min-height: 38px;
   display: inline-flex;
   align-items: center;
-  transition: color .15s ease;
+  gap: 6px;
+  white-space: nowrap;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
 }
 
 .landing-nav > a:hover {
-  color: #0f1412;
+  color: #053b22;
 }
 
-.landing-nav-mobile-secondary {
-  display: none;
+.landing-nav-driver {
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #eaf5ee;
+  color: #053b22 !important;
+  font-weight: 700;
+}
+
+.landing-nav-driver:hover {
+  background: #d8eddf;
+}
+
+.landing-nav-staff {
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid #d5e3da;
+  background: #ffffff;
+  color: #0b291e !important;
+}
+
+.landing-nav-staff:hover {
+  border-color: #0a6334;
+  background: #f3f8f4;
 }
 
 .landing-header-actions {
@@ -1075,7 +1098,7 @@ a.landing-contact-item:hover {
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 1080px) {
   .landing-menu-toggle {
     display: grid;
   }
@@ -1089,10 +1112,10 @@ a.landing-contact-item:hover {
     padding: 14px 20px 18px;
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 8px;
     background: #ffffff;
-    border-bottom: 1.5px solid #e2e6e2;
-    box-shadow: 0 14px 32px rgba(15, 20, 18, .10);
+    border-bottom: 1.5px solid #dce6df;
+    box-shadow: 0 14px 32px rgba(5, 42, 25, .12);
   }
 
   .landing-nav.is-open {
@@ -1101,28 +1124,7 @@ a.landing-contact-item:hover {
 
   .landing-nav > a {
     min-height: 44px;
-    padding-inline: 10px;
-  }
-
-  .landing-nav-mobile-secondary {
-    display: flex;
-    gap: 10px;
-    margin-top: 8px;
-    padding-top: 12px;
-    border-top: 1px solid #e4e8e5;
-  }
-
-  .landing-nav-mobile-secondary a {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 42px;
-    border-radius: 11px;
-    background: #f1f3f0;
-    color: #0f1412;
-    font-size: 13px;
-    font-weight: 700;
+    padding-inline: 12px;
   }
 }
 

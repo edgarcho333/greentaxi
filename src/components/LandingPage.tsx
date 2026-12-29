@@ -5,6 +5,7 @@ import {
   Banknote,
   BellRing,
   CalendarDays,
+  CarFront,
   Clock3,
   Download,
   Menu,
@@ -89,14 +90,16 @@ export default function LandingPage() {
             id="landing-navigation"
             aria-label="მთავარი ნავიგაცია"
           >
-            <a href="#why" onClick={() => setMenuOpen(false)}>უპირატესობები</a>
             <a href="#route" onClick={() => setMenuOpen(false)}>მარშრუტი</a>
             <a href="#services" onClick={() => setMenuOpen(false)}>სერვისები</a>
-            <a href="#contact" onClick={() => setMenuOpen(false)}>კონტაქტი</a>
-            <div className="landing-nav-mobile-secondary">
-              <a href="/driver" onClick={() => setMenuOpen(false)}>მძღოლებისთვის</a>
-              <a href="/admin" onClick={() => setMenuOpen(false)}>თანამშრომლებისთვის</a>
-            </div>
+            <a href="/booking" onClick={() => setMenuOpen(false)}>ჩემი ჯავშნები</a>
+            <a href="/driver" className="landing-nav-driver" onClick={() => setMenuOpen(false)}>
+              <CarFront size={16} aria-hidden="true" />
+              მძღოლებისთვის
+            </a>
+            <a href="/admin" className="landing-nav-staff" onClick={() => setMenuOpen(false)}>
+              თანამშრომლებისთვის <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
           </nav>
 
           <div className="landing-header-actions">
