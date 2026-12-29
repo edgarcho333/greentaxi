@@ -1,12 +1,29 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, LockKeyhole, UserRound } from 'lucide-react';
 import { request, type User } from './api';
 import LandingPage from './components/LandingPage';
-import AdminDashboard from './components/AdminDashboard';
-import DriverPortal from './components/DriverPortal';
-import PublicBookingManagement from './components/PublicBookingManagement';
-import OperatorBookingReview from './components/admin/OperatorBookingReview';
-import LegalPages, { resolveLegalPage } from './components/LegalPages';
+type LegalPageKind = 'privacy' | 'terms' | 'support';
+
+const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
+const DriverPortal = lazy(() => import('./components/DriverPortal'));
+const PublicBookingManagement = lazy(() => import('./components/PublicBookingManagement'));
+const OperatorBookingReview = lazy(() => import('./components/admin/OperatorBookingReview'));
+const LegalPages = lazy(() => import('./components/LegalPages'));
+
+function resolveLegalPage(pathname: string): LegalPageKind | null {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/privacy') return 'privacy';
+  if (clean === '/terms') return 'terms';
+  if (clean === '/support') return 'support';
+  return null;
+}
+
+const routeFallback = (
+  <div className="app-loading" role="status">
+    <img src="/brand-mark.png" alt="" width={40} height={40} style={{ objectFit: 'contain' }} />
+    <span>იტვირთება…</span>
+  </div>
+);
 
 type Session = { user: User | null; needsSetup: boolean; requiresSetupToken?: boolean };
 
@@ -27,11 +44,11 @@ export default function App() {
   };
   useEffect(() => { if (isAdmin) void loadSession(); }, [isAdmin]);
 
-  if (legalPage) return <LegalPages page={legalPage} />;
-  if (isDriver) return <DriverPortal />;
-  if (isManagement) return <PublicBookingManagement />;
+  if (legalPage) return <Suspense fallback={routeFallback}><LegalPages page={legalPage} /></Suspense>;
+  if (isDriver) return <Suspense fallback={routeFallback}><DriverPortal /></Suspense>;
+  if (isManagement) return <Suspense fallback={routeFallback}><PublicBookingManagement /></Suspense>;
   if (!isAdmin) return <LandingPage />;
-  if (loading) return <div className="app-loading" role="status"><img src="/brand-mark.png" alt="" width={40} height={40} style={{ objectFit: 'contain' }} /><span>იტვირთება…</span></div>;
+  if (loading) return routeFallback;
   if (!session) return <div className="app-loading"><p role="alert">{error}</p><button onClick={loadSession}>ხელახლა ცდა</button></div>;
   function showLogin(reason = '') {
     setError(reason);
@@ -45,12 +62,12 @@ export default function App() {
     if (/^\/admin\/operator(?:\/|$)/.test(window.location.pathname)) {
       const match = /^\/admin\/operator\/website-bookings\/([1-9]\d{0,9})\/?$/.exec(window.location.pathname);
       if (!match || Number(match[1]) > 2147483647) return <main className="app-loading" role="alert">ჯავშნის ბმული არასწორია.</main>;
-      return <OperatorBookingReview bookingId={Number(match[1])} onLogout={logout} onSessionExpired={() => showLogin('სესია დასრულდა. გასაგრძელებლად შედით ხელახლა.')} />;
+      return <Suspense fallback={routeFallback}><OperatorBookingReview bookingId={Number(match[1])} onLogout={logout} onSessionExpired={() => showLogin('სესია დასრულდა. გასაგრძელებლად შედით ხელახლა.')} /></Suspense>;
     }
-    return <AdminDashboard user={session.user} onLogout={async () => {
+    return <Suspense fallback={routeFallback}><AdminDashboard user={session.user} onLogout={async () => {
       try { await logout(); }
       catch (cause) { setError(cause instanceof Error ? cause.message : 'გამოსვლა ვერ მოხერხდა.'); }
-    }} />;
+    }} /></Suspense>;
   }
   return <Login session={session} error={error} onLogin={user => setSession({ user, needsSetup: false })} />;
 }

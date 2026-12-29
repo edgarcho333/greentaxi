@@ -21,7 +21,7 @@ export default function LandingPage() {
       <header className="landing-header">
         <div className="landing-header-inner">
           <a className="landing-brand" href="/" aria-label="GreenTaxi — მთავარი გვერდი">
-            <img className="landing-brand-mark" src="/brand-mark.png" alt="" width={36} height={36} />
+            <img className="landing-brand-mark" src="/brand-mark.png" alt="" width={36} height={36} fetchPriority="high" decoding="sync" />
             <span>Green<strong>Taxi</strong></span>
           </a>
 
@@ -118,6 +118,8 @@ export default function LandingPage() {
                     alt=""
                     width={640}
                     height={1387}
+                    loading="lazy"
+                    decoding="async"
                   />
                 </div>
 
@@ -128,6 +130,8 @@ export default function LandingPage() {
                     alt="Green Taxi მობილური აპლიკაციის მთავარი ეკრანი"
                     width={640}
                     height={1387}
+                    fetchPriority="high"
+                    decoding="async"
                   />
                 </div>
 
