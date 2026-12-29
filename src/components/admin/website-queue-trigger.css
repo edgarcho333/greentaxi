@@ -58,4 +58,121 @@
   .admin-website-trigger { font-size: 16px; gap: 9px; max-width: 100%; padding-inline: 12px; }
   .admin-website-announcement { font-size: 14px; }
 }
-@media print { .admin-website-toolbar { display: none; } }
+.admin-cancel-banner {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 2px solid #dc4a38;
+  border-radius: 12px;
+  background: #fff5f4;
+  color: #5c1610;
+  box-shadow: 0 6px 18px rgba(185, 39, 25, .12);
+}
+.admin-cancel-banner-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.admin-cancel-banner-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #dc4a38;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+.admin-cancel-banner-title {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.admin-cancel-banner-title strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  color: #8c1d13;
+  line-height: 1.3;
+}
+.admin-cancel-banner-title span {
+  display: block;
+  font-size: 13px;
+  color: #7c352d;
+  margin-top: 2px;
+}
+.admin-cancel-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.admin-cancel-banner-view {
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #c83726;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.admin-cancel-banner-view:hover { background: #a82a1b; }
+.admin-cancel-banner-dismiss {
+  min-height: 38px;
+  padding: 6px 13px;
+  border: 1.5px solid #e3b4ae;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #7c241b;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.admin-cancel-banner-dismiss:hover { background: #fde9e7; }
+.admin-cancel-banner-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid #f0cac5;
+  display: grid;
+  gap: 8px;
+}
+.admin-cancel-banner-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 13.5px;
+  color: #3f1814;
+}
+.admin-cancel-banner-list a {
+  color: #0b5d34;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.admin-cancel-banner-list small {
+  color: #7c453f;
+  font-size: 12.5px;
+}
+.admin-cancel-prev {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.admin-cancel-prev.is-confirmed { background: #dc4a38; color: #ffffff; }
+.admin-cancel-prev.is-waiting { background: #f8d89c; color: #5b3b05; }
+.admin-status.cancelled-passenger {
+  background: #fde8e6;
+  color: #a61c12;
+  border: 1px solid #f0b2ac;
+  font-weight: 700;
+}
+.admin-status.deleted {
+  background: #f0f2f1;
+  color: #5a6a62;
+}
+@media print { .admin-website-toolbar, .admin-cancel-banner { display: none; } }

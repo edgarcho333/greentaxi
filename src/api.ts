@@ -71,7 +71,22 @@ export type Booking = {
   didubeName: string; didubeAddress: string;
   requestedDate: string; requestedTime: string; assignedDate: string | null;
   assignedTime: string | null; status: 'waiting' | 'confirmed';
-  deletedAt: string | null; createdAt: string; updatedAt: string;
+  deletedAt: string | null; cancelledByPassenger?: boolean; createdAt: string; updatedAt: string;
+};
+export type PassengerCancellationAlert = {
+  cancelId: number;
+  bookingId: number;
+  name: string;
+  phone: string;
+  direction: Direction;
+  date: string;
+  time: string;
+  seats: number;
+  bookingType: BookingType;
+  goriAddress: string;
+  pickupStopName: string | null;
+  previousStatus: 'waiting' | 'confirmed';
+  cancelledAt: string;
 };
 export type Schedule = { direction: Direction; date: string; baseTimes: string[]; overrideTimes: string[] | null; slots: Slot[] };
 export type DriverDay = {

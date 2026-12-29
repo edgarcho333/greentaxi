@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, BellOff } from 'lucide-react';
+import type { PassengerCancellationAlert } from '../../api';
+import { formatPhone } from '../../../shared/phone';
 
-type Counts = { website?: number; lastWebsiteId?: number | null; lastCreatedWebsiteId?: number | null };
+type Counts = {
+  website?: number;
+  lastWebsiteId?: number | null;
+  lastCreatedWebsiteId?: number | null;
+  lastPassengerCancelId?: number | null;
+  recentPassengerCancellations?: PassengerCancellationAlert[];
+};
 type Permission = NotificationPermission | 'unsupported';
 const preferenceKey = 'greentaxi_website_booking_notifications';
 const shownKey = 'greentaxi_website_booking_notifications_last_id';
+const cancelShownKey = 'greentaxi_passenger_cancel_notifications_last_id';
 const notificationTag = 'greentaxi-website-bookings';
+const cancelNotificationTag = 'greentaxi-passenger-cancel';
 const workerPath = '/admin-notifications-sw.js';
 const positiveId = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0;
 const permissionHelp = 'შეტყობინებები დაბლოკილია. ჩართეთ ნებართვა ბრაუზერის საიტის პარამეტრებში.';
@@ -24,6 +34,17 @@ function savePreference(enabled: boolean) {
 }
 function lastShown() {
   try { return positiveId(Number(localStorage.getItem(shownKey))); } catch { return 0; }
+}
+function lastCancelShown() {
+  try { return positiveId(Number(localStorage.getItem(cancelShownKey))); } catch { return 0; }
+}
+function cancelBody(item: PassengerCancellationAlert | undefined) {
+  if (!item) return 'მგზავრმა გააუქმა ჯავშანი. გახსენით ისტორია.';
+  const who = item.name?.trim() ? `${item.name.trim()} (${formatPhone(item.phone)})` : formatPhone(item.phone);
+  const when = `${item.date.slice(8, 10)}/${item.date.slice(5, 7)} ${item.time}`;
+  const kind = item.bookingType === 'parcel' ? 'გზავნილი' : item.bookingType === 'whole_car' ? 'მთლიანი მანქანა' : `${item.seats} ადგილი`;
+  const prev = item.previousStatus === 'confirmed' ? 'დადასტურებული იყო' : 'ელოდებოდა დადასტურებას';
+  return `${who} · ${when} · ${kind} (${prev})`;
 }
 function ownedRegistration(registration: ServiceWorkerRegistration | undefined): registration is ServiceWorkerRegistration {
   if (!registration) return false;
@@ -61,7 +82,7 @@ function activated(registration: ServiceWorkerRegistration): Promise<ServiceWork
   });
 }
 
-export function useWebsiteBookingNotifications(onOpen: () => void) {
+export function useWebsiteBookingNotifications(onOpen: () => void, onOpenHistory?: () => void) {
   const [enabled, setEnabled] = useState(preference);
   const [currentPermission, setPermission] = useState<Permission>(permission);
   const [busy, setBusy] = useState(false);
@@ -71,12 +92,15 @@ export function useWebsiteBookingNotifications(onOpen: () => void) {
   const activating = useRef(false);
   const generation = useRef(0);
   const baseline = useRef<number | undefined>(undefined);
+  const cancelBaseline = useRef<number | undefined>(undefined);
   const latest = useRef({ pending: 0, count: 0 });
   const queue = useRef<Promise<void>>(Promise.resolve());
   const registration = useRef<ServiceWorkerRegistration | null>(null);
   const registering = useRef<Promise<ServiceWorkerRegistration | null> | null>(null);
   const desktopNotification = useRef<Notification | null>(null);
+  const cancelDesktopNotification = useRef<Notification | null>(null);
   const open = useRef(onOpen); open.current = onOpen;
+  const openHistory = useRef(onOpenHistory); openHistory.current = onOpenHistory;
 
   const getRegistration = useCallback((): Promise<ServiceWorkerRegistration | null> => {
     if (registration.current?.active?.state === 'activated') return Promise.resolve(registration.current);
@@ -174,6 +198,46 @@ export function useWebsiteBookingNotifications(onOpen: () => void) {
   }, [closeNotifications, getRegistration]);
 
   const observe = useCallback((counts: Counts) => {
+    const cancelId = positiveId(counts.lastPassengerCancelId);
+    const previousCancel = cancelBaseline.current;
+    cancelBaseline.current = Math.max(previousCancel ?? 0, cancelId);
+    if (previousCancel !== undefined && cancelId > previousCancel && enabledRef.current) {
+      const cancelVersion = generation.current;
+      const latestItem = counts.recentPassengerCancellations?.find(item => item.cancelId === cancelId)
+        ?? counts.recentPassengerCancellations?.[0];
+      queue.current = queue.current.catch(() => {}).then(async () => {
+        if (!mounted.current || !enabledRef.current || generation.current !== cancelVersion || permission() !== 'granted' || lastCancelShown() >= cancelId) return;
+        const worker = await getRegistration();
+        if (!mounted.current || !enabledRef.current || generation.current !== cancelVersion || permission() !== 'granted' || lastCancelShown() >= cancelId) return;
+        const options: NotificationOptions = {
+          body: cancelBody(latestItem),
+          icon: '/driver-icons/icon-192.png',
+          tag: cancelNotificationTag,
+          data: { type: cancelNotificationTag, createdAt: Date.now() },
+          requireInteraction: true,
+        };
+        try {
+          let shownByWorker = false;
+          if (worker) {
+            try {
+              await worker.showNotification('GreenTaxi — მგზავრმა გააუქმა ჯავშანი', { ...options, renotify: true } as NotificationOptions);
+              shownByWorker = true;
+            } catch { /* Fallback to desktop Notification constructor. */ }
+          }
+          if (!shownByWorker && mounted.current && enabledRef.current) {
+            cancelDesktopNotification.current?.close();
+            const notification = new Notification('GreenTaxi — მგზავრმა გააუქმა ჯავშანი', options);
+            cancelDesktopNotification.current = notification;
+            notification.onclick = () => {
+              notification.close(); window.focus();
+              if (mounted.current) openHistory.current?.();
+            };
+          }
+          try { localStorage.setItem(cancelShownKey, String(Math.max(lastCancelShown(), cancelId))); } catch { /* Optional storage. */ }
+        } catch { /* Inline banner remains visible inside Admin. */ }
+      });
+    }
+
     const pending = positiveId(counts.lastWebsiteId);
     const previous = baseline.current;
     baseline.current = Math.max(previous ?? 0, pending, positiveId(counts.lastCreatedWebsiteId));

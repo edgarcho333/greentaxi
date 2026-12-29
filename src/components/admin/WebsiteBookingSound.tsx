@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 
-type Counts = { website?: number; lastWebsiteId?: number | null; lastCreatedWebsiteId?: number | null };
+type Counts = { website?: number; lastWebsiteId?: number | null; lastCreatedWebsiteId?: number | null; lastPassengerCancelId?: number | null };
 const preferenceKey = 'greentaxi_website_booking_sound';
 const playedKey = 'greentaxi_website_booking_sound_last_id';
+const cancelPlayedKey = 'greentaxi_passenger_cancel_sound_last_id';
 const positiveId = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0;
 function preference() { try { return localStorage.getItem(preferenceKey) === 'on'; } catch { return false; } }
 function savePreference(enabled: boolean) { try { localStorage.setItem(preferenceKey, enabled ? 'on' : 'off'); } catch { /* Sound still works without storage. */ } }
@@ -26,6 +27,24 @@ function play(context: AudioContext, finished: () => void) {
   oscillator.start(start); oscillator.stop(start + .63);
 }
 
+function playCancel(context: AudioContext, finished: () => void) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  const start = context.currentTime;
+  oscillator.type = 'triangle';
+  oscillator.connect(gain); gain.connect(context.destination);
+  // Distinct descending A5 -> D5 alert so operators distinguish a cancellation from a new booking.
+  oscillator.frequency.setValueAtTime(880, start);
+  oscillator.frequency.setValueAtTime(587.33, start + .16);
+  gain.gain.setValueAtTime(.0001, start);
+  gain.gain.exponentialRampToValueAtTime(.16, start + .015);
+  gain.gain.exponentialRampToValueAtTime(.01, start + .16);
+  gain.gain.exponentialRampToValueAtTime(.15, start + .175);
+  gain.gain.exponentialRampToValueAtTime(.0001, start + .68);
+  oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); finished(); };
+  oscillator.start(start); oscillator.stop(start + .7);
+}
+
 export function useWebsiteBookingSound() {
   const [enabled, setEnabled] = useState(preference);
   const [ready, setReady] = useState(false);
@@ -35,6 +54,7 @@ export function useWebsiteBookingSound() {
   const audio = useRef<AudioContext | null>(null);
   const ringing = useRef<AudioContext | null>(null);
   const baseline = useRef<number | undefined>(undefined);
+  const cancelBaseline = useRef<number | undefined>(undefined);
   const mounted = useRef(false);
   const activating = useRef(false);
 
@@ -79,6 +99,24 @@ export function useWebsiteBookingSound() {
   }, [closeAudio]);
 
   const observe = useCallback((counts: Counts) => {
+    const cancelId = positiveId(counts.lastPassengerCancelId);
+    const previousCancel = cancelBaseline.current;
+    cancelBaseline.current = Math.max(previousCancel ?? 0, cancelId);
+    if (previousCancel !== undefined && cancelId > previousCancel) {
+      const context = audio.current;
+      if (enabledRef.current && context?.state === 'running') {
+        let alreadyPlayed = false;
+        try { alreadyPlayed = Number(localStorage.getItem(cancelPlayedKey)) >= cancelId; } catch { /* Optional storage. */ }
+        if (!alreadyPlayed && ringing.current !== context) {
+          ringing.current = context;
+          try {
+            playCancel(context, () => { if (ringing.current === context) ringing.current = null; });
+            try { localStorage.setItem(cancelPlayedKey, String(cancelId)); } catch { /* Optional storage. */ }
+          } catch { ringing.current = null; }
+        }
+      }
+    }
+
     const pending = positiveId(counts.lastWebsiteId);
     const ceiling = Math.max(pending, positiveId(counts.lastCreatedWebsiteId));
     const previous = baseline.current;

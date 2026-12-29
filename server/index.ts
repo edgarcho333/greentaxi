@@ -154,7 +154,9 @@ function booking(row: Row): Booking {
     didubeName: row.didube_name, didubeAddress: row.didube_address,
     requestedDate: row.requested_date, requestedTime: row.requested_time,
     assignedDate: row.assigned_date, assignedTime: row.assigned_time,
-    status: row.status, source: row.source, deletedAt: row.deleted_at, createdAt: row.created_at, updatedAt: row.updated_at,
+    status: row.status, source: row.source, deletedAt: row.deleted_at,
+    ...(row.deleted_at && row.last_disposition === 'public.cancel' ? { cancelledByPassenger: true } : {}),
+    createdAt: row.created_at, updatedAt: row.updated_at,
     travelGroupId: row.travel_group_id ?? null, travelGroupOrder: row.travel_group_order ?? null,
   };
 }
@@ -813,12 +815,62 @@ export async function createApp(options: Options = {}) {
       (SELECT COUNT(*) FROM bookings WHERE deleted_at IS NULL AND status='waiting') AS bookings,
       (SELECT COUNT(*) FROM bookings WHERE deleted_at IS NULL AND status='waiting' AND source='public') AS website,
       (SELECT MAX(id) FROM bookings WHERE deleted_at IS NULL AND status='waiting' AND source='public') AS last_website_id,
-      (SELECT MAX(id) FROM bookings WHERE source='public') AS last_created_website_id`).get(stamp, stamp, stamp, stamp);
+      (SELECT MAX(id) FROM bookings WHERE source='public') AS last_created_website_id,
+      (SELECT MAX(id) FROM audit_log WHERE action='public.cancel') AS last_public_cancel_id`).get(stamp, stamp, stamp, stamp);
     if (row?.push_due) await flushPassengerPush();
     if (row?.remind_due) await remindPassengers();
+    const lastPassengerCancelId = row?.last_public_cancel_id == null ? null : Number(row.last_public_cancel_id);
+    let recentPassengerCancellations: Array<Record<string, unknown>> | undefined;
+    if (lastPassengerCancelId !== null) {
+      const cancelSince = new Date(stamp - 24 * 60 * 60 * 1_000).toISOString();
+      const cancelRows = (await db.prepare(`SELECT a.id AS cancel_id, a.created_at AS cancelled_at, a.details,
+        b.id AS booking_id, b.name, b.phone, b.direction, b.seats, b.booking_type,
+        COALESCE(b.assigned_date, b.requested_date) AS trip_date,
+        COALESCE(b.assigned_time, b.requested_time) AS trip_time,
+        b.gori_address, b.pickup_stop_name
+        FROM audit_log a
+        JOIN bookings b ON b.id = a.booking_id
+        WHERE a.action = 'public.cancel'
+          AND b.deleted_at IS NOT NULL
+          AND a.created_at >= ?
+          AND (SELECT action FROM audit_log WHERE booking_id = b.id
+               AND action IN ('website.reject','delete','public.cancel','restore')
+               ORDER BY id DESC LIMIT 1) = 'public.cancel'
+        ORDER BY a.id DESC LIMIT 5`).all(cancelSince)) as Row[];
+      recentPassengerCancellations = cancelRows.map(item => {
+        let previousStatus: 'waiting' | 'confirmed' = 'waiting';
+        try {
+          const parsed = typeof item.details === 'string' ? JSON.parse(item.details) : item.details;
+          if (parsed?.previousStatus === 'confirmed') previousStatus = 'confirmed';
+        } catch { /* Default to waiting if details JSON is absent. */ }
+        return {
+          cancelId: Number(item.cancel_id),
+          bookingId: Number(item.booking_id),
+          name: String(item.name ?? ''),
+          phone: normalizePhone(item.phone) ?? String(item.phone ?? ''),
+          direction: item.direction as Direction,
+          date: String(item.trip_date ?? ''),
+          time: String(item.trip_time ?? ''),
+          seats: Number(item.seats ?? 0),
+          bookingType: (item.booking_type ?? 'passenger') as NonNullable<Booking['bookingType']>,
+          goriAddress: String(item.gori_address ?? ''),
+          pickupStopName: item.pickup_stop_name == null ? null : String(item.pickup_stop_name),
+          previousStatus,
+          cancelledAt: String(item.cancelled_at ?? ''),
+        };
+      });
+    }
     const calls = Number(row?.calls ?? 0);
     const bookings = Number(row?.bookings ?? 0);
-    res.json({ calls, bookings, total: calls + bookings, website: Number(row?.website ?? 0), lastWebsiteId: row?.last_website_id == null ? null : Number(row.last_website_id), lastCreatedWebsiteId: row?.last_created_website_id == null ? null : Number(row.last_created_website_id) });
+    res.json({
+      calls,
+      bookings,
+      total: calls + bookings,
+      website: Number(row?.website ?? 0),
+      lastWebsiteId: row?.last_website_id == null ? null : Number(row.last_website_id),
+      lastCreatedWebsiteId: row?.last_created_website_id == null ? null : Number(row.last_created_website_id),
+      ...(lastPassengerCancelId !== null ? { lastPassengerCancelId, recentPassengerCancellations } : {}),
+    });
   });
   app.get('/api/admin/calls', async (req, res) => {
     const scope = req.query.scope ?? 'incoming';
@@ -1105,7 +1157,11 @@ export async function createApp(options: Options = {}) {
       const digits = normalizePhone(search) ?? search.replace(/[^\d]/g, '');
       conditions.push("(name LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR caller_phone LIKE ? ESCAPE '\\')"); values.push(`%${search}%`, `%${digits || search}%`, `%${digits || search}%`);
     }
-    const rows = (await db.prepare(`SELECT * FROM bookings WHERE ${conditions.join(' AND ')} ORDER BY COALESCE(assigned_date,requested_date),COALESCE(assigned_time,requested_time),id DESC`).all(...values)) as Row[];
+    const rows = (await db.prepare(`SELECT bookings.*,
+      (SELECT action FROM audit_log WHERE booking_id = bookings.id
+       AND action IN ('website.reject','delete','public.cancel','restore')
+       ORDER BY id DESC LIMIT 1) AS last_disposition
+      FROM bookings WHERE ${conditions.join(' AND ')} ORDER BY COALESCE(assigned_date,requested_date),COALESCE(assigned_time,requested_time),id DESC`).all(...values)) as Row[];
     res.json({ bookings: rows.map(booking) });
   });
   app.post('/api/admin/bookings', async (req: ContextRequest, res) => {

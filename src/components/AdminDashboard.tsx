@@ -1,7 +1,7 @@
 import { BookingTypeFields, BookingTypeSummary, type BookingTypeValue } from './admin/BookingTypeFields';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRightLeft, BarChart3, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, Edit3, Globe, History, Inbox, Loader2, LogOut, MapPin, Menu, MoreHorizontal, Phone, Plus, Printer, RefreshCw, Search, Settings, Trash2, Users, X } from 'lucide-react';
-import { ApiError, addDays, directions, request, today, type Analytics, type Booking, type CallInquiry, type Direction, type PublicConfig, type Schedule, type User } from '../api';
+import { AlertTriangle, ArrowRightLeft, BarChart3, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3, Edit3, Globe, History, Inbox, Loader2, LogOut, MapPin, Menu, MoreHorizontal, Phone, Plus, Printer, RefreshCw, Search, Settings, Trash2, Users, X } from 'lucide-react';
+import { ApiError, addDays, directions, request, today, type Analytics, type Booking, type CallInquiry, type Direction, type PassengerCancellationAlert, type PublicConfig, type Schedule, type User } from '../api';
 import AdminSettings from './admin/AdminSettings';
 import CallQueue from './admin/CallQueue';
 import BookingPrint from './admin/BookingPrint';
@@ -39,7 +39,18 @@ const georgianMonths = ['იანვარი', 'თებერვალი', 
 function dateLabel(date: string, options: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit' }) { const [year, month, day] = date.split('-'); if (options.month === 'long') return `${Number(day)} ${georgianMonths[Number(month) - 1]}${options.year ? ` ${year}` : ''}`; return `${day}/${month}${options.year ? `/${year}` : ''}`; }
 function query(values: Record<string, string | undefined>) { const params = new URLSearchParams(); Object.entries(values).forEach(([key, value]) => { if (value) params.set(key, value); }); return params.toString(); }
 function errorMessage(error: unknown) { return error instanceof Error ? error.message : 'მოთხოვნა ვერ შესრულდა. სცადეთ ხელახლა.'; }
-function statusLabel(booking: Booking) { return booking.status === 'confirmed' ? 'დადასტურებული' : 'ელოდება დადასტურებას'; }
+function statusLabel(booking: Booking) {
+  if (booking.deletedAt && booking.cancelledByPassenger) return 'მგზავრმა გააუქმა';
+  if (booking.deletedAt) return 'წაშლილი';
+  return booking.status === 'confirmed' ? 'დადასტურებული' : 'ელოდება დადასტურებას';
+}
+const seenCancelStorageKey = 'greentaxi_admin_seen_passenger_cancel_id';
+function loadSeenCancelId() {
+  try {
+    const value = Number(localStorage.getItem(seenCancelStorageKey));
+    return Number.isSafeInteger(value) && value > 0 ? value : 0;
+  } catch { return 0; }
+}
 function bookingIdentity(booking: Booking) { return booking.name?.trim() || `#${String(booking.id).padStart(4, '0')}`; }
 function bookingActionIdentity(booking: Booking) { return booking.name?.trim() || formatPhone(booking.phone) || bookingIdentity(booking); }
 function dashboardLocation(): { view: View; passengerPhone: string | null } {
@@ -74,11 +85,26 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
   const [websiteOpen, setWebsiteOpen] = useState(false);
   const [websiteNotice, setWebsiteNotice] = useState('');
   const latestWebsiteId = useRef<number | null | undefined>(undefined);
+  const latestPassengerCancelId = useRef<number | undefined>(undefined);
+  const [recentCancellations, setRecentCancellations] = useState<PassengerCancellationAlert[]>([]);
+  const [seenCancelId, setSeenCancelId] = useState(loadSeenCancelId);
   const websiteSound = useWebsiteBookingSound();
   const observeWebsiteSound = websiteSound.observe;
   const openWebsiteBookings = useCallback(() => { setWebsiteNotice(''); setWebsiteOpen(true); }, []);
-  const websiteNotifications = useWebsiteBookingNotifications(openWebsiteBookings);
+  const openHistoryFromAlert = useCallback(() => {
+    setLocation({ view: 'history', passengerPhone: null });
+    setMobileNav(false);
+    setMenuId(null);
+    window.history.pushState({ greenTaxiView: 'history' }, '', dashboardUrl('history'));
+  }, []);
+  const websiteNotifications = useWebsiteBookingNotifications(openWebsiteBookings, openHistoryFromAlert);
   const observeWebsiteNotifications = websiteNotifications.observe;
+  const unseenCancellations = recentCancellations.filter(item => item.cancelId > seenCancelId);
+  const acknowledgeCancellations = useCallback(() => {
+    const maxId = recentCancellations.reduce((max, item) => Math.max(max, item.cancelId), seenCancelId);
+    setSeenCancelId(maxId);
+    try { localStorage.setItem(seenCancelStorageKey, String(maxId)); } catch { /* Optional storage. */ }
+  }, [recentCancellations, seenCancelId]);
   const backgroundWebsiteAlerts = websiteNotifications.enabled || (websiteSound.enabled && websiteSound.ready);
   const [config, setConfig] = useState<PublicConfig>({ stops: [], didubeName: 'დიდუბე', didubeAddress: '' });
   const [refresh, setRefresh] = useState(0);
@@ -111,13 +137,19 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
     if (url.searchParams.get('websiteBookings') === '1') {
       openWebsiteBookings(); url.searchParams.delete('websiteBookings');
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    } else if (url.searchParams.get('history') === '1') {
+      openHistoryFromAlert(); url.searchParams.delete('history');
+      window.history.replaceState({ greenTaxiView: 'history' }, '', `${url.pathname}${url.search}${url.hash}`);
     }
     const serviceWorkers = navigator.serviceWorker;
     if (!serviceWorkers) return;
-    const open = (event: MessageEvent) => { if (event.data?.type === 'GREENTAXI_OPEN_WEBSITE_BOOKINGS') openWebsiteBookings(); };
+    const open = (event: MessageEvent) => {
+      if (event.data?.type === 'GREENTAXI_OPEN_WEBSITE_BOOKINGS') openWebsiteBookings();
+      else if (event.data?.type === 'GREENTAXI_OPEN_HISTORY') openHistoryFromAlert();
+    };
     serviceWorkers.addEventListener('message', open);
     return () => serviceWorkers.removeEventListener('message', open);
-  }, [openWebsiteBookings]);
+  }, [openWebsiteBookings, openHistoryFromAlert]);
 
   useEffect(() => { const timer = window.setTimeout(() => setSearchQuery(search.trim()), 250); return () => window.clearTimeout(timer); }, [search]);
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 4500); return () => window.clearTimeout(timer); }, [toast]);
@@ -130,7 +162,7 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
       if ((document.visibilityState === 'hidden' && !backgroundWebsiteAlerts) || inFlight) return;
       inFlight = true; controller = new AbortController();
       const signal = controller.signal;
-      return request<{ calls: number; bookings: number; total: number; website?: number; lastWebsiteId?: number | null; lastCreatedWebsiteId?: number | null }>('/admin/incoming-counts', { signal }).then(result => {
+      return request<{ calls: number; bookings: number; total: number; website?: number; lastWebsiteId?: number | null; lastCreatedWebsiteId?: number | null; lastPassengerCancelId?: number | null; recentPassengerCancellations?: PassengerCancellationAlert[] }>('/admin/incoming-counts', { signal }).then(result => {
         if (!active || signal.aborted) return;
         observeWebsiteSound(result);
         observeWebsiteNotifications(result);
@@ -141,6 +173,13 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
           setWebsiteNotice('საიტიდან ახალი განაცხადია');
         }
         latestWebsiteId.current = Math.max(latestWebsiteId.current ?? 0, result.lastWebsiteId ?? 0);
+        const cancelList = Array.isArray(result.recentPassengerCancellations) ? result.recentPassengerCancellations : [];
+        setRecentCancellations(cancelList);
+        const newestCancel = typeof result.lastPassengerCancelId === 'number' && result.lastPassengerCancelId > 0 ? result.lastPassengerCancelId : 0;
+        if (latestPassengerCancelId.current !== undefined && newestCancel > latestPassengerCancelId.current) {
+          reload();
+        }
+        latestPassengerCancelId.current = Math.max(latestPassengerCancelId.current ?? 0, newestCancel);
       }).catch(() => { /* Keep the last count while a refresh is unavailable. */ }).finally(() => { inFlight = false; });
     };
     void load();
@@ -148,7 +187,7 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
     const timer = window.setInterval(refreshVisible, 5_000);
     window.addEventListener('focus', refreshVisible); document.addEventListener('visibilitychange', refreshVisible);
     return () => { active = false; controller?.abort(); window.clearInterval(timer); window.removeEventListener('focus', refreshVisible); document.removeEventListener('visibilitychange', refreshVisible); };
-  }, [refresh, observeWebsiteSound, observeWebsiteNotifications, backgroundWebsiteAlerts]);
+  }, [refresh, reload, observeWebsiteSound, observeWebsiteNotifications, backgroundWebsiteAlerts]);
   useEffect(() => {
     const controller = new AbortController();
     void request<PublicConfig>('/public/config', { signal: controller.signal }).then(result => {
@@ -201,6 +240,45 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
     </aside>
     <main className="admin-main">
       <div className="admin-website-toolbar"><button type="button" className={`admin-website-trigger${websiteCount > 0 ? ' has-requests' : ''}`} data-website-bookings-trigger aria-label={`საიტის ჯავშნები: ${websiteCount}`} aria-haspopup="dialog" aria-expanded={websiteOpen} onClick={openWebsiteBookings}><Globe size={23} /><span>საიტის ჯავშნები</span><b data-website-bookings-count>{websiteCount}</b></button><WebsiteBookingSound sound={websiteSound} /><WebsiteBookingNotifications notifications={websiteNotifications} /><span className="admin-website-announcement" role="status" aria-live="polite">{websiteNotice}</span></div>
+      {unseenCancellations.length > 0 && (
+        <section className="admin-cancel-banner" role="alert" aria-live="assertive" data-passenger-cancel-banner>
+          <div className="admin-cancel-banner-head">
+            <span className="admin-cancel-banner-icon" aria-hidden="true"><AlertTriangle size={20} /></span>
+            <div className="admin-cancel-banner-title">
+              <strong>
+                {unseenCancellations.length === 1
+                  ? 'მგზავრმა გააუქმა ჯავშანი'
+                  : `მგზავრებმა გააუქმეს ${unseenCancellations.length} ჯავშანი`}
+              </strong>
+              <span>ადგილი ავტომატურად გათავისუფლდა და გადავიდა წაშლილებში.</span>
+            </div>
+            <div className="admin-cancel-banner-actions">
+              <button type="button" className="admin-cancel-banner-view" onClick={() => { openHistoryFromAlert(); acknowledgeCancellations(); }}>
+                ისტორიაში ნახვა
+              </button>
+              <button type="button" className="admin-cancel-banner-dismiss" onClick={acknowledgeCancellations} aria-label="გაუქმების შეტყობინების დახურვა">
+                გავიგე
+              </button>
+            </div>
+          </div>
+          <ul className="admin-cancel-banner-list">
+            {unseenCancellations.map(item => {
+              const kind = item.bookingType === 'parcel' ? 'გზავნილი' : item.bookingType === 'whole_car' ? 'მთლიანი მანქანა' : `${item.seats} ადგილი`;
+              return (
+                <li key={item.cancelId}>
+                  <span className={`admin-cancel-prev ${item.previousStatus === 'confirmed' ? 'is-confirmed' : 'is-waiting'}`}>
+                    {item.previousStatus === 'confirmed' ? 'დადასტურებული იყო' : 'ელოდებოდა'}
+                  </span>
+                  <strong>{item.name.trim() || `#${String(item.bookingId).padStart(4, '0')}`}</strong>
+                  <a href={`tel:${phoneDialNumber(item.phone) || item.phone}`}>{formatPhone(item.phone)}</a>
+                  <span>{dateLabel(item.date)} · <b>{item.time}</b> · {kind}</span>
+                  {item.goriAddress && <small>{item.goriAddress}</small>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {referenceView ? <h1 className="admin-sr-only">{titles[view]}</h1> : <header className="admin-page-header"><div className="admin-heading"><button className="admin-mobile-menu admin-icon-button" onClick={() => setMobileNav(true)} aria-label="მენიუს გახსნა"><Menu size={23} /></button><div><p className="admin-eyebrow">GREEN TAXI / მართვის პანელი</p><h1>{titles[view]}</h1></div></div><div className="admin-header-actions"><span className="admin-current-date"><CalendarDays size={16} /> {dateLabel(today(), { day: 'numeric', month: 'long' })}</span><button className="admin-primary" onClick={() => setModal({ kind: 'create' })}><Plus size={18} /><span>ახალი ჯავშანი</span></button></div></header>}
       {(view === 'scheduled' || view === 'incoming' || view === 'history') && <>
         <section className="admin-filters" aria-label="ჯავშნების ფილტრები">
@@ -224,7 +302,7 @@ export default function AdminDashboard({ user, onLogout }: { user: User; onLogou
         {(view === 'incoming' || view === 'history') && <CallQueue scope={view === 'incoming' ? 'incoming' : 'deleted'} search={searchQuery} refresh={refresh} config={config} onChange={reload} />}
         <section className="admin-table-card"><div className="admin-sr-only"><h2>{view === 'scheduled' ? `${dateLabel(date, { day: 'numeric', month: 'long', year: 'numeric' })}${time ? ` · ${time}` : ''}` : view === 'incoming' ? 'ახალი განაცხადები' : 'წაშლილი ჯავშნები'}</h2><span>{loading ? 'იტვირთება…' : `${bookings.length} ჯავშანი · ${bookings.reduce((sum, item) => sum + item.seats, 0)} ადგილი`}</span></div>
           {error ? <div className="admin-error">{error}<button onClick={reload}>ხელახლა ცდა</button></div> : loading ? <Loading /> : bookings.length === 0 ? <Empty icon={view === 'incoming' ? Inbox : view === 'history' ? History : CalendarDays} title={searchQuery ? 'ჯავშანი ვერ მოიძებნა' : view === 'incoming' ? 'სხვა შემოსული განაცხადები არ არის' : view === 'history' ? 'წაშლილი ჯავშნები არ არის' : 'ამ დროისთვის ჯავშნები არ არის'} text={searchQuery ? 'სცადეთ სხვა სახელი ან ტელეფონის ნომერი.' : view === 'scheduled' ? 'შექმენით ჯავშანი ან დაამატეთ განაცხადი შემოსულებიდან.' : view === 'incoming' ? 'საიტის განაცხადები იხილეთ ღილაკით „საიტის ჯავშნები“.' : 'წაშლილი ჯავშნები აქ გამოჩნდება.'} /> : <><div className="admin-table-scroll"><table className="admin-booking-table"><thead><tr><th><span className="admin-time-column-heading">{view === 'scheduled' ? 'დრო' : 'თარიღი / დრო'}{view === 'scheduled' && <ChevronDown size={14} />}</span></th><th>მგზავრი</th><th>ტელეფონი</th><th>მიმართულება</th><th>აყვანის ადგილი</th><th>ჩამოსვლის ადგილი</th><th className="admin-center">ადგილები</th><th>სტატუსი</th><th className="admin-actions-heading">მოქმედება</th></tr></thead><tbody>{visibleBookings.map(booking => <tr key={booking.id} data-booking-id={booking.id} data-travel-group={visibleTravelGroups.get(booking.id)?.key} className={visibleTravelGroups.has(booking.id) ? 'admin-together-row' : undefined}>
-            <td>{view === 'scheduled' ? <button className="admin-row-time" aria-label={`${bookingActionIdentity(booking)}: დროის შეცვლა`} onClick={() => setModal({ kind: 'move', booking })}><strong className="admin-time-value">{booking.assignedTime || booking.requestedTime}</strong><ChevronDown size={14} /></button> : <><strong className="admin-time-value">{booking.assignedTime || booking.requestedTime}</strong><small className="admin-cell-subtitle">{dateLabel(booking.assignedDate || booking.requestedDate)}</small></>}</td><td><strong className="admin-passenger-name">{bookingIdentity(booking)}</strong>{visibleTravelGroups.has(booking.id) && <span className="admin-together-badge" data-admin-travel-group><Users size={16} aria-hidden="true" />ერთ მანქანაში <b>{visibleTravelGroups.get(booking.id)!.label}</b></span>}{view !== 'scheduled' && <small className="admin-cell-subtitle">#{String(booking.id).padStart(4, '0')}</small>}</td><td className="admin-phone-cell"><a href={`tel:${phoneDialNumber(booking.phone) || booking.phone}`}>{formatPhone(booking.phone)}</a>{booking.callerPhone && canonicalPassengerPhone(booking.callerPhone) !== canonicalPassengerPhone(booking.phone) && <small className="operator-booking-caller">ზარის ნომერი: <a href={`tel:${phoneDialNumber(booking.callerPhone) || booking.callerPhone}`}>{formatPhone(booking.callerPhone)}</a></small>}</td><td className="admin-direction-cell">{directions[booking.direction]}</td><td className="admin-pickup-cell">{booking.direction === 'gori-tbilisi' ? booking.goriAddress : booking.pickupStopName || 'გაჩერება არ არის მითითებული'}<BookingOptionsSummary luggage={booking.luggage} dog={booking.dog} seatPreference={booking.seatPreference} /></td><td>{booking.direction === 'gori-tbilisi' ? booking.didubeName : booking.goriAddress}</td><td className="admin-center"><span className="admin-seat-badge">{booking.bookingType && booking.bookingType !== 'passenger' ? <BookingTypeSummary {...booking} /> : booking.seats}</span></td><td><span className={`admin-status ${booking.status === 'confirmed' ? 'confirmed' : 'waiting'}`}>{statusLabel(booking)}</span></td><td><div className="admin-row-actions">{view === 'incoming' ? <button className="admin-confirm-button" onClick={() => setModal({ kind: 'confirm', booking })}><Check size={15} /> დამატება</button> : view === 'history' ? <button className="admin-restore-button" onClick={() => setModal({ kind: 'restore', booking })}><History size={15} /> აღდგენა</button> : <a className="admin-icon-button" href={`tel:${phoneDialNumber(booking.phone) || booking.phone}`} aria-label={`${bookingActionIdentity(booking)}: დარეკვა`}><Phone size={15} /></a>}{view !== 'history' && <><button className="admin-icon-button" onClick={() => setModal({ kind: 'edit', booking })} aria-label={`${bookingActionIdentity(booking)}: რედაქტირება`}><Edit3 size={15} /></button><div className="admin-more-wrap"><button className="admin-icon-button" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenuPosition({ top: Math.min(rect.bottom + 5, window.innerHeight - 140), left: Math.max(8, rect.right - 139) }); setMenuId(menuId === booking.id ? null : booking.id); }} aria-label={`${bookingActionIdentity(booking)}: სხვა მოქმედებები`} aria-expanded={menuId === booking.id}><MoreHorizontal size={19} /></button>{menuId === booking.id && <><button className="admin-menu-dismiss" onClick={() => setMenuId(null)} aria-label="მოქმედებების დახურვა" /><div className="admin-row-menu" style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, right: 'auto' }}>{view === 'scheduled' && <button onClick={() => { setModal({ kind: 'move', booking }); setMenuId(null); }}><ArrowRightLeft size={15} /> გადატანა</button>}<a href={`tel:${phoneDialNumber(booking.phone) || booking.phone}`}><Phone size={15} /> დარეკვა</a><button className="admin-danger-text" onClick={() => { setModal({ kind: 'delete', booking }); setMenuId(null); }}><Trash2 size={15} /> წაშლა</button></div></>}</div></>}</div></td>
+            <td>{view === 'scheduled' ? <button className="admin-row-time" aria-label={`${bookingActionIdentity(booking)}: დროის შეცვლა`} onClick={() => setModal({ kind: 'move', booking })}><strong className="admin-time-value">{booking.assignedTime || booking.requestedTime}</strong><ChevronDown size={14} /></button> : <><strong className="admin-time-value">{booking.assignedTime || booking.requestedTime}</strong><small className="admin-cell-subtitle">{dateLabel(booking.assignedDate || booking.requestedDate)}</small></>}</td><td><strong className="admin-passenger-name">{bookingIdentity(booking)}</strong>{visibleTravelGroups.has(booking.id) && <span className="admin-together-badge" data-admin-travel-group><Users size={16} aria-hidden="true" />ერთ მანქანაში <b>{visibleTravelGroups.get(booking.id)!.label}</b></span>}{view !== 'scheduled' && <small className="admin-cell-subtitle">#{String(booking.id).padStart(4, '0')}</small>}</td><td className="admin-phone-cell"><a href={`tel:${phoneDialNumber(booking.phone) || booking.phone}`}>{formatPhone(booking.phone)}</a>{booking.callerPhone && canonicalPassengerPhone(booking.callerPhone) !== canonicalPassengerPhone(booking.phone) && <small className="operator-booking-caller">ზარის ნომერი: <a href={`tel:${phoneDialNumber(booking.callerPhone) || booking.callerPhone}`}>{formatPhone(booking.callerPhone)}</a></small>}</td><td className="admin-direction-cell">{directions[booking.direction]}</td><td className="admin-pickup-cell">{booking.direction === 'gori-tbilisi' ? booking.goriAddress : booking.pickupStopName || 'გაჩერება არ არის მითითებული'}<BookingOptionsSummary luggage={booking.luggage} dog={booking.dog} seatPreference={booking.seatPreference} /></td><td>{booking.direction === 'gori-tbilisi' ? booking.didubeName : booking.goriAddress}</td><td className="admin-center"><span className="admin-seat-badge">{booking.bookingType && booking.bookingType !== 'passenger' ? <BookingTypeSummary {...booking} /> : booking.seats}</span></td><td><span className={`admin-status ${booking.deletedAt && booking.cancelledByPassenger ? 'cancelled-passenger' : booking.deletedAt ? 'deleted' : booking.status === 'confirmed' ? 'confirmed' : 'waiting'}`}>{statusLabel(booking)}</span></td><td><div className="admin-row-actions">{view === 'incoming' ? <button className="admin-confirm-button" onClick={() => setModal({ kind: 'confirm', booking })}><Check size={15} /> დამატება</button> : view === 'history' ? <button className="admin-restore-button" onClick={() => setModal({ kind: 'restore', booking })}><History size={15} /> აღდგენა</button> : <a className="admin-icon-button" href={`tel:${phoneDialNumber(booking.phone) || booking.phone}`} aria-label={`${bookingActionIdentity(booking)}: დარეკვა`}><Phone size={15} /></a>}{view !== 'history' && <><button className="admin-icon-button" onClick={() => setModal({ kind: 'edit', booking })} aria-label={`${bookingActionIdentity(booking)}: რედაქტირება`}><Edit3 size={15} /></button><div className="admin-more-wrap"><button className="admin-icon-button" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenuPosition({ top: Math.min(rect.bottom + 5, window.innerHeight - 140), left: Math.max(8, rect.right - 139) }); setMenuId(menuId === booking.id ? null : booking.id); }} aria-label={`${bookingActionIdentity(booking)}: სხვა მოქმედებები`} aria-expanded={menuId === booking.id}><MoreHorizontal size={19} /></button>{menuId === booking.id && <><button className="admin-menu-dismiss" onClick={() => setMenuId(null)} aria-label="მოქმედებების დახურვა" /><div className="admin-row-menu" style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, right: 'auto' }}>{view === 'scheduled' && <button onClick={() => { setModal({ kind: 'move', booking }); setMenuId(null); }}><ArrowRightLeft size={15} /> გადატანა</button>}<a href={`tel:${phoneDialNumber(booking.phone) || booking.phone}`}><Phone size={15} /> დარეკვა</a><button className="admin-danger-text" onClick={() => { setModal({ kind: 'delete', booking }); setMenuId(null); }}><Trash2 size={15} /> წაშლა</button></div></>}</div></>}</div></td>
           </tr>)}</tbody></table></div><div className="admin-pagination"><div className="admin-page-buttons"><button className="admin-icon-button" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="წინა გვერდი"><ChevronLeft size={18} /></button>{Array.from({ length: Math.min(pageCount, 5) }, (_, index) => { const value = Math.max(1, Math.min(page - 2, pageCount - 4)) + index; return <button className={page === value ? 'selected' : ''} key={value} onClick={() => setPage(value)}>{value}</button>; })}<button className="admin-icon-button" disabled={page >= pageCount} onClick={() => setPage(page + 1)} aria-label="შემდეგი გვერდი"><ChevronRight size={18} /></button><span>{Math.min((page - 1) * pageSize + 1, bookings.length)}–{Math.min(page * pageSize, bookings.length)} / {bookings.length}</span></div><label>ჩანაწერები გვერდზე<select value={pageSize} onChange={event => setPageSize(Number(event.target.value))}><option>15</option><option>30</option><option>50</option></select></label></div></>}
         </section>
       </>}
