@@ -163,7 +163,7 @@ export default function PassengerInstallOffer() {
           <span>{storeLabel}</span>
         </a>
         <button className="passenger-install-later" type="button" onClick={dismiss}>
-          დაჯავშნის გაგრძელება საიტზე
+          გაგრძელება საიტზე
         </button>
       </div>
     </dialog>

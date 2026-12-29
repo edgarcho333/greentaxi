@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, LockKeyhole, UserRound } from 'lucide-react';
 import { request, type User } from './api';
-import BookingPage from './components/BookingPage';
+import LandingPage from './components/LandingPage';
 import AdminDashboard from './components/AdminDashboard';
 import DriverPortal from './components/DriverPortal';
 import PublicBookingManagement from './components/PublicBookingManagement';
@@ -30,7 +30,7 @@ export default function App() {
   if (legalPage) return <LegalPages page={legalPage} />;
   if (isDriver) return <DriverPortal />;
   if (isManagement) return <PublicBookingManagement />;
-  if (!isAdmin) return <BookingPage />;
+  if (!isAdmin) return <LandingPage />;
   if (loading) return <div className="app-loading" role="status"><img src="/brand-mark.png" alt="" width={40} height={40} style={{ objectFit: 'contain' }} /><span>იტვირთება…</span></div>;
   if (!session) return <div className="app-loading"><p role="alert">{error}</p><button onClick={loadSession}>ხელახლა ცდა</button></div>;
   function showLogin(reason = '') {

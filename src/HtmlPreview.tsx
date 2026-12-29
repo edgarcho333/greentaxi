@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import AdminDashboard from './components/AdminDashboard';
-import BookingPage from './components/BookingPage';
+import LandingPage from './components/LandingPage';
 import { previewUser } from './htmlPreviewApi';
 
 export default function HtmlPreview() {
@@ -46,6 +46,6 @@ export default function HtmlPreview() {
         {notice && <span className="html-preview-notice" role="status">{notice}</span>}
       </div>}
     </aside>
-    {view === 'admin' ? <AdminDashboard user={previewUser} onLogout={() => { window.location.hash = 'public'; }} /> : <BookingPage />}
+    {view === 'admin' ? <AdminDashboard user={previewUser} onLogout={() => { window.location.hash = 'public'; }} /> : <LandingPage />}
   </>;
 }

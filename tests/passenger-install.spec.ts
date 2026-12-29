@@ -12,10 +12,10 @@ test.describe('Android passenger app offer', () => {
     await expect(dialog(page)).toContainText('დაადასტურებს ან უარყოფს');
     await expect(dialog(page).getByRole('link', { name: 'გადმოწერა Google Play-დან' }))
       .toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=ge.greentaxi.passenger');
-    await dialog(page).getByRole('button', { name: 'დაჯავშნის გაგრძელება საიტზე' }).click();
+    await dialog(page).getByRole('button', { name: 'გაგრძელება საიტზე' }).click();
     await expect(dialog(page)).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'დაჯავშნე მგზავრობა' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /მგზავრობა გორიდან თბილისში/ })).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.locator('.passenger-install-bar')).not.toHaveClass(/is-visible/);
     await page.evaluate(() => window.scrollTo(0, 320));
@@ -30,24 +30,24 @@ test.describe('iPhone passenger app offer', () => {
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByRole('link', { name: 'გადმოწერა App Store-დან' }))
       .toHaveAttribute('href', 'https://apps.apple.com/app/id6850177913');
-    await expect(dialog(page).getByRole('button', { name: 'დაჯავშნის გაგრძელება საიტზე' })).toBeVisible();
+    await expect(dialog(page).getByRole('button', { name: 'გაგრძელება საიტზე' })).toBeVisible();
     expect(await dialog(page).evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath('passenger-install-iphone.png') });
   });
   test('installed standalone mode starts with booking navigation, never an install popup', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
     await page.goto('/');
-    await expect(page.locator('.public-hero').getByRole('link', { name: 'ჩემი ჯავშნები' })).toBeVisible();
+    await expect(page.locator('.landing-hero').getByRole('link', { name: 'ჩემი ჯავშნები' })).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
   });
 });
 
 test('passenger page shows App Store & Google Play badges and keeps manifests scoped', async ({ page, request }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'დაჯავშნე მგზავრობა' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /მგზავრობა გორიდან თბილისში/ })).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
-  await expect(page.locator('.public-hero-badges a').first()).toHaveAttribute('href', 'https://apps.apple.com/app/id6850177913');
-  await expect(page.locator('.public-hero-badges a').nth(1)).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=ge.greentaxi.passenger');
+  await expect(page.locator('.landing-store-badges a').first()).toHaveAttribute('href', 'https://apps.apple.com/app/id6850177913');
+  await expect(page.locator('.landing-store-badges a').nth(1)).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=ge.greentaxi.passenger');
   await expect(page.locator('head link[rel="manifest"]')).toHaveAttribute('href', '/passenger.webmanifest');
   const manifest = await (await request.get('/passenger.webmanifest')).json();
   expect(manifest).toMatchObject({ id: '/', scope: '/', start_url: '/', display: 'standalone' });
