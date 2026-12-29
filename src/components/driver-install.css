@@ -25,6 +25,25 @@
 .driver-install-reopen { width: 100%; max-width: 500px; margin: 0 auto 12px; }
 .driver-login-page .driver-install-reopen { margin-bottom: 0; }
 .driver-install-reopen button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #b6cebf; border-radius: 9px; color: #2e5c3e; background: #edf5ef; font-size: 14px; line-height: 1.5; }
+.driver-install-downloads { width: 100%; max-width: 500px; display: grid; gap: 10px; }
+.driver-download-grid { display: grid; grid-template-columns: 1fr; gap: 10px; width: 100%; }
+.driver-download-grid.has-both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.driver-download-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid transparent; font-size: 14px; font-weight: 700; line-height: 1.35; text-decoration: none; cursor: pointer; text-align: center; transition: transform .14s ease, background-color .14s ease; }
+.driver-download-btn:hover { transform: translateY(-1px); }
+.driver-download-btn svg { flex-shrink: 0; }
+.driver-download-btn.is-ios { background: #0066e0; border-color: #0055bd; color: #ffffff; }
+.driver-download-btn.is-ios:hover { background: #0055bf; color: #ffffff; }
+.driver-download-btn.is-android { background: #121b17; border-color: #070d0a; color: #ffffff; }
+.driver-download-btn.is-android:hover { background: #1d2b24; color: #ffffff; }
+.driver-ios-guide { padding: 14px 16px; border: 1.5px solid #c9d9ee; border-radius: 12px; background: #ffffff; color: #12281e; text-align: left; }
+.driver-ios-guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.driver-ios-guide-head strong { font-size: 14.5px; color: #0a3466; }
+.driver-ios-guide-head button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid #dce5ee; background: #f4f7fb; color: #2b445e; }
+.driver-ios-guide ol { margin: 0; padding-left: 20px; display: grid; gap: 7px; font-size: 13.5px; line-height: 1.55; color: #2d4439; }
+.driver-ios-guide ol svg { display: inline; vertical-align: -3px; color: #0066e0; }
+@media (max-width: 460px) {
+  .driver-download-grid.has-both { grid-template-columns: 1fr; }
+}
 @media (max-width: 380px) {
   .driver-install-offer { padding: 13px; }
   .driver-install-heading h2 { font-size: 16px; }

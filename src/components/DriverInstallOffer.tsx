@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, ExternalLink, HousePlus, Menu, MoreVertical, Share, Smartphone, X } from 'lucide-react';
 import { androidChromeIntent } from '../../shared/driver-install';
+import { AppleIcon } from './AppStoreBadges';
 import './driver-install.css';
 
 type InstallPrompt = Event & {
@@ -126,6 +127,45 @@ export default function DriverInstallOffer({ install }: { install: DriverInstall
 }
 
 export function DriverAndroidDownload({ device }: { device: Platform }) {
-  if (device === 'ios' || /GreenTaxiDriver\//i.test(navigator.userAgent)) return null;
-  return <a className="driver-download-link" href="/downloads/GreenTaxi-Driver-Android.apk" download><Download size={24} />Android აპის ჩამოტვირთვა</a>;
+  const [iosHelpOpen, setIosHelpOpen] = useState(false);
+  if (/GreenTaxiDriver\//i.test(navigator.userAgent)) return null;
+  const showAndroid = device !== 'ios';
+  const showIos = device !== 'android';
+
+  return (
+    <div className="driver-install-downloads">
+      <div className={`driver-download-grid${showAndroid && showIos ? ' has-both' : ''}`}>
+        {showIos && (
+          <button
+            type="button"
+            className="driver-download-btn is-ios"
+            aria-expanded={iosHelpOpen}
+            onClick={() => setIosHelpOpen(v => !v)}
+          >
+            <AppleIcon />
+            <span>iPhone-ზე დაყენება</span>
+          </button>
+        )}
+        {showAndroid && (
+          <a className="driver-download-btn is-android" href="/downloads/GreenTaxi-Driver-Android.apk" download>
+            <Download size={19} aria-hidden="true" />
+            <span>Android აპის ჩამოტვირთვა</span>
+          </a>
+        )}
+      </div>
+      {showIos && iosHelpOpen && (
+        <div className="driver-ios-guide" role="region" aria-label="iPhone-ზე დაყენების ინსტრუქცია">
+          <div className="driver-ios-guide-head">
+            <strong>iPhone-ზე აპივით დამატება (Safari)</strong>
+            <button type="button" aria-label="დახურვა" onClick={() => setIosHelpOpen(false)}><X size={18} /></button>
+          </div>
+          <ol>
+            <li>გახსენით <strong>green-taxi.ge/driver</strong> <strong>Safari</strong>-ში.</li>
+            <li>დააჭირეთ <Share size={17} aria-hidden="true" /> <strong>გაზიარებას</strong> (Share).</li>
+            <li>აირჩიეთ <strong>მთავარ ეკრანზე დამატება</strong> (Add to Home Screen) და დააჭირეთ <strong>Add</strong>.</li>
+          </ol>
+        </div>
+      )}
+    </div>
+  );
 }
