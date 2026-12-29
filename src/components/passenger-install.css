@@ -1,43 +1,44 @@
-.passenger-install-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; padding: 6px 0; color: #08633e; background: transparent; border: 0; font-size: 14px; font-weight: 700; }
-.passenger-install-dialog { position: fixed; inset: auto 0 0; width: min(100%, 440px); max-width: 100%; max-height: calc(100dvh - 16px); margin: 0 auto; padding: 10px 20px max(20px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; border: 1px solid #d9e3dc; border-radius: 26px 26px 0 0; background: linear-gradient(180deg, #ffffff 0%, #f8fbf9 100%); color: #12211b; box-shadow: 0 -14px 44px rgba(10, 25, 20, .26); font-family: var(--font-body); animation: passenger-install-rise .32s cubic-bezier(.22, 1, .36, 1) both; }
+.passenger-install-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; padding: 6px 0; color: #0f1412; background: transparent; border: 0; font-size: 14px; font-weight: 700; }
+.passenger-install-dialog { position: fixed; inset: auto 0 0; width: min(100%, 440px); max-width: 100%; max-height: calc(100dvh - 16px); margin: 0 auto; padding: 10px 20px max(22px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; border: 2px solid #111514; border-bottom: 0; border-radius: 26px 26px 0 0; background: #ffffff; color: #0f1412; box-shadow: 0 -16px 48px rgba(10, 16, 14, .32); font-family: var(--font-body); animation: passenger-install-rise .32s cubic-bezier(.22, 1, .36, 1) both; }
 .passenger-install-dialog:focus { outline: none; }
-.passenger-install-dialog::backdrop { background: rgba(10, 20, 24, .58); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: passenger-install-fade .24s ease both; }
-.passenger-install-handle { width: 42px; height: 4px; margin: 0 auto 14px; border-radius: 999px; background: #cfd9d2; }
+.passenger-install-dialog::backdrop { background: rgba(11, 16, 14, .64); animation: passenger-install-fade .22s ease both; }
+.passenger-install-handle { width: 42px; height: 4px; margin: 0 auto 14px; border-radius: 999px; background: #cfd5d1; }
 .passenger-install-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .passenger-install-app-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.passenger-install-app-icon { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; flex-shrink: 0; box-shadow: 0 6px 16px rgba(0, 83, 62, .20); border: 1px solid rgba(0, 83, 62, .10); }
+.passenger-install-app-icon { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; flex-shrink: 0; border: 1.5px solid #e0e5e1; }
 .passenger-install-app-meta { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
-.passenger-install-app-meta strong { font-size: 17px; line-height: 1.25; color: #121c18; }
-.passenger-install-app-meta small { font-size: 13px; color: #5b6d64; font-weight: 500; }
-.passenger-install-close { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 999px; border: 1px solid #dfe7e2; background: #f3f7f4; color: #364940; flex-shrink: 0; }
-.passenger-install-close:hover { background: #e7efe9; }
-.passenger-install-dialog h2 { margin: 0 0 8px; font: 800 20px/1.35 var(--font-body); letter-spacing: -.3px; color: #101b16; }
-.passenger-install-lead { margin: 0; color: #4a5e54; font-size: 14.5px; line-height: 1.6; }
-.passenger-install-actions { display: grid; gap: 8px; margin-top: 18px; }
-.passenger-install-actions button, .passenger-install-actions a { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 12px 16px; border: 1px solid transparent; border-radius: 14px; font-size: 15px; font-weight: 700; text-decoration: none; transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease; }
-.passenger-install-primary { color: #fff; }
-.passenger-install-primary:active { transform: scale(.985); }
-.passenger-install-primary.is-apple { background: linear-gradient(180deg, #1a8cff 0%, #0066e0 100%); border-color: #0066e0; box-shadow: 0 8px 20px rgba(0, 102, 224, .28); }
-.passenger-install-primary.is-apple:hover { background: linear-gradient(180deg, #2b96ff 0%, #005bcc 100%); }
-.passenger-install-primary.is-google { background: #15181e; border-color: #262b35; box-shadow: 0 8px 20px rgba(17, 20, 26, .24); }
-.passenger-install-primary.is-google:hover { background: #20252e; }
-.passenger-install-later { background: transparent; color: #475b51; border-color: #d3dfd7; font-size: 14px; min-height: 46px; }
-.passenger-install-later:hover { background: #f2f6f3; }
+.passenger-install-app-meta strong { font-size: 17px; line-height: 1.25; color: #0f1412; }
+.passenger-install-app-meta small { font-size: 13px; color: #4e5b55; font-weight: 600; }
+.passenger-install-close { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 12px; border: 1.5px solid #dce1de; background: #f4f5f3; color: #0f1412; flex-shrink: 0; }
+.passenger-install-close:hover { background: #e8ebe8; }
+.passenger-install-dialog h2 { margin: 0 0 8px; font: 800 21px/1.3 var(--font-body); letter-spacing: -.025em; color: #0f1412; }
+.passenger-install-lead { margin: 0; color: #4a5751; font-size: 14.5px; line-height: 1.6; }
+.passenger-install-actions { display: grid; gap: 10px; margin-top: 20px; }
+.passenger-install-actions button, .passenger-install-actions a { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 12px 16px; border: 2px solid transparent; border-radius: 15px; font-size: 15.5px; font-weight: 800; text-decoration: none; transition: transform .14s ease, box-shadow .14s ease, background-color .14s ease; }
+.passenger-install-primary:active { transform: translateY(1px); }
+.passenger-install-primary.is-apple { background: #0066e0; border-color: #0055bd; color: #ffffff; box-shadow: 0 5px 0 #00469e; }
+.passenger-install-primary.is-apple:hover { background: #0070f5; }
+.passenger-install-primary.is-google { background: #111514; border-color: #000000; color: #ffffff; box-shadow: 0 5px 0 #000000; }
+.passenger-install-primary.is-google:hover { background: #1d2422; }
+.passenger-install-later { background: #f4f5f3; color: #24302b; border-color: #dfe4e0; font-size: 14px; font-weight: 700; min-height: 46px; }
+.passenger-install-later:hover { background: #e8ebe8; }
 @keyframes passenger-install-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes passenger-install-fade { from { opacity: 0; } to { opacity: 1; } }
-.passenger-install-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; border-top: 1px solid #d2e0d7; background: rgba(255, 255, 255, .96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 -8px 26px rgba(10, 25, 20, .14); font-family: var(--font-body); transform: translateY(115%); opacity: 0; pointer-events: none; transition: transform .26s cubic-bezier(.22, 1, .36, 1), opacity .22s ease; }
+
+/* SOLID OBSIDIAN DOCKED MOBILE BOTTOM BAR */
+.passenger-install-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; padding: 11px 14px max(11px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; border-top: 2px solid #262f2c; background: #111514; color: #ffffff; box-shadow: 0 -10px 28px rgba(0, 0, 0, .28); font-family: var(--font-body); transform: translateY(115%); opacity: 0; pointer-events: none; transition: transform .26s cubic-bezier(.22, 1, .36, 1), opacity .22s ease; }
 .passenger-install-bar.is-visible { transform: translateY(0); opacity: 1; pointer-events: auto; }
-.passenger-install-bar-icon { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; flex-shrink: 0; box-shadow: 0 3px 8px rgba(0, 83, 62, .18); }
+.passenger-install-bar-icon { width: 40px; height: 40px; border-radius: 11px; object-fit: cover; flex-shrink: 0; border: 1.5px solid #2d3834; }
 .passenger-install-bar-copy { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; text-align: left; }
-.passenger-install-bar-copy strong { font-size: 13.5px; line-height: 1.2; color: #111c17; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.passenger-install-bar-copy span { font-size: 11.5px; line-height: 1.3; color: #52665c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.passenger-install-bar-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 13px; border-radius: 10px; color: #fff; font-size: 12.5px; font-weight: 700; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
+.passenger-install-bar-copy strong { font-size: 14px; line-height: 1.2; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.passenger-install-bar-copy span { font-size: 11.5px; line-height: 1.3; color: #b7c2bc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.passenger-install-bar-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 12px; font-size: 13px; font-weight: 800; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
 .passenger-install-bar-cta svg { width: 15px; height: 15px; flex-shrink: 0; }
-.passenger-install-bar-cta.is-apple { background: linear-gradient(180deg, #1a8cff 0%, #0066e0 100%); box-shadow: 0 4px 12px rgba(0, 102, 224, .26); }
-.passenger-install-bar-cta.is-google { background: #15181e; box-shadow: 0 4px 12px rgba(17, 20, 26, .20); }
-.passenger-install-bar-close { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 999px; border: 0; background: #edf3ef; color: #4d6157; flex-shrink: 0; }
+.passenger-install-bar-cta.is-apple { background: #0066e0; color: #ffffff; box-shadow: 0 3px 0 #00469e; }
+.passenger-install-bar-cta.is-google { background: #9fe870; color: #0f1412; box-shadow: 0 3px 0 #5ea634; }
+.passenger-install-bar-close { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 10px; border: 1px solid #2e3834; background: #1d2421; color: #c7d1cc; flex-shrink: 0; }
 @media (min-width: 600px) {
-  .passenger-install-dialog { inset: 0; margin: auto; border-radius: 24px; padding-top: 18px; }
+  .passenger-install-dialog { inset: 0; margin: auto; border-bottom: 2px solid #111514; border-radius: 24px; padding-top: 18px; }
   .passenger-install-handle { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

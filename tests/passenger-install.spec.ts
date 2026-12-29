@@ -15,7 +15,7 @@ test.describe('Android passenger app offer', () => {
     await dialog(page).getByRole('button', { name: 'გაგრძელება საიტზე' }).click();
     await expect(dialog(page)).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole('heading', { name: /დაჯავშნეთ აპში წამებში/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /დაჯავშნეთ წამებში/ })).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.locator('.passenger-install-bar')).not.toHaveClass(/is-visible/);
     await page.evaluate(() => window.scrollTo(0, 320));
@@ -44,7 +44,7 @@ test.describe('iPhone passenger app offer', () => {
 
 test('passenger page shows App Store & Google Play badges and keeps manifests scoped', async ({ page, request }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /მგზავრობა გორიდან თბილისში/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /დაჯავშნეთ წამებში/ })).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.locator('.landing-store-badges a').first()).toHaveAttribute('href', 'https://apps.apple.com/app/id6850177913');
   await expect(page.locator('.landing-store-badges a').nth(1)).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=ge.greentaxi.passenger');

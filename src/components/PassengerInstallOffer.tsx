@@ -96,7 +96,7 @@ export default function PassengerInstallOffer() {
         <img className="passenger-install-bar-icon" src="/driver-icons/icon-192.png" alt="" width={38} height={38} />
         <div className="passenger-install-bar-copy">
           <strong>Green Taxi აპი</strong>
-          <span>უფასო · სწრაფი ჯავშანი</span>
+          <span>{ios ? 'უფასო · App Store' : 'უფასო · Google Play'}</span>
         </div>
         <a
           className={`passenger-install-bar-cta ${ios ? 'is-apple' : 'is-google'}`}

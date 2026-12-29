@@ -11,22 +11,21 @@ import {
   Phone,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Ticket,
   Users,
   X,
   Zap,
 } from 'lucide-react';
 import { LEGAL_ENTITY } from '../content/legalContent';
-import AppStoreBadges, { APP_STORE_URL, GOOGLE_PLAY_URL } from './AppStoreBadges';
+import AppStoreBadges, { APP_STORE_URL, GOOGLE_PLAY_URL, detectMobileOS } from './AppStoreBadges';
 import PassengerInstallOffer from './PassengerInstallOffer';
 import './landing.css';
 
 const METRICS = [
-  { value: '20 წმ', label: 'ჯავშნის გაფორმება — მეორე ჯერზე 1 შეხებით' },
-  { value: 'Push', label: 'მყისიერი შეტყობინება ოპერატორის დადასტურებაზე' },
-  { value: '0 ₾', label: 'წინასწარი გადახდა — იხდით მხოლოდ ადგილზე' },
-  { value: '1 სთ', label: 'უფასო გაუქმება დადასტურებულ რეისამდე' },
+  { value: '20 წმ', label: 'ჯავშნის გაფორმება — მეორე ჯერზე 1 შეხებით', tone: 'is-lime' },
+  { value: 'Push', label: 'მყისიერი შეტყობინება ოპერატორის დადასტურებაზე', tone: 'is-blue' },
+  { value: '0 ₾', label: 'წინასწარი გადახდა — იხდით მხოლოდ ადგილზე', tone: 'is-amber' },
+  { value: '1 სთ', label: 'უფასო გაუქმება დადასტურებულ რეისამდე', tone: 'is-ink' },
 ] as const;
 
 const ADVANTAGES = [
@@ -43,7 +42,7 @@ const ADVANTAGES = [
     description: 'ოპერატორი წამებში გადაამოწმებს განაცხადს და დადასტურება პირდაპირ ტელეფონის ეკრანზე მოგივათ.',
   },
   {
-    tone: 'is-emerald',
+    tone: 'is-ink',
     icon: Ticket,
     title: 'ელექტრონული ბილეთი ერთ ეკრანზე',
     description: 'რეისის დრო, მისამართი, მგზავრების რაოდენობა და უფასო გაუქმების ღილაკი სულ ხელთ გაქვთ.',
@@ -77,17 +76,10 @@ const SERVICES = [
   },
 ] as const;
 
-function directDownloadHref() {
-  if (typeof navigator === 'undefined') return '#download';
-  if (/iPhone|iPad|iPod/i.test(navigator.userAgent)
-      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return APP_STORE_URL;
-  if (/Android/i.test(navigator.userAgent)) return GOOGLE_PLAY_URL;
-  return '#download';
-}
-
 export default function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const ctaHref = directDownloadHref();
+  const mobileOS = detectMobileOS();
+  const ctaHref = mobileOS === 'ios' ? APP_STORE_URL : mobileOS === 'android' ? GOOGLE_PLAY_URL : '#download';
   const externalCta = ctaHref.startsWith('http');
 
   return (
@@ -121,7 +113,9 @@ export default function LandingPage() {
               target={externalCta ? '_blank' : undefined}
               rel={externalCta ? 'noopener noreferrer' : undefined}
             >
-              <Download size={16} aria-hidden="true" />
+              <span className="landing-header-cta-badge" aria-hidden="true">
+                <Download size={14} />
+              </span>
               <span>გადმოწერე აპი</span>
             </a>
 
@@ -140,256 +134,274 @@ export default function LandingPage() {
       </header>
 
       <main className="landing-main">
-        {/* HERO */}
-        <section className="landing-hero" id="download" aria-labelledby="landing-title">
-          <div className="landing-hero-copy">
-            <span className="landing-eyebrow">
-              <span className="landing-eyebrow-dot" aria-hidden="true" />
-              უფასო აპლიკაცია · iOS და Android
-            </span>
+        {/* HERO — PURE WHITE EDITORIAL CANVAS */}
+        <section className="landing-hero-band" id="download" aria-labelledby="landing-title">
+          <div className="landing-container landing-hero">
+            <div className="landing-hero-copy">
+              <span className="landing-eyebrow">
+                <span className="landing-eyebrow-dot" aria-hidden="true" />
+                უფასო აპლიკაცია · iOS და Android
+              </span>
 
-            <h1 id="landing-title">
-              გორი <span className="landing-title-arrow" aria-hidden="true">→</span> თბილისი
-              <span className="landing-title-accent">დაჯავშნეთ აპში წამებში</span>
-            </h1>
-
-            <p className="landing-hero-lead">
-              მგზავრობის, მთლიანი მანქანის ან გზავნილის შეკვეთა ხდება მხოლოდ{' '}
-              <strong>Green Taxi</strong>-ს მობილურ აპლიკაციაში — აყვანა თქვენი
-              მისამართიდან დიდუბემდე, მყისიერი Push დადასტურებით.
-            </p>
-
-            <div className="landing-download-panel">
-              <div className="landing-download-primary">
-                <span className="landing-download-label">
-                  <Smartphone size={15} aria-hidden="true" />
-                  გადმოწერეთ უფასოდ და დაჯავშნეთ ახლავე
+              <h1 id="landing-title">
+                გორი <span className="landing-title-arrow" aria-hidden="true">→</span> თბილისი
+                <span className="landing-title-line">
+                  დაჯავშნეთ <mark className="landing-title-mark">წამებში</mark>
                 </span>
-                <AppStoreBadges className="landing-store-badges" />
-              </div>
+              </h1>
 
-              <div className="landing-qr-card" aria-label="QR კოდი აპლიკაციის გადმოსაწერად">
-                <img
-                  src="/landing/app-qr.svg"
-                  alt="Green Taxi აპლიკაციის QR კოდი"
-                  width={84}
-                  height={84}
-                />
-                <div>
-                  <strong>დაასკანერეთ კამერით</strong>
-                  <small>iPhone და Android ავტომატურად გაიხსნება</small>
-                </div>
-              </div>
-            </div>
+              <p className="landing-hero-lead">
+                მგზავრობის, მთლიანი მანქანის ან გზავნილის შეკვეთა ხდება მხოლოდ{' '}
+                <strong>Green Taxi</strong>-ს აპლიკაციაში — აყვანა თქვენი მისამართიდან
+                დიდუბემდე, მყისიერი Push დადასტურებით.
+              </p>
 
-            <PassengerInstallOffer />
-          </div>
-
-          <div className="landing-hero-visual" aria-hidden="true">
-            <div className="landing-visual-stage">
-              <div className="landing-phone-back">
-                <img
-                  className="landing-phone-screen"
-                  src="/landing/app-ticket.webp"
-                  alt=""
-                  width={640}
-                  height={1387}
-                />
-              </div>
-
-              <div className="landing-phone-frame">
-                <img
-                  className="landing-phone-screen"
-                  src="/landing/app-home.webp"
-                  alt="Green Taxi მობილური აპლიკაციის მთავარი ეკრანი"
-                  width={640}
-                  height={1387}
-                />
-              </div>
-
-              <div className="landing-float-pill">
-                <span className="landing-float-icon"><BellRing size={16} /></span>
-                <div>
-                  <strong>ჯავშანი დადასტურდა</strong>
-                  <small>გორი → თბილისი · 17:00 რეისი</small>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* METRICS BAR */}
-        <section className="landing-metrics" aria-label="ძირითადი უპირატესობები">
-          {METRICS.map(item => (
-            <div className="landing-metric-item" key={item.value}>
-              <strong>{item.value}</strong>
-              <span>{item.label}</span>
-            </div>
-          ))}
-        </section>
-
-        {/* WHY THE APP */}
-        <section className="landing-section" id="why" aria-labelledby="why-title">
-          <div className="landing-section-head">
-            <span className="landing-section-eyebrow">რატომ მობილური აპლიკაცია</span>
-            <h2 id="why-title">მგზავრობის დაჯავშნა ახლა ბევრად მარტივია</h2>
-            <p>ყველაფერი, რაც ადრე სატელეფონო ზარს სჭირდებოდა, ახლა ერთ ეკრანზეა თავმოყრილი.</p>
-          </div>
-
-          <div className="landing-advantages-grid">
-            {ADVANTAGES.map(item => {
-              const Icon = item.icon;
-              return (
-                <article className="landing-advantage-card" key={item.title}>
-                  <span className={`landing-advantage-icon ${item.tone}`} aria-hidden="true">
-                    <Icon size={22} />
+              <div className="landing-download-panel">
+                <div className="landing-download-primary">
+                  <span className="landing-download-label">
+                    <Smartphone size={15} aria-hidden="true" />
+                    ჯავშანი ხელმისაწვდომია მხოლოდ აპლიკაციაში
                   </span>
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                </article>
-              );
-            })}
-          </div>
-        </section>
+                  <AppStoreBadges className="landing-store-badges" smartMobile />
+                </div>
 
-        {/* ROUTE & CONDITIONS */}
-        <section className="landing-section landing-route" id="route" aria-labelledby="route-title">
-          <div className="landing-route-card">
-            <div className="landing-route-banner">
-              <img
-                src="/landing/hero-cover.webp"
-                alt="გორის ციხიდან თბილისისკენ მიმავალი Green Taxi-ს მინივენი"
-                width={1160}
-                height={539}
-              />
-              <div className="landing-route-banner-overlay">
-                <span className="landing-route-chip">ყოველდღიური მიმართულება</span>
-                <h2 id="route-title">
-                  გორი <ArrowRight size={24} aria-hidden="true" /> თბილისი
-                </h2>
-                <p>გორში აგიყვანთ მითითებული მისამართიდან. თბილისში — დიდუბის ავტოსადგური.</p>
-                <a
-                  className="landing-route-action"
-                  href={ctaHref}
-                  target={externalCta ? '_blank' : undefined}
-                  rel={externalCta ? 'noopener noreferrer' : undefined}
-                >
-                  დაჯავშნეთ აპლიკაციაში <ArrowRight size={17} aria-hidden="true" />
-                </a>
+                <div className="landing-qr-card" aria-label="QR კოდი აპლიკაციის გადმოსაწერად">
+                  <div className="landing-qr-frame">
+                    <img
+                      src="/landing/app-qr.svg"
+                      alt="Green Taxi აპლიკაციის QR კოდი"
+                      width={80}
+                      height={80}
+                    />
+                  </div>
+                  <div>
+                    <strong>დაასკანერეთ კამერით</strong>
+                    <small>iPhone და Android ავტომატურად გაიხსნება</small>
+                  </div>
+                </div>
               </div>
+
+              <PassengerInstallOffer />
             </div>
 
-            <div className="landing-route-facts">
-              <div className="landing-fact">
-                <span className="landing-fact-icon"><Users size={20} aria-hidden="true" /></span>
-                <div>
-                  <h3>1–8 ადგილი ან მთლიანი მანქანა</h3>
-                  <p>კომფორტული 7-ადგილიანი მინივენები როგორც ინდივიდუალური, ისე ოჯახური მგზავრობისთვის.</p>
+            <div className="landing-hero-visual" aria-hidden="true">
+              <div className="landing-visual-stage">
+                <div className="landing-phone-back">
+                  <img
+                    className="landing-phone-screen"
+                    src="/landing/app-ticket.webp"
+                    alt=""
+                    width={640}
+                    height={1387}
+                  />
                 </div>
-              </div>
 
-              <div className="landing-fact">
-                <span className="landing-fact-icon"><CalendarDays size={20} aria-hidden="true" /></span>
-                <div>
-                  <h3>დღეს და ხვალ</h3>
-                  <p>ყოველდღიური საათობრივი რეისები. ხვალის ჯავშანი წინასწარ იხსნება 13:00-ის ჩათვლით.</p>
+                <div className="landing-phone-frame">
+                  <img
+                    className="landing-phone-screen"
+                    src="/landing/app-home.webp"
+                    alt="Green Taxi მობილური აპლიკაციის მთავარი ეკრანი"
+                    width={640}
+                    height={1387}
+                  />
                 </div>
-              </div>
 
-              <div className="landing-fact">
-                <span className="landing-fact-icon"><ShieldCheck size={20} aria-hidden="true" /></span>
-                <div>
-                  <h3>უფასო გაუქმება</h3>
-                  <p>დადასტურებამდე — ნებისმიერ დროს; დადასტურებულ ჯავშანზე — რეისამდე 1 საათით ადრე.</p>
-                </div>
-              </div>
-
-              <div className="landing-fact">
-                <span className="landing-fact-icon"><Banknote size={20} aria-hidden="true" /></span>
-                <div>
-                  <h3>გადახდა ადგილზე</h3>
-                  <p>წინასწარი ბარათით გადახდა საჭირო არ არის — მგზავრობის საფასურს ადგილზე იხდით.</p>
+                <div className="landing-float-pill">
+                  <span className="landing-float-icon"><BellRing size={16} /></span>
+                  <div>
+                    <strong>ჯავშანი დადასტურდა</strong>
+                    <small>გორი → თბილისი · 17:00 რეისი</small>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 3D SERVICES */}
-        <section className="landing-section" id="services" aria-labelledby="services-title">
-          <div className="landing-section-head">
-            <span className="landing-section-eyebrow">სერვისები აპლიკაციაში</span>
-            <h2 id="services-title">მეტი ვიდრე უბრალოდ მგზავრობა</h2>
-            <p>დაამატეთ ბარგი, ცხოველი, გზავნილი ან მთლიანი მანქანა პირდაპირ შეკვეთის ეკრანზე.</p>
-          </div>
-
-          <div className="landing-services-grid">
-            {SERVICES.map(service => (
-              <article className="landing-service-card" key={service.id}>
-                <div className="landing-service-art">
-                  <img src={service.image} alt={service.title} width={240} height={240} />
+        {/* METRICS + WHY — WARM STONE SURFACE */}
+        <section className="landing-band-stone" id="why" aria-labelledby="why-title">
+          <div className="landing-container">
+            <div className="landing-metrics" aria-label="ძირითადი უპირატესობები">
+              {METRICS.map(item => (
+                <div className="landing-metric-item" key={item.value}>
+                  <span className={`landing-metric-accent ${item.tone}`} aria-hidden="true" />
+                  <strong>{item.value}</strong>
+                  <span>{item.label}</span>
                 </div>
-                <h3>{service.title}</h3>
-                <p>{service.description}</p>
-                <span className="landing-service-tag">
-                  <Sparkles size={13} aria-hidden="true" /> აპში 1 შეხებით
-                </span>
-              </article>
-            ))}
+              ))}
+            </div>
+
+            <div className="landing-section-head">
+              <span className="landing-section-eyebrow">რატომ მობილური აპლიკაცია</span>
+              <h2 id="why-title">მგზავრობის დაჯავშნა ახლა ბევრად მარტივია</h2>
+              <p>ყველაფერი, რაც ადრე სატელეფონო ზარს სჭირდებოდა, ახლა ერთ ეკრანზეა.</p>
+            </div>
+
+            <div className="landing-advantages-grid">
+              {ADVANTAGES.map(item => {
+                const Icon = item.icon;
+                return (
+                  <article className="landing-advantage-card" key={item.title}>
+                    <span className={`landing-advantage-icon ${item.tone}`} aria-hidden="true">
+                      <Icon size={22} />
+                    </span>
+                    <h3>{item.title}</h3>
+                    <p>{item.description}</p>
+                  </article>
+                );
+              })}
+            </div>
           </div>
         </section>
 
-        {/* FINAL CONVERSION CTA + QR + CONTACTS */}
-        <section className="landing-section landing-cta-section" id="contact" aria-labelledby="cta-title">
-          <div className="landing-cta-box">
-            <div className="landing-cta-grid">
-              <div className="landing-cta-copy">
-                <div className="landing-cta-app-pill">
-                  <img src="/driver-icons/icon-192.png" alt="" width={40} height={40} />
-                  <span>Green Taxi · უფასო აპლიკაცია</span>
-                </div>
-                <h2 id="cta-title">გადმოწერეთ აპლიკაცია და დაჯავშნეთ შემდეგი მგზავრობა</h2>
-                <p>
-                  ჯავშნის გაფორმება ხდება მხოლოდ მობილურ აპლიკაციაში — ხელმისაწვდომია
-                  App Store-სა და Google Play-ზე.
-                </p>
-                <AppStoreBadges className="landing-cta-badges" />
-              </div>
-
-              <div className="landing-cta-qr">
+        {/* ROUTE & CONDITIONS — PURE WHITE BAND */}
+        <section className="landing-band-white" id="route" aria-labelledby="route-title">
+          <div className="landing-container">
+            <div className="landing-route-card">
+              <div className="landing-route-banner">
                 <img
-                  src="/landing/app-qr.svg"
-                  alt="Green Taxi აპლიკაციის QR კოდი"
-                  width={136}
-                  height={136}
+                  src="/landing/hero-cover.webp"
+                  alt="გორის ციხიდან თბილისისკენ მიმავალი Green Taxi-ს მინივენი"
+                  width={1160}
+                  height={539}
                 />
-                <strong>დაასკანერეთ ტელეფონით</strong>
-                <small>გაიხსნება App Store ან Google Play</small>
+                <div className="landing-route-banner-overlay">
+                  <span className="landing-route-chip">ყოველდღიური მიმართულება</span>
+                  <h2 id="route-title">
+                    გორი <ArrowRight size={24} aria-hidden="true" /> თბილისი
+                  </h2>
+                  <p>გორში აგიყვანთ მითითებული მისამართიდან. თბილისში — დიდუბის ავტოსადგური.</p>
+                  <a
+                    className="landing-route-action"
+                    href={ctaHref}
+                    target={externalCta ? '_blank' : undefined}
+                    rel={externalCta ? 'noopener noreferrer' : undefined}
+                  >
+                    <span>დაჯავშნეთ აპლიკაციაში</span>
+                    <span className="landing-route-action-arrow" aria-hidden="true">
+                      <ArrowRight size={16} />
+                    </span>
+                  </a>
+                </div>
+              </div>
+
+              <div className="landing-route-facts">
+                <div className="landing-fact">
+                  <span className="landing-fact-icon"><Users size={20} aria-hidden="true" /></span>
+                  <div>
+                    <h3>1–8 ადგილი ან მთლიანი მანქანა</h3>
+                    <p>კომფორტული 7-ადგილიანი მინივენები როგორც ინდივიდუალური, ისე ოჯახური მგზავრობისთვის.</p>
+                  </div>
+                </div>
+
+                <div className="landing-fact">
+                  <span className="landing-fact-icon"><CalendarDays size={20} aria-hidden="true" /></span>
+                  <div>
+                    <h3>დღეს და ხვალ</h3>
+                    <p>ყოველდღიური საათობრივი რეისები. ხვალის ჯავშანი წინასწარ იხსნება 13:00-ის ჩათვლით.</p>
+                  </div>
+                </div>
+
+                <div className="landing-fact">
+                  <span className="landing-fact-icon"><ShieldCheck size={20} aria-hidden="true" /></span>
+                  <div>
+                    <h3>უფასო გაუქმება</h3>
+                    <p>დადასტურებამდე — ნებისმიერ დროს; დადასტურებულ ჯავშანზე — რეისამდე 1 საათით ადრე.</p>
+                  </div>
+                </div>
+
+                <div className="landing-fact">
+                  <span className="landing-fact-icon"><Banknote size={20} aria-hidden="true" /></span>
+                  <div>
+                    <h3>გადახდა ადგილზე</h3>
+                    <p>წინასწარი ბარათით გადახდა საჭირო არ არის — მგზავრობის საფასურს ადგილზე იხდით.</p>
+                  </div>
+                </div>
               </div>
             </div>
+          </div>
+        </section>
 
-            <div className="landing-contact-strip">
-              <a className="landing-contact-item" href={LEGAL_ENTITY.mobileHref}>
-                <span className="landing-contact-icon"><Phone size={18} aria-hidden="true" /></span>
-                <div>
-                  <small>მობილური ოფისი</small>
-                  <strong>{LEGAL_ENTITY.mobileDisplay}</strong>
+        {/* 3D SERVICES — WARM STONE BAND */}
+        <section className="landing-band-stone" id="services" aria-labelledby="services-title">
+          <div className="landing-container">
+            <div className="landing-section-head">
+              <span className="landing-section-eyebrow">სერვისები აპლიკაციაში</span>
+              <h2 id="services-title">მეტი ვიდრე უბრალოდ მგზავრობა</h2>
+              <p>დაამატეთ ბარგი, ცხოველი, გზავნილი ან მთლიანი მანქანა პირდაპირ შეკვეთის ეკრანზე.</p>
+            </div>
+
+            <div className="landing-services-grid">
+              {SERVICES.map(service => (
+                <article className="landing-service-card" key={service.id}>
+                  <div className="landing-service-art">
+                    <img src={service.image} alt={service.title} width={240} height={240} />
+                  </div>
+                  <h3>{service.title}</h3>
+                  <p>{service.description}</p>
+                  <span className="landing-service-tag">
+                    <span className="landing-service-dot" aria-hidden="true" />
+                    აპში 1 შეხებით
+                  </span>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* FINAL CONVERSION CTA + QR + CONTACTS — SOLID OBSIDIAN */}
+        <section className="landing-band-white landing-cta-band" id="contact" aria-labelledby="cta-title">
+          <div className="landing-container">
+            <div className="landing-cta-box">
+              <div className="landing-cta-grid">
+                <div className="landing-cta-copy">
+                  <div className="landing-cta-app-pill">
+                    <img src="/driver-icons/icon-192.png" alt="" width={30} height={30} />
+                    <span>Green Taxi · უფასო აპლიკაცია</span>
+                  </div>
+                  <h2 id="cta-title">გადმოწერეთ აპლიკაცია და დაჯავშნეთ შემდეგი მგზავრობა</h2>
+                  <p>
+                    ჯავშნის გაფორმება ხდება მხოლოდ მობილურ აპლიკაციაში — ხელმისაწვდომია
+                    App Store-სა და Google Play-ზე.
+                  </p>
+                  <AppStoreBadges className="landing-cta-badges" variant="dark" smartMobile />
                 </div>
-              </a>
 
-              <a className="landing-contact-item" href={LEGAL_ENTITY.landlineHref}>
-                <span className="landing-contact-icon"><Phone size={18} aria-hidden="true" /></span>
-                <div>
-                  <small>ოფისის ტელეფონი</small>
-                  <strong>{LEGAL_ENTITY.landlineDisplay}</strong>
+                <div className="landing-cta-qr">
+                  <img
+                    src="/landing/app-qr.svg"
+                    alt="Green Taxi აპლიკაციის QR კოდი"
+                    width={136}
+                    height={136}
+                  />
+                  <strong>დაასკანერეთ ტელეფონით</strong>
+                  <small>გაიხსნება App Store ან Google Play</small>
                 </div>
-              </a>
+              </div>
 
-              <div className="landing-contact-item">
-                <span className="landing-contact-icon"><Clock3 size={18} aria-hidden="true" /></span>
-                <div>
-                  <small>მუშაობის გრაფიკი</small>
-                  <strong>ყოველდღე · გორი ↔ თბილისი</strong>
+              <div className="landing-contact-strip">
+                <a className="landing-contact-item" href={LEGAL_ENTITY.mobileHref}>
+                  <span className="landing-contact-icon"><Phone size={18} aria-hidden="true" /></span>
+                  <div>
+                    <small>მობილური ოფისი</small>
+                    <strong>{LEGAL_ENTITY.mobileDisplay}</strong>
+                  </div>
+                </a>
+
+                <a className="landing-contact-item" href={LEGAL_ENTITY.landlineHref}>
+                  <span className="landing-contact-icon"><Phone size={18} aria-hidden="true" /></span>
+                  <div>
+                    <small>ოფისის ტელეფონი</small>
+                    <strong>{LEGAL_ENTITY.landlineDisplay}</strong>
+                  </div>
+                </a>
+
+                <div className="landing-contact-item">
+                  <span className="landing-contact-icon"><Clock3 size={18} aria-hidden="true" /></span>
+                  <div>
+                    <small>მუშაობის გრაფიკი</small>
+                    <strong>ყოველდღე · გორი ↔ თბილისი</strong>
+                  </div>
                 </div>
               </div>
             </div>
