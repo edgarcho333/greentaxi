@@ -15,7 +15,7 @@ test.describe('Android passenger app offer', () => {
     await dialog(page).getByRole('button', { name: 'გაგრძელება საიტზე' }).click();
     await expect(dialog(page)).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole('heading', { name: /მგზავრობა გორიდან თბილისში/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /დაჯავშნეთ აპში წამებში/ })).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.locator('.passenger-install-bar')).not.toHaveClass(/is-visible/);
     await page.evaluate(() => window.scrollTo(0, 320));

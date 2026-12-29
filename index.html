@@ -7,6 +7,13 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="description" content="Green Taxi — გორი ↔ თბილისი ყოველდღიური მგზავრობა. დაჯავშნეთ ადგილები, მთლიანი მანქანა ან გზავნილი iOS და Android აპლიკაციაში." />
     <script>
+      if (/^\/app\/?$/.test(location.pathname)) {
+        if (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+          location.replace('https://apps.apple.com/app/id6850177913');
+        } else if (/Android/i.test(navigator.userAgent)) {
+          location.replace('https://play.google.com/store/apps/details?id=ge.greentaxi.passenger');
+        }
+      }
       if (location.pathname === '/' || /^\/booking(?:\/|$)/.test(location.pathname)) {
         // Chrome may offer installation before React or the booking form has loaded.
         const install = window.greenTaxiPassengerInstall = { prompt: null, installed: false };
