@@ -1,7 +1,7 @@
 .landing-page {
   min-height: 100vh;
   background: #ffffff;
-  color: #0f1412;
+  color: #0b291e;
   font-family: var(--font-body);
   overflow-x: clip;
 }
@@ -15,7 +15,7 @@
 
 .landing-page a:focus-visible,
 .landing-page button:focus-visible {
-  outline: 3px solid #0066e0;
+  outline: 3px solid #0a6334;
   outline-offset: 3px;
 }
 
@@ -31,7 +31,7 @@
   top: 0;
   z-index: 30;
   background: #ffffff;
-  border-bottom: 1px solid #e6e9e6;
+  border-bottom: 1px solid #e1ebe4;
 }
 
 .landing-header-inner {
@@ -52,13 +52,13 @@
   font-size: 26px;
   font-weight: 800;
   letter-spacing: -.04em;
-  color: #0f1412;
+  color: #0b291e;
   text-decoration: none;
   flex-shrink: 0;
 }
 
 .landing-brand strong {
-  color: #0a6c3c;
+  color: #0a6334;
 }
 
 .landing-brand-mark {
@@ -98,7 +98,7 @@
   gap: 10px;
 }
 
-/* CUSTOM SOLID TACTILE HEADER BUTTON */
+/* CUSTOM SOLID TACTILE HEADER BUTTON — BRAND EMERALD + MINT */
 .landing-header-cta {
   display: inline-flex;
   align-items: center;
@@ -106,31 +106,31 @@
   min-height: 44px;
   padding: 5px 16px 5px 7px;
   border-radius: 999px;
-  background: #111514;
+  background: #0a6334;
   color: #ffffff;
   font-size: 14px;
   font-weight: 700;
-  box-shadow: 0 4px 0 #050706;
+  box-shadow: 0 4px 0 #053b22;
   transition: transform .14s ease, box-shadow .14s ease, background-color .14s ease;
 }
 
 .landing-header-cta:hover {
-  background: #1e2523;
+  background: #0c753e;
   transform: translateY(-1px);
-  box-shadow: 0 5px 0 #050706;
+  box-shadow: 0 5px 0 #053b22;
 }
 
 .landing-header-cta:active {
   transform: translateY(1px);
-  box-shadow: 0 2px 0 #050706;
+  box-shadow: 0 2px 0 #053b22;
 }
 
 .landing-header-cta-badge {
   width: 30px;
   height: 30px;
   border-radius: 999px;
-  background: #9fe870;
-  color: #0f1412;
+  background: #ccf5a5;
+  color: #053b22;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -143,9 +143,9 @@
   height: 44px;
   padding: 0;
   border-radius: 12px;
-  border: 1.5px solid #dce1de;
+  border: 1.5px solid #d5e2d9;
   background: #ffffff;
-  color: #0f1412;
+  color: #0b291e;
 }
 
 /* BANDS */
@@ -155,10 +155,10 @@
 }
 
 .landing-band-stone {
-  background: #f4f5f3;
-  padding: 56px 0;
-  border-top: 1px solid #e7eae7;
-  border-bottom: 1px solid #e7eae7;
+  background: #f3f6f2;
+  padding: 60px 0;
+  border-top: 1px solid #e1ebe4;
+  border-bottom: 1px solid #e1ebe4;
 }
 
 .landing-band-white {
@@ -185,9 +185,9 @@
   gap: 8px;
   padding: 7px 14px;
   border-radius: 999px;
-  background: #f1f3f0;
-  border: 1px solid #dfe4df;
-  color: #0f1412;
+  background: #eef6f0;
+  border: 1px solid #d2e4d8;
+  color: #053b22;
   font-size: 13px;
   font-weight: 700;
   margin-bottom: 18px;
@@ -197,33 +197,25 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #16a34a;
+  background: #0a6334;
 }
 
 .landing-hero h1 {
   margin: 0 0 18px;
   font-size: clamp(32px, 3.8vw, 48px);
   font-weight: 800;
-  line-height: 1.18;
-  color: #0f1412;
+  line-height: 1.16;
+  color: #0b291e;
 }
 
 .landing-title-arrow {
-  color: #0a7a42;
+  color: #0a6334;
 }
 
 .landing-title-line {
   display: block;
   margin-top: 4px;
-}
-
-.landing-title-mark {
-  background: #c8f56a;
-  color: #0f1412;
-  padding: 0 10px 3px;
-  border-radius: 10px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  color: #0a6334;
 }
 
 .landing-hero-lead {
@@ -231,11 +223,11 @@
   max-width: 530px;
   font-size: 16px;
   line-height: 1.72;
-  color: #4a5550;
+  color: #445a50;
 }
 
 .landing-hero-lead strong {
-  color: #0f1412;
+  color: #0b291e;
 }
 
 .landing-download-panel {
@@ -352,47 +344,47 @@
 
 /* Solid Obsidian Black (Google Play on Light) */
 .gt-btn-google {
-  background: #111514;
-  border-color: #050706;
+  background: #121b17;
+  border-color: #070d0a;
   color: #ffffff;
-  box-shadow: 0 5px 0 #000000;
+  box-shadow: 0 5px 0 #050907;
 }
 
 .gt-btn-google:hover {
-  background: #1d2422;
+  background: #1c2923;
   color: #ffffff;
-  box-shadow: 0 7px 0 #000000;
+  box-shadow: 0 7px 0 #050907;
 }
 
 .gt-btn-google small {
-  color: #c2cbc6;
+  color: #c2d1c9;
 }
 
 .gt-btn-google .gt-btn-arrow {
-  background: #9fe870;
-  color: #0f1412;
+  background: #ccf5a5;
+  color: #053b22;
 }
 
-/* Solid Electric Lime (Google Play on Dark Obsidian) */
+/* Solid Botanical Mint (Google Play on Deep Emerald) */
 .gt-btn-lime {
-  background: #9fe870;
-  border-color: #82d44f;
-  color: #0f1412;
-  box-shadow: 0 5px 0 #5ea634;
+  background: #ccf5a5;
+  border-color: #aee37e;
+  color: #053b22;
+  box-shadow: 0 5px 0 #7bb84d;
 }
 
 .gt-btn-lime:hover {
-  background: #b1f186;
-  color: #0f1412;
-  box-shadow: 0 7px 0 #5ea634;
+  background: #daf9bd;
+  color: #053b22;
+  box-shadow: 0 7px 0 #7bb84d;
 }
 
 .gt-btn-lime small {
-  color: #1f3a1a;
+  color: #164f30;
 }
 
 .gt-btn-lime .gt-btn-arrow {
-  background: #111514;
+  background: #053b22;
   color: #ffffff;
 }
 
@@ -430,22 +422,22 @@
   color: #c6d2cc;
 }
 
-/* QR CARD — SOLID STONE + PURE WHITE FRAME */
+/* QR CARD — SOLID ALABASTER + PURE WHITE FRAME */
 .landing-qr-card {
   display: inline-flex;
   align-items: center;
   gap: 14px;
   padding: 10px 18px 10px 10px;
   border-radius: 18px;
-  background: #f4f5f3;
-  border: 1.5px solid #e1e5e1;
+  background: #f3f6f2;
+  border: 1.5px solid #dce6df;
 }
 
 .landing-qr-frame {
   padding: 5px;
   border-radius: 12px;
   background: #ffffff;
-  border: 1px solid #e0e5e1;
+  border: 1px solid #dce6df;
 }
 
 .landing-qr-frame img {
@@ -458,7 +450,7 @@
   display: block;
   font-size: 13.5px;
   font-weight: 800;
-  color: #0f1412;
+  color: #0b291e;
   margin-bottom: 3px;
 }
 
@@ -467,10 +459,10 @@
   max-width: 185px;
   font-size: 12px;
   line-height: 1.45;
-  color: #525e58;
+  color: #4f645a;
 }
 
-/* DUAL-PHONE STAGE — SOLID OBSIDIAN (ZERO GREEN-ON-GREEN) */
+/* DUAL-PHONE STAGE — SOLID SIGNATURE DEEP EMERALD */
 .landing-hero-visual {
   display: grid;
   place-items: center;
@@ -482,9 +474,9 @@
   max-width: 496px;
   padding: 30px 20px 32px;
   border-radius: 34px;
-  background: #111614;
-  border: 2px solid #202825;
-  box-shadow: 0 28px 60px rgba(15, 20, 18, .20);
+  background: #053b22;
+  border: 2px solid #0c5433;
+  box-shadow: 0 28px 60px rgba(5, 59, 34, .22);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -496,9 +488,9 @@
   width: 248px;
   padding: 8px;
   border-radius: 38px;
-  background: #232a27;
-  border: 1px solid #394440;
-  box-shadow: 0 24px 52px rgba(0, 0, 0, .48);
+  background: #17241e;
+  border: 1px solid #2b4539;
+  box-shadow: 0 24px 52px rgba(0, 0, 0, .42);
   transform: translateX(-34px);
 }
 
@@ -510,9 +502,9 @@
   width: 214px;
   padding: 7px;
   border-radius: 34px;
-  background: #1c2220;
-  border: 1px solid #313b37;
-  box-shadow: 0 20px 44px rgba(0, 0, 0, .42);
+  background: #121f19;
+  border: 1px solid #243b30;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, .36);
   transform: translateY(-48%) rotate(4deg);
 }
 
@@ -539,8 +531,8 @@
   padding: 11px 15px;
   border-radius: 16px;
   background: #ffffff;
-  border: 2px solid #0f1412;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, .28);
+  border: 2px solid #0a6334;
+  box-shadow: 0 14px 32px rgba(5, 36, 22, .26);
 }
 
 .landing-float-icon {
@@ -558,59 +550,14 @@
   display: block;
   font-size: 13px;
   line-height: 1.25;
-  color: #0f1412;
+  color: #0b291e;
 }
 
 .landing-float-pill small {
   display: block;
   font-size: 11.5px;
-  color: #4f5b55;
+  color: #4f645a;
   margin-top: 1px;
-}
-
-/* METRICS BAR */
-.landing-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 52px;
-}
-
-.landing-metric-item {
-  background: #ffffff;
-  border: 1.5px solid #e2e6e2;
-  border-radius: 20px;
-  padding: 20px 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.landing-metric-accent {
-  width: 28px;
-  height: 5px;
-  border-radius: 999px;
-  margin-bottom: 6px;
-}
-
-.landing-metric-accent.is-lime { background: #8ee054; }
-.landing-metric-accent.is-blue { background: #0066e0; }
-.landing-metric-accent.is-amber { background: #f59e0b; }
-.landing-metric-accent.is-ink { background: #111514; }
-
-.landing-metric-item strong {
-  font-size: 28px;
-  font-weight: 800;
-  line-height: 1.1;
-  color: #0f1412;
-  letter-spacing: -.03em;
-}
-
-.landing-metric-item span {
-  font-size: 13px;
-  line-height: 1.5;
-  color: #4e5b55;
-  font-weight: 500;
 }
 
 /* SECTION HEADS */
@@ -622,15 +569,12 @@
 
 .landing-section-eyebrow {
   display: inline-block;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: #111514;
-  color: #9fe870;
-  font-size: 11.5px;
+  color: #0a6334;
+  font-size: 12.5px;
   font-weight: 800;
-  letter-spacing: .04em;
+  letter-spacing: .06em;
   text-transform: uppercase;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .landing-section-head h2 {
@@ -638,14 +582,14 @@
   font-size: clamp(24px, 3.1vw, 36px);
   font-weight: 800;
   line-height: 1.22;
-  color: #0f1412;
+  color: #0b291e;
 }
 
 .landing-section-head p {
   margin: 0;
   font-size: 15.5px;
   line-height: 1.68;
-  color: #505c56;
+  color: #4c6258;
 }
 
 /* ADVANTAGES BENTO */
@@ -657,7 +601,7 @@
 
 .landing-advantage-card {
   background: #ffffff;
-  border: 1.5px solid #e2e6e2;
+  border: 1.5px solid #dce6df;
   border-radius: 22px;
   padding: 26px 24px;
 }
@@ -681,39 +625,39 @@
   color: #ffffff;
 }
 
-.landing-advantage-icon.is-ink {
-  background: #111514;
-  color: #9fe870;
+.landing-advantage-icon.is-emerald {
+  background: #0a6334;
+  color: #ffffff;
 }
 
 .landing-advantage-card h3 {
   margin: 0 0 8px;
   font-size: 17.5px;
   font-weight: 800;
-  color: #0f1412;
+  color: #0b291e;
 }
 
 .landing-advantage-card p {
   margin: 0;
   font-size: 14px;
   line-height: 1.68;
-  color: #505c56;
+  color: #4c6258;
 }
 
-/* ROUTE CARD — SOLID HIGH-CONTRAST */
+/* ROUTE CARD — REFINED BRAND EMERALD */
 .landing-route-card {
   background: #ffffff;
-  border: 2px solid #111514;
+  border: 1.5px solid #d5e3da;
   border-radius: 28px;
   overflow: hidden;
-  box-shadow: 0 18px 46px rgba(15, 20, 18, .08);
+  box-shadow: 0 18px 46px rgba(5, 59, 34, .08);
 }
 
 .landing-route-banner {
   position: relative;
   min-height: 290px;
   overflow: hidden;
-  background: #111614;
+  background: #053b22;
 }
 
 .landing-route-banner img {
@@ -733,7 +677,7 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  background: linear-gradient(90deg, rgba(12, 16, 15, .92) 0%, rgba(12, 16, 15, .72) 52%, rgba(12, 16, 15, .18) 100%);
+  background: linear-gradient(90deg, rgba(5, 42, 25, .90) 0%, rgba(5, 42, 25, .68) 52%, rgba(5, 42, 25, .16) 100%);
   color: #ffffff;
 }
 
@@ -741,8 +685,8 @@
   align-self: flex-start;
   padding: 5px 12px;
   border-radius: 999px;
-  background: #9fe870;
-  color: #0f1412;
+  background: #ccf5a5;
+  color: #053b22;
   font-size: 12px;
   font-weight: 800;
   margin-bottom: 12px;
@@ -763,10 +707,10 @@
   max-width: 520px;
   font-size: 15.5px;
   line-height: 1.65;
-  color: #e4ebe7;
+  color: #e4f2ea;
 }
 
-/* CUSTOM SOLID ELECTRIC LIME CTA */
+/* CUSTOM SOLID BOTANICAL MINT CTA */
 .landing-route-action {
   align-self: flex-start;
   display: inline-flex;
@@ -775,25 +719,25 @@
   min-height: 48px;
   padding: 6px 8px 6px 18px;
   border-radius: 14px;
-  background: #9fe870;
-  color: #0f1412;
+  background: #ccf5a5;
+  color: #053b22;
   font-size: 14.5px;
   font-weight: 800;
-  box-shadow: 0 4px 0 #5ea634;
+  box-shadow: 0 4px 0 #7bb84d;
   transition: transform .14s ease, box-shadow .14s ease, background-color .14s ease;
 }
 
 .landing-route-action:hover {
-  background: #b1f186;
+  background: #daf9bd;
   transform: translateY(-2px);
-  box-shadow: 0 6px 0 #5ea634;
+  box-shadow: 0 6px 0 #7bb84d;
 }
 
 .landing-route-action-arrow {
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: #111514;
+  background: #053b22;
   color: #ffffff;
   display: grid;
   place-items: center;
@@ -803,7 +747,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
-  background: #e5e9e6;
+  background: #e1ebe4;
 }
 
 .landing-fact {
@@ -818,8 +762,8 @@
   width: 44px;
   height: 44px;
   border-radius: 13px;
-  background: #111514;
-  color: #9fe870;
+  background: #eaf5ee;
+  color: #0a6334;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -829,14 +773,14 @@
   margin: 0 0 5px;
   font-size: 16px;
   font-weight: 800;
-  color: #0f1412;
+  color: #0b291e;
 }
 
 .landing-fact p {
   margin: 0;
   font-size: 13.5px;
   line-height: 1.65;
-  color: #505c56;
+  color: #4c6258;
 }
 
 /* SERVICES GRID */
@@ -848,7 +792,7 @@
 
 .landing-service-card {
   background: #ffffff;
-  border: 1.5px solid #e2e6e2;
+  border: 1.5px solid #dce6df;
   border-radius: 22px;
   padding: 24px 22px 22px;
   display: flex;
@@ -859,16 +803,16 @@
 
 .landing-service-card:hover {
   transform: translateY(-3px);
-  border-color: #111514;
-  box-shadow: 0 14px 30px rgba(15, 20, 18, .08);
+  border-color: #0a6334;
+  box-shadow: 0 14px 30px rgba(5, 59, 34, .09);
 }
 
 .landing-service-art {
   width: 82px;
   height: 82px;
   border-radius: 20px;
-  background: #f4f5f3;
-  border: 1px solid #e6eae6;
+  background: #f1f6f2;
+  border: 1px solid #dfeae2;
   display: grid;
   place-items: center;
   margin-bottom: 18px;
@@ -885,14 +829,14 @@
   margin: 0 0 7px;
   font-size: 17px;
   font-weight: 800;
-  color: #0f1412;
+  color: #0b291e;
 }
 
 .landing-service-card p {
   margin: 0 0 16px;
   font-size: 13.5px;
   line-height: 1.65;
-  color: #505c56;
+  color: #4c6258;
   flex: 1;
 }
 
@@ -902,8 +846,8 @@
   gap: 7px;
   padding: 5px 11px;
   border-radius: 999px;
-  background: #111514;
-  color: #ffffff;
+  background: #eaf5ee;
+  color: #053b22;
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -912,17 +856,17 @@
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: #9fe870;
+  background: #0a6334;
 }
 
-/* FINAL CTA — SOLID DEEP OBSIDIAN (ZERO TRANSLUCENT BUTTONS) */
+/* FINAL CTA — SOLID SIGNATURE DEEP EMERALD (ZERO TRANSLUCENCY) */
 .landing-cta-box {
   border-radius: 30px;
-  background: #111514;
-  border: 2px solid #222a27;
+  background: #053b22;
+  border: 2px solid #0d5232;
   color: #ffffff;
   padding: 46px 40px 34px;
-  box-shadow: 0 26px 64px rgba(15, 20, 18, .18);
+  box-shadow: 0 26px 64px rgba(5, 59, 34, .22);
 }
 
 .landing-cta-grid {
@@ -939,8 +883,8 @@
   gap: 10px;
   padding: 5px 14px 5px 5px;
   border-radius: 999px;
-  background: #9fe870;
-  color: #0f1412;
+  background: #ccf5a5;
+  color: #053b22;
   font-size: 13px;
   font-weight: 800;
   margin-bottom: 18px;
@@ -966,7 +910,7 @@
   margin: 0 0 24px;
   font-size: 15.5px;
   line-height: 1.68;
-  color: #c5cec9;
+  color: #d3e8dc;
   max-width: 540px;
 }
 
@@ -974,7 +918,7 @@
   padding: 18px 20px;
   border-radius: 22px;
   background: #ffffff;
-  color: #0f1412;
+  color: #0b291e;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -992,21 +936,21 @@
 .landing-cta-qr strong {
   font-size: 13.5px;
   font-weight: 800;
-  color: #0f1412;
+  color: #0b291e;
 }
 
 .landing-cta-qr small {
   font-size: 11.5px;
-  color: #4f5b55;
+  color: #4f645a;
 }
 
-/* SOLID CONTACT CARDS (NO TRANSLUCENCY) */
+/* SOLID EMERALD-PINE CONTACT CARDS (NO TRANSLUCENCY) */
 .landing-contact-strip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   padding-top: 26px;
-  border-top: 1px solid #262f2c;
+  border-top: 1px solid #145938;
 }
 
 .landing-contact-item {
@@ -1015,24 +959,24 @@
   gap: 12px;
   padding: 14px 16px;
   border-radius: 16px;
-  background: #1b221f;
-  border: 1.5px solid #2c3733;
+  background: #0a4b2d;
+  border: 1.5px solid #186440;
   color: #ffffff;
   text-decoration: none;
   transition: background-color .15s ease, border-color .15s ease;
 }
 
 a.landing-contact-item:hover {
-  background: #232c28;
-  border-color: #9fe870;
+  background: #0e5936;
+  border-color: #ccf5a5;
 }
 
 .landing-contact-icon {
   width: 40px;
   height: 40px;
   border-radius: 11px;
-  background: #9fe870;
-  color: #0f1412;
+  background: #ccf5a5;
+  color: #053b22;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -1041,7 +985,7 @@ a.landing-contact-item:hover {
 .landing-contact-item small {
   display: block;
   font-size: 11.5px;
-  color: #aeb8b3;
+  color: #bfe0cd;
   margin-bottom: 2px;
 }
 
@@ -1054,8 +998,8 @@ a.landing-contact-item:hover {
 
 /* FOOTER */
 .landing-footer {
-  border-top: 1px solid #e4e8e5;
-  background: #f4f5f3;
+  border-top: 1px solid #dce6df;
+  background: #f3f6f2;
 }
 
 .landing-footer-inner {

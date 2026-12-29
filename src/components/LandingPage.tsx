@@ -21,13 +21,6 @@ import AppStoreBadges, { APP_STORE_URL, GOOGLE_PLAY_URL, detectMobileOS } from '
 import PassengerInstallOffer from './PassengerInstallOffer';
 import './landing.css';
 
-const METRICS = [
-  { value: '20 წმ', label: 'ჯავშნის გაფორმება — მეორე ჯერზე 1 შეხებით', tone: 'is-lime' },
-  { value: 'Push', label: 'მყისიერი შეტყობინება ოპერატორის დადასტურებაზე', tone: 'is-blue' },
-  { value: '0 ₾', label: 'წინასწარი გადახდა — იხდით მხოლოდ ადგილზე', tone: 'is-amber' },
-  { value: '1 სთ', label: 'უფასო გაუქმება დადასტურებულ რეისამდე', tone: 'is-ink' },
-] as const;
-
 const ADVANTAGES = [
   {
     tone: 'is-blue',
@@ -42,7 +35,7 @@ const ADVANTAGES = [
     description: 'ოპერატორი წამებში გადაამოწმებს განაცხადს და დადასტურება პირდაპირ ტელეფონის ეკრანზე მოგივათ.',
   },
   {
-    tone: 'is-ink',
+    tone: 'is-emerald',
     icon: Ticket,
     title: 'ელექტრონული ბილეთი ერთ ეკრანზე',
     description: 'რეისის დრო, მისამართი, მგზავრების რაოდენობა და უფასო გაუქმების ღილაკი სულ ხელთ გაქვთ.',
@@ -145,9 +138,7 @@ export default function LandingPage() {
 
               <h1 id="landing-title">
                 გორი <span className="landing-title-arrow" aria-hidden="true">→</span> თბილისი
-                <span className="landing-title-line">
-                  დაჯავშნეთ <mark className="landing-title-mark">წამებში</mark>
-                </span>
+                <span className="landing-title-line">დაჯავშნეთ წამებში</span>
               </h1>
 
               <p className="landing-hero-lead">
@@ -218,19 +209,9 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* METRICS + WHY — WARM STONE SURFACE */}
+        {/* WHY — WARM BOTANICAL ALABASTER SURFACE */}
         <section className="landing-band-stone" id="why" aria-labelledby="why-title">
           <div className="landing-container">
-            <div className="landing-metrics" aria-label="ძირითადი უპირატესობები">
-              {METRICS.map(item => (
-                <div className="landing-metric-item" key={item.value}>
-                  <span className={`landing-metric-accent ${item.tone}`} aria-hidden="true" />
-                  <strong>{item.value}</strong>
-                  <span>{item.label}</span>
-                </div>
-              ))}
-            </div>
-
             <div className="landing-section-head">
               <span className="landing-section-eyebrow">რატომ მობილური აპლიკაცია</span>
               <h2 id="why-title">მგზავრობის დაჯავშნა ახლა ბევრად მარტივია</h2>
